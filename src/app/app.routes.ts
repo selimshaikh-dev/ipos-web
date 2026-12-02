@@ -1,4 +1,3 @@
-
 import { Routes } from '@angular/router';
 
 import { AppShell } from './layout/app-shell/app-shell';
@@ -12,6 +11,13 @@ import { permissionGuard } from './core/authorization/permission.guard';
 export type WorkspaceRouteScope = 'platform' | 'company' | 'branch';
 
 export const routes: Routes = [
+  {
+    path: 'scanner',
+    loadComponent: () =>
+      import('./features/scanner/mobile-scanner')
+        .then(m => m.MobileScanner),
+    title: 'Mobile Scanner | iPOS'
+  },
   {
     path: '',
     pathMatch: 'full',

@@ -1,0 +1,9 @@
+{
+  "/api/**": {
+    "target": "https://localhost:7192",
+    "secure": true,
+    "changeOrigin": true,
+    "ws": true,
+    "rewriteWsOrigin": false
+  }
+}

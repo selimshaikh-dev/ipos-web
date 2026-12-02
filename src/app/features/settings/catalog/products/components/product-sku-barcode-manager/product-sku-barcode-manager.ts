@@ -50,6 +50,8 @@ import {
   NotificationService
 } from '../../../../../../core/notifications/notification.service';
 
+import { DesktopScannerService } from '../../../../../../core/scanner/desktop-scanner.service';
+
 @Component({
   selector: 'app-product-sku-barcode-manager',
   standalone: true,
@@ -359,7 +361,7 @@ import {
 
                     <td>
                       {{ variant.costPrice === null
-                        ? '—'
+                        ? 'ΓÇö'
                         : money(variant.costPrice) }}
                     </td>
 
@@ -485,7 +487,7 @@ import {
         <div class="pagination">
 
           <span>
-            {{ variantTotal() }} SKU(s) ·
+            {{ variantTotal() }} SKU(s) ┬╖
             Page {{ variantPage() }}
             of {{ variantPages() }}
           </span>
@@ -651,7 +653,7 @@ import {
 
                   <strong>
                     {{ variant.costPrice === null
-                      ? '—'
+                      ? 'ΓÇö'
                       : money(variant.costPrice) }}
                   </strong>
 
@@ -734,6 +736,31 @@ import {
                     Copy the barcode printed on the product or supplied by your vendor.
                   }
                 </p>
+
+                @if (barcodeEntryMode() === 'scan') {
+                  <div class="mobile-scanner-panel">
+                    <div class="mobile-scanner-actions">
+                      <button type="button" class="btn primary"
+                        [disabled]="busy() || mobileScannerBusy()"
+                        (click)="toggleMobileScanner()">
+                        {{ mobileScannerActive() && desktopScanner.connected() ? 'Stop mobile scanner' : 'Use mobile scanner' }}
+                      </button>
+                      <button type="button" class="btn"
+                        [disabled]="busy() || mobileScannerBusy()"
+                        (click)="pairMobileScanner()">Connect mobile device</button>
+                    </div>
+                    @if (mobileScannerActive() && desktopScanner.connected()) {
+                      <p class="entry-help">Ready for mobile barcode scanning.</p>
+                    }
+                    @if (pairingQr(); as qr) {
+                      <div class="mobile-scanner-qr">
+                        <img [src]="qr" width="220" height="220" alt="Mobile scanner pairing QR code">
+                        <p class="entry-help">Scan with your phone camera. Save the scanner page to your home screen.</p>
+                        <button type="button" class="btn" (click)="clearPairingQr()">Hide QR code</button>
+                      </div>
+                    }
+                  </div>
+                }
 
                 <form
                   [formGroup]="barcodeForm"
@@ -1072,7 +1099,7 @@ import {
               <div class="pagination">
 
                 <span>
-                  {{ barcodeTotal() }} Barcode(s) ·
+                  {{ barcodeTotal() }} Barcode(s) ┬╖
                   Page {{ barcodePage() }}
                   of {{ barcodePages() }}
                 </span>
@@ -1759,6 +1786,26 @@ import {
       outline-offset: 2px;
     }
 
+    .mobile-scanner-panel {
+      padding: 12px;
+      margin-bottom: 12px;
+      border: 1px solid #dce4ef;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+    .mobile-scanner-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .mobile-scanner-qr {
+      display: grid;
+      justify-items: start;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .mobile-scanner-qr img { max-width: 100%; height: auto; }
+
     .entry-help,
     .entry-footnote {
       margin: 0 0 14px;
@@ -1934,6 +1981,13 @@ export class ProductSkuBarcodeManager {
 
   private readonly notificationService =
     inject(NotificationService);
+
+  readonly desktopScanner = inject(DesktopScannerService);
+  readonly mobileScannerBusy = signal(false);
+  readonly mobileScannerActive = signal(false);
+  readonly pairingQr = signal<string | null>(null);
+  private scannerVersion = 0;
+  private pairingTimer?: ReturnType<typeof setTimeout>;
 
   private readonly fb =
     inject(FormBuilder);
@@ -2136,6 +2190,7 @@ export class ProductSkuBarcodeManager {
   constructor() {
 
     this.destroyRef.onDestroy(() => {
+      this.stopMobileScanner();
       this.cancelRequests();
       this.restoreModalFocus();
     });
@@ -2186,6 +2241,7 @@ export class ProductSkuBarcodeManager {
 
     this.cancelRequests();
 
+    this.stopMobileScanner();
     ++this.contextVersion;
 
     this.currentCompanyId = companyId;
@@ -2801,6 +2857,88 @@ export class ProductSkuBarcodeManager {
   // BARCODE ENTRY METHOD
   // ========================================================
 
+  async toggleMobileScanner(): Promise<void> {
+    if (this.mobileScannerActive() && this.desktopScanner.connected()) {
+      this.stopMobileScanner();
+      return;
+    }
+    await this.startMobileScanner();
+  }
+
+  private async startMobileScanner(): Promise<boolean> {
+    const companyId = this.currentCompanyId;
+    const productId = this.currentProductId;
+    const variant = this.selectedVariant();
+    if (!this.isValidId(companyId) || !this.isValidId(productId) ||
+        !variant?.isActive || !this.canCreateBarcode() ||
+        !this.barcodeModalOpen() || this.barcodeEntryMode() !== 'scan' ||
+        this.busy() || this.mobileScannerBusy()) return false;
+
+    const version = ++this.scannerVersion;
+    this.mobileScannerBusy.set(true);
+    try {
+      await this.desktopScanner.openTarget(companyId, productId, variant.id, barcode => {
+        const control = this.barcodeForm.controls.barcode;
+        if (version !== this.scannerVersion || !this.barcodeModalOpen() ||
+            this.currentCompanyId !== companyId || this.currentProductId !== productId ||
+            this.selectedVariant()?.id !== variant.id || !this.selectedVariant()?.isActive ||
+            this.barcodeEntryMode() !== 'scan' || !this.canCreateBarcode() ||
+            this.busy() || control.value.trim() ||
+            !barcode || barcode.length > 100 || /[\s\x00-\x1f\x7f-\x9f]/.test(barcode)) return false;
+        control.setValue(barcode);
+        control.markAsDirty();
+        this.barcodeValidationAttempted.set(false);
+        this.notifySuccess('Barcode received from mobile scanner.', 'Barcode Received');
+        return true;
+      });
+      if (version !== this.scannerVersion) return false;
+      this.mobileScannerActive.set(true);
+      return true;
+    } catch {
+      if (version === this.scannerVersion) {
+        this.mobileScannerActive.set(false);
+        this.notifyError('Unable to connect mobile scanner. Please try again.');
+      }
+      return false;
+    } finally {
+      if (version === this.scannerVersion) this.mobileScannerBusy.set(false);
+    }
+  }
+
+  async pairMobileScanner(): Promise<void> {
+    if (!await this.startMobileScanner()) return;
+    const companyId = this.currentCompanyId;
+    if (!this.isValidId(companyId)) return;
+    const version = this.scannerVersion;
+    this.mobileScannerBusy.set(true);
+    this.clearPairingQr();
+    try {
+      const qr = await this.desktopScanner.createPairingQr(companyId);
+      if (version !== this.scannerVersion) return;
+      this.pairingQr.set(qr.imageUrl);
+      this.pairingTimer = setTimeout(() => this.clearPairingQr(),
+        Math.max(0, Date.parse(qr.expiresAtUtc) - Date.now()));
+    } catch {
+      if (version === this.scannerVersion) this.notifyError('Unable to generate pairing code.');
+    } finally {
+      if (version === this.scannerVersion) this.mobileScannerBusy.set(false);
+    }
+  }
+
+  clearPairingQr(): void {
+    clearTimeout(this.pairingTimer);
+    this.pairingQr.set(null);
+  }
+
+  private stopMobileScanner(): void {
+    const wasActive = this.mobileScannerActive() || this.mobileScannerBusy();
+    ++this.scannerVersion;
+    this.mobileScannerActive.set(false);
+    this.mobileScannerBusy.set(false);
+    this.clearPairingQr();
+    if (wasActive) void this.desktopScanner.closeTarget().catch(() => undefined);
+  }
+
   selectBarcodeEntryMode(mode: 'scan' | 'generate' | 'manual'): void {
     if (this.busy()) {
       return;
@@ -2810,6 +2948,7 @@ export class ProductSkuBarcodeManager {
       this.barcodeValidationAttempted.set(false);
     }
 
+    if (mode !== 'scan') this.stopMobileScanner();
     this.barcodeEntryMode.set(mode);
 
     if (mode === 'generate') {
@@ -2944,6 +3083,8 @@ export class ProductSkuBarcodeManager {
   }
 
   private closeBarcodeModal(): void {
+
+    this.stopMobileScanner();
 
     ++this.barcodeRequestVersion;
 
