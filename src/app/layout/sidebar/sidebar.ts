@@ -1,4 +1,3 @@
-
 import { Component, computed, inject, signal } from '@angular/core';
 import {
   NavigationEnd,
@@ -376,7 +375,13 @@ export class Sidebar {
           workspaceScope: 'company',
           implemented: true
         },
-        { label: 'Barcodes & Labels', icon: 'qr_code' },
+        {
+          label: 'Barcodes & Labels',
+          icon: 'qr_code',
+          route: '/settings/catalog/barcodes-labels',
+          workspaceScope: 'company',
+          implemented: true
+        },
         { label: 'Barcode Bulk Printing', icon: 'print' },
         { label: 'Product Bundles', icon: 'all_inbox' },
         { label: 'Product Price History', icon: 'history' },

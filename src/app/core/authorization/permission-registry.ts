@@ -1,4 +1,3 @@
-
 /**
  * iPOS Enterprise Authorization
  *
@@ -125,6 +124,13 @@ export const PermissionCodes = {
     setPrimary: 'product.barcode.primary.manage',
     activate: 'product.barcode.activate',
     deactivate: 'product.barcode.deactivate'
+  },
+
+  // Product Label Management - Company Scope
+  productLabels: {
+    view: 'product.label.view',
+    print: 'product.label.print',
+    export: 'product.label.export'
   },
 
   // User Management
@@ -275,6 +281,12 @@ export const RoutePermissionRegistry: Readonly<
 
   '/settings/catalog/products': {
     code: PermissionCodes.products.view,
+    scope: 'company'
+  },
+
+  // Catalog / Barcodes & Labels - Company Scope
+  '/settings/catalog/barcodes-labels': {
+    code: PermissionCodes.productLabels.view,
     scope: 'company'
   },
 

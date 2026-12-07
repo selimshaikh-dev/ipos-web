@@ -196,6 +196,19 @@ export const routes: Routes = [
       },
 
       {
+        path: 'settings/catalog/barcodes-labels',
+        loadComponent: () =>
+          import(
+            './features/settings/catalog/barcodes-labels/pages/barcodes-labels/barcodes-labels'
+          ).then(m => m.BarcodesLabels),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Barcodes & Labels | iPOS'
+      },
+
+      {
         path: 'settings/users-access-control/user-management',
         loadComponent: () =>
           import(

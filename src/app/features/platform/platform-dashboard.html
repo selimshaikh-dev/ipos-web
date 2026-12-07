@@ -1,0 +1,756 @@
+
+<!-- =========================================================
+     iPOS | PLATFORM DASHBOARD
+     Clean Premium Corporate Edition
+     ========================================================= -->
+
+<section class="platform-page">
+
+  <!-- PAGE HEADER -->
+
+  <header class="page-header">
+
+    <div class="page-heading">
+
+      <div class="page-eyebrow">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          admin_panel_settings
+        </span>
+
+        SYSTEM ADMINISTRATION
+
+      </div>
+
+      <h1>Platform Dashboard</h1>
+
+      <p>
+        Manage organizations and access your authorized
+        business workspaces.
+      </p>
+
+    </div>
+
+    <div class="header-actions">
+
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [disabled]="loading() || enteringCompanyId() !== null"
+        (click)="refresh()">
+
+        <span
+          class="material-symbols-rounded"
+          [class.spinning]="loading()"
+          aria-hidden="true">
+          refresh
+        </span>
+
+        Refresh
+
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="enteringCompanyId() !== null"
+        (click)="openCompanyManagement()">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          corporate_fare
+        </span>
+
+        Company Management
+
+      </button>
+
+    </div>
+
+  </header>
+
+
+  <!-- NAVIGATION ERROR -->
+
+  @if (navigationFailed()) {
+
+    <div class="error-notice" role="alert">
+
+      <span
+        class="material-symbols-rounded"
+        aria-hidden="true">
+        error
+      </span>
+
+      <div class="notice-copy">
+
+        <strong>Unable to open the requested workspace</strong>
+
+        <p>
+          Refresh your workspace options and try again.
+        </p>
+
+      </div>
+
+      <button
+        type="button"
+        class="icon-button"
+        aria-label="Dismiss notification"
+        (click)="dismissNavigationError()">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          close
+        </span>
+
+      </button>
+
+    </div>
+
+  }
+
+
+  <!-- PLATFORM OVERVIEW -->
+
+  <section
+    class="overview-grid"
+    aria-label="Authorized workspace overview"
+    [attr.aria-busy]="loading()">
+
+    @for (metric of metrics(); track metric.key) {
+
+      <article class="metric-card">
+
+        <div
+          class="metric-icon"
+          [class]="'tone-' + metric.tone">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            {{ metric.icon }}
+          </span>
+
+        </div>
+
+        <div class="metric-content">
+
+          <span class="metric-label">
+            {{ metric.label }}
+          </span>
+
+          <strong class="metric-value">
+            {{ metric.value }}
+          </strong>
+
+          <span class="metric-description">
+            {{ metric.description }}
+          </span>
+
+        </div>
+
+      </article>
+
+    }
+
+  </section>
+
+
+  <!-- COMPANY WORKSPACE DIRECTORY -->
+
+  <section
+    class="workspace-panel"
+    aria-labelledby="workspace-heading"
+    [attr.aria-busy]="loading() || enteringCompanyId() !== null">
+
+    <header class="workspace-header">
+
+      <div class="workspace-heading">
+
+        <div class="workspace-title">
+
+          <h2 id="workspace-heading">
+            Company Workspaces
+          </h2>
+
+          @if (ready()) {
+
+            <span class="workspace-count">
+              {{ formatNumber(companyCount()) }}
+            </span>
+
+          }
+
+        </div>
+
+        <p>
+          Choose a company to enter its business workspace.
+        </p>
+
+      </div>
+
+      @if (ready()) {
+
+        <div class="updated-at">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            schedule
+          </span>
+
+          <span>
+            Updated {{ lastLoadedLabel() }}
+          </span>
+
+        </div>
+
+      }
+
+    </header>
+
+
+    <!-- LOADING STATE -->
+
+    @if (loading()) {
+
+      <div
+        class="loading-content"
+        role="status"
+        aria-live="polite">
+
+        <div class="loading-spinner"></div>
+
+        <strong>Loading workspaces</strong>
+
+        <p>
+          Retrieving your authorized organizations.
+        </p>
+
+      </div>
+
+      <div
+        class="skeleton-grid"
+        aria-hidden="true">
+
+        @for (item of [1, 2, 3]; track item) {
+
+          <div class="skeleton-card">
+
+            <div class="skeleton-header">
+
+              <div class="skeleton-avatar"></div>
+
+              <div class="skeleton-copy">
+
+                <div class="skeleton-line"></div>
+
+                <div class="skeleton-line short"></div>
+
+              </div>
+
+            </div>
+
+            <div class="skeleton-line medium"></div>
+
+            <div class="skeleton-button"></div>
+
+          </div>
+
+        }
+
+      </div>
+
+
+    <!-- ERROR STATE -->
+
+    } @else if (failed()) {
+
+      <div class="empty-state" role="alert">
+
+        <div class="empty-icon tone-danger">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            cloud_off
+          </span>
+
+        </div>
+
+        <h3>Unable to load workspaces</h3>
+
+        <p>
+          Your authorized workspace options could not be
+          retrieved. Please try again.
+        </p>
+
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="load()">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            refresh
+          </span>
+
+          Retry
+
+        </button>
+
+      </div>
+
+
+    <!-- NO AUTHORIZED COMPANY -->
+
+    } @else if (companyCount() === 0) {
+
+      <div class="empty-state">
+
+        <div class="empty-icon tone-neutral">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            domain_disabled
+          </span>
+
+        </div>
+
+        <h3>No authorized workspaces</h3>
+
+        <p>
+          There are currently no company workspaces
+          available to your account.
+        </p>
+
+        <button
+          type="button"
+          class="btn btn-secondary"
+          (click)="refresh()">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            refresh
+          </span>
+
+          Refresh Workspaces
+
+        </button>
+
+      </div>
+
+
+    <!-- AVAILABLE COMPANY WORKSPACES -->
+
+    } @else {
+
+      <!-- DIRECTORY TOOLBAR -->
+
+      <div class="directory-toolbar">
+
+        <div class="search-field">
+
+          <span
+            class="material-symbols-rounded field-icon"
+            aria-hidden="true">
+            search
+          </span>
+
+          <input
+            #searchInput
+            type="search"
+            aria-label="Search company workspaces"
+            placeholder="Search by company name or code..."
+            autocomplete="off"
+            [attr.maxlength]="maximumSearchLength"
+            [value]="searchTerm()"
+            (input)="updateSearch(searchInput.value)">
+
+          @if (searchTerm()) {
+
+            <button
+              type="button"
+              class="icon-button clear-search"
+              aria-label="Clear search"
+              (click)="clearSearch(); searchInput.focus()">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                close
+              </span>
+
+            </button>
+
+          }
+
+        </div>
+
+        <div class="toolbar-controls">
+
+          <div class="select-field">
+
+            <select
+              #filterInput
+              aria-label="Filter workspaces by branch access"
+              [value]="workspaceFilter()"
+              (change)="updateFilter(filterInput.value)">
+
+              <option value="all">
+                All Workspaces
+              </option>
+
+              <option value="with-branches">
+                With Branch Access
+              </option>
+
+              <option value="without-branches">
+                Company Only
+              </option>
+
+            </select>
+
+            <span
+              class="material-symbols-rounded select-icon"
+              aria-hidden="true">
+              keyboard_arrow_down
+            </span>
+
+          </div>
+
+          <div class="select-field sort-field">
+
+            <select
+              #sortInput
+              aria-label="Sort company workspaces"
+              [value]="workspaceSort()"
+              (change)="updateSort(sortInput.value)">
+
+              <option value="name-asc">
+                Name (A–Z)
+              </option>
+
+              <option value="name-desc">
+                Name (Z–A)
+              </option>
+
+              <option value="branches-desc">
+                Most Branches
+              </option>
+
+              <option value="branches-asc">
+                Fewest Branches
+              </option>
+
+            </select>
+
+            <span
+              class="material-symbols-rounded select-icon"
+              aria-hidden="true">
+              keyboard_arrow_down
+            </span>
+
+          </div>
+
+          <div
+            class="view-switch"
+            role="group"
+            aria-label="Workspace display mode">
+
+            <button
+              type="button"
+              class="view-button"
+              title="Grid view"
+              aria-label="Grid view"
+              [class.active]="workspaceView() === 'grid'"
+              [attr.aria-pressed]="workspaceView() === 'grid'"
+              (click)="selectView('grid')">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                grid_view
+              </span>
+
+            </button>
+
+            <button
+              type="button"
+              class="view-button"
+              title="List view"
+              aria-label="List view"
+              [class.active]="workspaceView() === 'list'"
+              [attr.aria-pressed]="workspaceView() === 'list'"
+              (click)="selectView('list')">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                view_list
+              </span>
+
+            </button>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <!-- FILTER RESULT SUMMARY -->
+
+      <div class="directory-summary">
+
+        <span aria-live="polite">
+
+          {{ formatNumber(filteredCount()) }}
+
+          {{ filteredCount() === 1 ? 'workspace' : 'workspaces' }}
+
+          available
+
+        </span>
+
+        @if (hasFilters()) {
+
+          <button
+            type="button"
+            class="text-button"
+            (click)="resetFilters()">
+
+            Reset filters
+
+          </button>
+
+        }
+
+      </div>
+
+
+      <!-- NO MATCHING SEARCH RESULTS -->
+
+      @if (filteredCount() === 0) {
+
+        <div class="empty-state search-empty">
+
+          <div class="empty-icon tone-neutral">
+
+            <span
+              class="material-symbols-rounded"
+              aria-hidden="true">
+              search_off
+            </span>
+
+          </div>
+
+          <h3>No matching workspaces</h3>
+
+          <p>
+            Try another company name, code or filter.
+          </p>
+
+          <button
+            type="button"
+            class="btn btn-secondary"
+            (click)="resetFilters()">
+
+            Reset Filters
+
+          </button>
+
+        </div>
+
+      } @else {
+
+
+        <!-- COMPANY WORKSPACE CARDS -->
+
+        <div
+          class="company-grid"
+          [class.list-view]="workspaceView() === 'list'">
+
+          @for (company of visibleCompanies(); track company.id) {
+
+            <article
+              class="company-card"
+              [class.is-entering]="enteringCompanyId() === company.id">
+
+              <div class="company-identity">
+
+                <div
+                  class="company-avatar"
+                  [class]="'tone-' + getCompanyTone(company.id)"
+                  aria-hidden="true">
+
+                  {{ getCompanyInitials(company.name) }}
+
+                </div>
+
+                <div class="company-information">
+
+                  <h3>{{ company.name }}</h3>
+
+                  <span class="company-code">
+                    {{ company.code }}
+                  </span>
+
+                </div>
+
+              </div>
+
+              <div class="company-branch-info">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  account_tree
+                </span>
+
+                <span>
+                  {{ getBranchLabel(company.branches.length) }}
+                </span>
+
+              </div>
+
+              <button
+                type="button"
+                class="workspace-enter-button"
+                [disabled]="enteringCompanyId() !== null"
+                [attr.aria-label]="'Enter ' + company.name + ' workspace'"
+                (click)="enterCompany(company.id)">
+
+                @if (enteringCompanyId() === company.id) {
+
+                  <span
+                    class="material-symbols-rounded spinning"
+                    aria-hidden="true">
+                    sync
+                  </span>
+
+                  <span>Opening Workspace...</span>
+
+                } @else {
+
+                  <span>Enter Workspace</span>
+
+                  <span
+                    class="material-symbols-rounded enter-arrow"
+                    aria-hidden="true">
+                    arrow_forward
+                  </span>
+
+                }
+
+              </button>
+
+            </article>
+
+          }
+
+        </div>
+
+
+        <!-- PAGINATION: ONLY WHEN NEEDED -->
+
+        @if (totalPages() > 1) {
+
+          <footer class="pagination-footer">
+
+            <span>
+
+              Showing {{ formatNumber(resultStart()) }}–{{ formatNumber(resultEnd()) }}
+
+              of {{ formatNumber(filteredCount()) }}
+
+            </span>
+
+            <nav
+              class="pagination"
+              aria-label="Workspace directory pagination">
+
+              <button
+                type="button"
+                class="icon-button pagination-button"
+                aria-label="Previous page"
+                [disabled]="currentPage() <= 1"
+                (click)="changePage(currentPage() - 1)">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  chevron_left
+                </span>
+
+              </button>
+
+              <span>
+                Page {{ currentPage() }} of {{ totalPages() }}
+              </span>
+
+              <button
+                type="button"
+                class="icon-button pagination-button"
+                aria-label="Next page"
+                [disabled]="currentPage() >= totalPages()"
+                (click)="changePage(currentPage() + 1)">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  chevron_right
+                </span>
+
+              </button>
+
+            </nav>
+
+          </footer>
+
+        }
+
+      }
+
+    }
+
+  </section>
+
+
+  <!-- WORKSPACE SECURITY INFORMATION -->
+
+  <div class="workspace-notice">
+
+    <span
+      class="material-symbols-rounded"
+      aria-hidden="true">
+      verified_user
+    </span>
+
+    <p>
+      Only authorized workspaces are displayed.
+      Selecting a company changes your working context,
+      not your assigned permissions.
+    </p>
+
+  </div>
+
+
+  <!-- MINIMAL FOOTER -->
+
+  <footer class="page-footer">
+
+    <span>iPOS Enterprise Business Suite</span>
+
+    <span>Platform Administration</span>
+
+  </footer>
+
+</section>

@@ -1,0 +1,4797 @@
+
+/* =============================================================
+   iPOS | ENTERPRISE BRANCH OPERATIONS COMMAND CENTER
+
+   Edition      : Executive Corporate
+   Architecture : Component-scoped SCSS
+   Design       : Existing iPOS Enterprise Design System
+   Workspace    : Branch
+   Data Mode    : Read-only Demonstration
+
+   Design Principles:
+   - Executive information hierarchy
+   - Consistent enterprise typography
+   - Semantic operational indicators
+   - Compact and readable financial analytics
+   - Responsive workspace-aware layouts
+   - Accessible interactive controls
+   - Minimal visual noise
+   ============================================================= */
+
+
+/* =============================================================
+   01. COMPONENT FOUNDATION
+   ============================================================= */
+
+:host {
+  display: block;
+
+  width: 100%;
+  min-width: 0;
+
+  container-name: executive-dashboard;
+  container-type: inline-size;
+}
+
+:host,
+:host *,
+:host *::before,
+:host *::after {
+  box-sizing: border-box;
+}
+
+.executive-dashboard {
+
+  /* Existing iPOS Design Tokens */
+
+  --ed-primary: var(--ipos-primary, #2563eb);
+  --ed-primary-soft: var(--ipos-primary-soft, #eff6ff);
+
+  --ed-text: var(--ipos-text, #101828);
+  --ed-text-secondary: var(--ipos-text-secondary, #475467);
+  --ed-muted: var(--ipos-text-muted, #667085);
+
+  --ed-surface: var(--ipos-surface, #ffffff);
+  --ed-surface-soft: var(--ipos-surface-soft, #f8fafc);
+
+  --ed-border: var(--ipos-border, #e4e7ec);
+  --ed-border-light: #eef1f5;
+
+  --ed-radius-sm: var(--ipos-radius-sm, 6px);
+  --ed-radius-md: var(--ipos-radius-md, 10px);
+  --ed-radius-lg: var(--ipos-radius-lg, 14px);
+
+  --ed-shadow-sm: var(
+    --ipos-shadow-sm,
+    0 1px 3px rgba(16, 24, 40, 0.045)
+  );
+
+  --ed-shadow-md: var(
+    --ipos-shadow-md,
+    0 5px 15px rgba(16, 24, 40, 0.07)
+  );
+
+  /* Semantic Enterprise Colors */
+
+  --ed-success: #027a48;
+  --ed-success-soft: #ecfdf3;
+
+  --ed-warning: #b54708;
+  --ed-warning-soft: #fffaeb;
+
+  --ed-danger: #b42318;
+  --ed-danger-soft: #fef3f2;
+
+  --ed-purple: #6941c6;
+  --ed-purple-soft: #f4f3ff;
+
+  --ed-cyan: #0e7490;
+  --ed-cyan-soft: #ecfeff;
+
+  --ed-neutral: #475467;
+  --ed-neutral-soft: #f2f4f7;
+
+  /* Layout Configuration */
+
+  --ed-grid-gap: 16px;
+  --ed-section-gap: 24px;
+  --ed-panel-padding: 18px;
+
+  width: 100%;
+  max-width: var(--ipos-content-max-width, 1600px);
+  min-width: 0;
+
+  margin: 0 auto;
+  padding: 3px 0 24px;
+
+  color: var(--ed-text);
+
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+
+  -webkit-font-smoothing: antialiased;
+
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+
+  button {
+    font-family: inherit;
+  }
+
+  .material-symbols-rounded {
+    display: inline-block;
+
+    flex-shrink: 0;
+
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ed-primary);
+    outline-offset: 3px;
+  }
+}
+
+
+/* =============================================================
+   02. SEMANTIC COLOR SYSTEM
+   ============================================================= */
+
+.tone-primary {
+  --tone-color: var(--ed-primary);
+  --tone-background: var(--ed-primary-soft);
+}
+
+.tone-success {
+  --tone-color: var(--ed-success);
+  --tone-background: var(--ed-success-soft);
+}
+
+.tone-warning {
+  --tone-color: var(--ed-warning);
+  --tone-background: var(--ed-warning-soft);
+}
+
+.tone-danger {
+  --tone-color: var(--ed-danger);
+  --tone-background: var(--ed-danger-soft);
+}
+
+.tone-purple {
+  --tone-color: var(--ed-purple);
+  --tone-background: var(--ed-purple-soft);
+}
+
+.tone-cyan {
+  --tone-color: var(--ed-cyan);
+  --tone-background: var(--ed-cyan-soft);
+}
+
+.tone-neutral {
+  --tone-color: var(--ed-neutral);
+  --tone-background: var(--ed-neutral-soft);
+}
+
+[class*='tone-'] {
+  color: var(--tone-color, var(--ed-neutral));
+
+  background: var(
+    --tone-background,
+    var(--ed-neutral-soft)
+  );
+}
+
+.text-primary {
+  color: var(--ed-primary) !important;
+}
+
+.text-success {
+  color: var(--ed-success) !important;
+}
+
+.text-warning {
+  color: var(--ed-warning) !important;
+}
+
+.text-danger {
+  color: var(--ed-danger) !important;
+}
+
+.text-purple {
+  color: var(--ed-purple) !important;
+}
+
+.text-cyan {
+  color: var(--ed-cyan) !important;
+}
+
+.text-neutral {
+  color: var(--ed-neutral) !important;
+}
+
+.fill-primary {
+  background: #2563eb;
+}
+
+.fill-success {
+  background: #12b76a;
+}
+
+.fill-warning {
+  background: #f79009;
+}
+
+.fill-danger {
+  background: #f04438;
+}
+
+.fill-purple {
+  background: #875bf7;
+}
+
+.fill-cyan {
+  background: #06b6d4;
+}
+
+.fill-neutral {
+  background: #98a2b3;
+}
+
+
+/* =============================================================
+   03. SHARED ICON CONTAINERS
+   ============================================================= */
+
+.header-meta-icon,
+.identity-metric-icon,
+.data-notice-icon,
+.kpi-icon,
+.panel-title-icon,
+.insight-icon,
+.cash-metric-icon,
+.cash-status-icon,
+.readiness-icon,
+.product-avatar,
+.invoice-icon,
+.counter-summary-icon,
+.counter-avatar,
+.inventory-summary-icon,
+.warehouse-avatar,
+.timeline-icon,
+.executive-action-icon,
+.leading-payment-icon,
+.payment-method-icon {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  border-radius: 9px;
+}
+
+
+/* =============================================================
+   04. EXECUTIVE DASHBOARD HEADER
+   ============================================================= */
+
+.executive-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 18px;
+
+  margin-bottom: 19px;
+}
+
+.executive-heading {
+  flex: 1 1 320px;
+  min-width: 0;
+
+  h1 {
+    margin: 5px 0 6px;
+
+    color: var(--ed-text);
+
+    font-size: clamp(24px, 2.1vw, 30px);
+    font-weight: 700;
+    line-height: 1.25;
+
+    letter-spacing: -0.85px;
+  }
+
+  p {
+    color: var(--ed-muted);
+
+    font-size: 12px;
+    line-height: 1.65;
+  }
+}
+
+.workspace-eyebrow {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 6px;
+
+  color: var(--ed-primary);
+
+  font-size: 10px;
+  font-weight: 700;
+
+  letter-spacing: 0.09em;
+
+  .material-symbols-rounded {
+    font-size: 15px;
+  }
+}
+
+.executive-header-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 17px;
+}
+
+.header-meta-item {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+}
+
+.header-meta-icon {
+  width: 36px;
+  height: 36px;
+
+  border: 1px solid #dbeafe;
+
+  background: var(--ed-primary-soft);
+  color: var(--ed-primary);
+
+  .material-symbols-rounded {
+    font-size: 19px;
+  }
+}
+
+.header-meta-icon.demo-icon {
+  border-color: var(--ed-border);
+
+  background: var(--ed-neutral-soft);
+  color: var(--ed-neutral);
+}
+
+.header-meta-copy {
+  display: flex;
+  flex-direction: column;
+
+  gap: 3px;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 650;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 10px;
+  }
+}
+
+.header-meta-divider {
+  width: 1px;
+  height: 31px;
+
+  background: var(--ed-border);
+}
+
+
+/* =============================================================
+   05. BRANCH IDENTITY HERO PANEL
+   ============================================================= */
+
+.branch-identity-panel {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 24px;
+
+  min-height: 124px;
+
+  margin-bottom: 10px;
+  padding: 21px 24px;
+
+  border: 1px solid #dbe5f4;
+  border-radius: var(--ed-radius-lg);
+
+  background: linear-gradient(
+    110deg,
+    #ffffff 0%,
+    #fbfcff 52%,
+    #f0f5fd 100%
+  );
+
+  box-shadow: var(--ed-shadow-sm);
+
+  overflow: hidden;
+
+  &::before {
+    position: absolute;
+
+    top: 0;
+    bottom: 0;
+    left: 0;
+
+    width: 3px;
+
+    background: var(--ed-primary);
+
+    content: '';
+  }
+}
+
+.branch-identity {
+  display: flex;
+  align-items: center;
+
+  flex: 1 1 340px;
+
+  gap: 15px;
+
+  min-width: 0;
+}
+
+.branch-identity-icon {
+  display: grid;
+  place-items: center;
+
+  flex: 0 0 58px;
+
+  width: 58px;
+  height: 58px;
+
+  border: 1px solid #d7e5fc;
+  border-radius: 13px;
+
+  background: #eaf2ff;
+  color: var(--ed-primary);
+
+  .material-symbols-rounded {
+    font-size: 31px;
+  }
+}
+
+.branch-identity-copy {
+  flex: 1;
+  min-width: 0;
+
+  p {
+    margin-top: 8px;
+
+    color: var(--ed-muted);
+
+    font-size: 10.5px;
+    line-height: 1.65;
+  }
+}
+
+.branch-identity-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 6px 10px;
+
+  h2 {
+    color: var(--ed-text);
+
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.35;
+
+    letter-spacing: -0.4px;
+
+    overflow-wrap: anywhere;
+  }
+}
+
+.workspace-badge {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 5px;
+
+  padding: 3px 7px;
+
+  border: 1px solid #dbeafe;
+  border-radius: 5px;
+
+  background: var(--ed-primary-soft);
+  color: var(--ed-primary);
+
+  font-size: 9px;
+  font-weight: 600;
+
+  white-space: nowrap;
+}
+
+.workspace-dot {
+  width: 5px;
+  height: 5px;
+
+  border-radius: 50%;
+
+  background: var(--ed-primary);
+}
+
+.branch-company {
+  display: flex;
+  align-items: center;
+
+  gap: 5px;
+
+  margin-top: 5px;
+
+  color: var(--ed-text-secondary);
+
+  font-size: 11px;
+  font-weight: 550;
+
+  overflow-wrap: anywhere;
+
+  .material-symbols-rounded {
+    color: var(--ed-muted);
+
+    font-size: 14px;
+  }
+}
+
+
+/* =============================================================
+   06. BRANCH SECONDARY METRICS
+   ============================================================= */
+
+.branch-identity-metrics {
+  display: grid;
+
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  flex: 0 1 650px;
+
+  gap: 14px;
+
+  min-width: 0;
+}
+
+.identity-metric {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  min-width: 0;
+
+  padding-left: 14px;
+
+  border-left: 1px solid #dbe5f3;
+}
+
+.identity-metric-icon {
+  width: 32px;
+  height: 32px;
+
+  .material-symbols-rounded {
+    font-size: 18px;
+  }
+}
+
+.identity-metric-copy {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+
+  min-width: 0;
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9.5px;
+    line-height: 1.4;
+  }
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 13px;
+    font-weight: 700;
+
+    font-variant-numeric: tabular-nums;
+
+    overflow-wrap: anywhere;
+  }
+}
+
+
+/* =============================================================
+   07. DEMONSTRATION DATA DISCLOSURE
+   ============================================================= */
+
+.dashboard-data-notice {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  min-height: 42px;
+
+  margin-bottom: 21px;
+  padding: 8px 12px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-md);
+
+  background: var(--ed-surface);
+}
+
+.data-notice-icon {
+  width: 25px;
+  height: 25px;
+
+  background: var(--ed-primary-soft);
+  color: var(--ed-primary);
+
+  .material-symbols-rounded {
+    font-size: 16px;
+  }
+}
+
+.data-notice-copy {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+
+  flex: 1;
+
+  gap: 3px 8px;
+
+  min-width: 0;
+
+  strong {
+    color: var(--ed-text-secondary);
+
+    font-size: 10px;
+    font-weight: 650;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 10px;
+    line-height: 1.5;
+  }
+}
+
+.data-mode-badge {
+  display: inline-flex;
+  align-items: center;
+
+  flex-shrink: 0;
+
+  gap: 5px;
+
+  padding: 3px 7px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: 5px;
+
+  background: var(--ed-surface-soft);
+  color: var(--ed-muted);
+
+  font-size: 9px;
+  font-weight: 550;
+
+  white-space: nowrap;
+
+  .material-symbols-rounded {
+    font-size: 13px;
+  }
+}
+
+
+/* =============================================================
+   08. SECTION HEADINGS
+   ============================================================= */
+
+.dashboard-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 12px;
+
+  margin-bottom: 12px;
+}
+
+.section-heading-copy {
+  flex: 1;
+
+  min-width: 0;
+
+  h2 {
+    color: var(--ed-text);
+
+    font-size: 16px;
+    font-weight: 700;
+
+    line-height: 1.35;
+    letter-spacing: -0.25px;
+  }
+
+  p {
+    margin-top: 4px;
+
+    color: var(--ed-muted);
+
+    font-size: 10.5px;
+    line-height: 1.5;
+  }
+}
+
+.section-period {
+  display: inline-flex;
+  align-items: center;
+
+  flex-shrink: 0;
+
+  gap: 5px;
+
+  color: var(--ed-muted);
+
+  font-size: 10px;
+  font-weight: 550;
+
+  .material-symbols-rounded {
+    color: var(--ed-primary);
+
+    font-size: 15px;
+  }
+}
+
+
+/* =============================================================
+   09. EXECUTIVE KPI CARD GRID
+   ============================================================= */
+
+.executive-kpi-grid {
+  display: grid;
+
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+
+  align-items: stretch;
+
+  gap: 13px;
+
+  margin-bottom: var(--ed-section-gap);
+}
+
+.executive-kpi-card {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+  min-height: 145px;
+
+  padding: 15px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-lg);
+
+  background: var(--ed-surface);
+
+  box-shadow: var(--ed-shadow-sm);
+
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+
+  overflow: hidden;
+}
+
+.kpi-primary {
+  --kpi-accent: #2563eb;
+}
+
+.kpi-success {
+  --kpi-accent: #039855;
+}
+
+.kpi-warning {
+  --kpi-accent: #b54708;
+}
+
+.kpi-danger {
+  --kpi-accent: #b42318;
+}
+
+.kpi-purple {
+  --kpi-accent: #6941c6;
+}
+
+.kpi-cyan {
+  --kpi-accent: #0e7490;
+}
+
+.kpi-neutral {
+  --kpi-accent: #667085;
+}
+
+@media (hover: hover) {
+
+  .executive-kpi-card:hover {
+    transform: translateY(-2px);
+
+    border-color: #cbd8ed;
+
+    box-shadow: var(--ed-shadow-md);
+  }
+
+}
+
+.kpi-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 8px;
+
+  margin-bottom: 11px;
+}
+
+.kpi-icon {
+  width: 36px;
+  height: 36px;
+
+  .material-symbols-rounded {
+    font-size: 21px;
+  }
+}
+
+.kpi-sparkline {
+  display: block;
+
+  width: 65px;
+  max-width: 48%;
+  height: 29px;
+
+  color: var(--kpi-accent, var(--ed-primary));
+
+  overflow: visible;
+}
+
+.kpi-context-icon {
+  display: grid;
+  place-items: center;
+
+  width: 28px;
+  height: 28px;
+
+  color: var(--kpi-accent, var(--ed-muted));
+
+  opacity: 0.42;
+
+  .material-symbols-rounded {
+    font-size: 19px;
+  }
+}
+
+
+/* =============================================================
+   10. KPI NUMERIC HIERARCHY AND TRENDS
+   ============================================================= */
+
+.kpi-label {
+  margin-bottom: 5px;
+
+  color: var(--ed-text-secondary);
+
+  font-size: 11px;
+  font-weight: 550;
+
+  line-height: 1.4;
+}
+
+.kpi-value {
+  margin-bottom: 11px;
+
+  color: var(--ed-text);
+
+  font-size: clamp(20px, 1.55vw, 25px);
+  font-weight: 700;
+
+  line-height: 1.2;
+  letter-spacing: -0.55px;
+
+  font-variant-numeric: tabular-nums;
+
+  overflow-wrap: anywhere;
+}
+
+.kpi-card-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 3px 6px;
+
+  margin-top: auto;
+}
+
+.kpi-trend {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 3px;
+
+  color: var(--kpi-accent, var(--ed-neutral));
+
+  font-size: 10px;
+  font-weight: 650;
+
+  line-height: 1.4;
+
+  .material-symbols-rounded {
+    font-size: 13px;
+  }
+}
+
+.trend-up {
+  color: var(--ed-success);
+}
+
+.trend-down {
+  color: var(--ed-danger);
+}
+
+.trend-neutral {
+  color: var(--kpi-accent, var(--ed-muted));
+}
+
+.kpi-comparison {
+  color: var(--ed-muted);
+
+  font-size: 9px;
+  font-weight: 400;
+
+  line-height: 1.5;
+}
+
+
+/* =============================================================
+   11. SHARED EXECUTIVE PANEL SYSTEM
+   ============================================================= */
+
+.executive-panel {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-lg);
+
+  background: var(--ed-surface);
+
+  box-shadow: var(--ed-shadow-sm);
+
+  overflow: hidden;
+}
+
+.panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+
+  gap: 12px;
+
+  min-height: 72px;
+
+  padding: 16px var(--ed-panel-padding) 13px;
+
+  border-bottom: 1px solid var(--ed-border-light);
+}
+
+.panel-heading {
+  flex: 1;
+  min-width: 0;
+
+  p {
+    margin-top: 5px;
+
+    color: var(--ed-muted);
+
+    font-size: 10px;
+    line-height: 1.55;
+  }
+}
+
+.panel-title-row {
+  display: flex;
+  align-items: center;
+
+  gap: 8px;
+
+  h2 {
+    color: var(--ed-text);
+
+    font-size: 13px;
+    font-weight: 650;
+
+    line-height: 1.4;
+  }
+}
+
+.panel-title-icon {
+  width: 27px;
+  height: 27px;
+
+  border-radius: 7px;
+
+  .material-symbols-rounded {
+    font-size: 16px;
+  }
+}
+
+
+/* =============================================================
+   12. SHARED METADATA BADGES
+   ============================================================= */
+
+.neutral-badge,
+.attention-badge,
+.critical-count-badge,
+.counter-availability-badge {
+  display: inline-flex;
+  align-items: center;
+
+  flex-shrink: 0;
+
+  gap: 5px;
+
+  padding: 4px 8px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: 6px;
+
+  background: var(--ed-surface-soft);
+  color: var(--ed-text-secondary);
+
+  font-size: 9.5px;
+  font-weight: 600;
+
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.attention-badge {
+  border-color: #fedf89;
+
+  background: var(--ed-warning-soft);
+  color: var(--ed-warning);
+}
+
+.critical-count-badge {
+  border-color: #fecdca;
+
+  background: var(--ed-danger-soft);
+  color: var(--ed-danger);
+}
+
+.counter-availability-badge {
+  border-color: #d1fadf;
+
+  background: var(--ed-success-soft);
+  color: var(--ed-success);
+}
+
+.availability-dot {
+  display: inline-block;
+
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background: #12b76a;
+}
+
+
+/* =============================================================
+   13. FINANCIAL ANALYTICS GRID
+   ============================================================= */
+
+.executive-analytics-grid {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1.85fr)
+    minmax(0, 1fr);
+
+  align-items: stretch;
+
+  gap: var(--ed-grid-gap);
+
+  margin-bottom: var(--ed-section-gap);
+}
+
+.revenue-panel,
+.payment-panel {
+  min-width: 0;
+}
+
+
+/* =============================================================
+   14. INTERACTIVE REVENUE PERIOD SELECTOR
+   ============================================================= */
+
+.period-selector {
+  display: inline-flex;
+  align-items: center;
+
+  flex-shrink: 0;
+
+  gap: 2px;
+
+  padding: 3px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: 7px;
+
+  background: var(--ed-surface-soft);
+}
+
+.period-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 27px;
+
+  padding: 4px 9px;
+
+  border: 1px solid transparent;
+  border-radius: 5px;
+
+  background: transparent;
+  color: var(--ed-muted);
+
+  font-size: 9.5px;
+  font-weight: 550;
+
+  white-space: nowrap;
+
+  cursor: pointer;
+
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+
+  &:hover {
+    color: var(--ed-primary);
+
+    background: var(--ed-primary-soft);
+  }
+
+  &.active {
+    border-color: #d9e5fa;
+
+    background: var(--ed-surface);
+    color: var(--ed-primary);
+
+    font-weight: 650;
+
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.07);
+  }
+
+  &:focus-visible {
+    outline-offset: 1px;
+  }
+}
+
+
+/* =============================================================
+   15. REVENUE SUMMARY
+   ============================================================= */
+
+.revenue-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 20px;
+
+  padding: 18px var(--ed-panel-padding) 10px;
+}
+
+.revenue-primary {
+  display: flex;
+  flex-direction: column;
+
+  gap: 5px;
+
+  min-width: 0;
+}
+
+.revenue-label {
+  color: var(--ed-muted);
+
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.revenue-value {
+  color: var(--ed-text);
+
+  font-size: clamp(25px, 2.1vw, 32px);
+  font-weight: 700;
+
+  line-height: 1.2;
+  letter-spacing: -0.85px;
+
+  font-variant-numeric: tabular-nums;
+
+  overflow-wrap: anywhere;
+}
+
+.revenue-comparison {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 5px 7px;
+
+  color: var(--ed-muted);
+
+  font-size: 9px;
+}
+
+.revenue-growth {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 4px;
+
+  padding: 3px 6px;
+
+  border-radius: 5px;
+
+  background: var(--ed-success-soft);
+  color: var(--ed-success);
+
+  font-size: 10px;
+  font-weight: 650;
+
+  .material-symbols-rounded {
+    font-size: 14px;
+  }
+
+  &.negative {
+    background: var(--ed-danger-soft);
+    color: var(--ed-danger);
+  }
+}
+
+.revenue-secondary {
+  display: grid;
+
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  gap: 13px;
+
+  min-width: 0;
+}
+
+.revenue-detail {
+  display: flex;
+  flex-direction: column;
+
+  gap: 6px;
+
+  min-width: 0;
+
+  padding-left: 13px;
+
+  border-left: 1px solid var(--ed-border);
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9px;
+    line-height: 1.4;
+  }
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 13px;
+    font-weight: 650;
+
+    line-height: 1.3;
+
+    font-variant-numeric: tabular-nums;
+
+    overflow-wrap: anywhere;
+  }
+}
+
+
+/* =============================================================
+   16. REVENUE CHART AND AXIS SYSTEM
+   ============================================================= */
+
+.revenue-chart-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  flex: 1;
+
+  min-width: 0;
+
+  padding: 10px 14px 4px;
+}
+
+.chart-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+
+  padding: 0 6px 6px;
+
+  color: var(--ed-muted);
+
+  font-size: 9.5px;
+}
+
+.chart-period-label {
+  font-weight: 550;
+}
+
+.revenue-chart-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.revenue-chart {
+  display: block;
+
+  width: 100%;
+  height: auto;
+
+  max-height: 315px;
+
+  overflow: visible;
+}
+
+.revenue-grid-line {
+  stroke: #e4e7ec;
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-axis-label {
+  fill: var(--ed-muted);
+
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-date-label {
+  font-size: 11px;
+}
+
+.revenue-area {
+  fill: url(#executiveRevenueArea);
+}
+
+.revenue-line {
+  fill: none;
+
+  stroke: #2563eb;
+  stroke-width: 2.8;
+
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  vector-effect: non-scaling-stroke;
+}
+
+.revenue-point {
+  fill: #2563eb;
+
+  stroke: #ffffff;
+  stroke-width: 2;
+
+  vector-effect: non-scaling-stroke;
+}
+
+
+/* =============================================================
+   17. REVENUE CHART FOOTER
+   ============================================================= */
+
+.revenue-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 12px;
+
+  margin-top: auto;
+  padding: 13px var(--ed-panel-padding);
+
+  border-top: 1px solid var(--ed-border-light);
+}
+
+.chart-legend {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 7px;
+
+  color: var(--ed-text-secondary);
+
+  font-size: 10px;
+  font-weight: 550;
+}
+
+.legend-line {
+  position: relative;
+
+  width: 20px;
+  height: 2px;
+
+  border-radius: 2px;
+
+  background: var(--ed-primary);
+
+  &::after {
+    position: absolute;
+
+    top: 50%;
+    left: 50%;
+
+    width: 6px;
+    height: 6px;
+
+    border-radius: 50%;
+
+    background: var(--ed-primary);
+
+    transform: translate(-50%, -50%);
+
+    content: '';
+  }
+}
+
+.chart-footer-note {
+  color: var(--ed-muted);
+
+  font-size: 9px;
+}
+
+
+/* =============================================================
+   18. PAYMENT DISTRIBUTION DONUT
+   ============================================================= */
+
+.payment-chart-section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 17px 15px 13px;
+}
+
+.payment-donut {
+  position: relative;
+
+  display: grid;
+  place-items: center;
+
+  width: 154px;
+  height: 154px;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background: #e4e7ec;
+}
+
+.payment-donut-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 4px;
+
+  width: 112px;
+  height: 112px;
+
+  padding: 8px;
+
+  border-radius: 50%;
+
+  background: var(--ed-surface);
+
+  text-align: center;
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9px;
+  }
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 17px;
+    font-weight: 700;
+
+    letter-spacing: -0.3px;
+    line-height: 1.25;
+
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    color: var(--ed-muted);
+
+    font-size: 8px;
+    font-weight: 550;
+
+    letter-spacing: 0.04em;
+  }
+}
+
+
+/* =============================================================
+   19. PAYMENT METHOD BREAKDOWN
+   ============================================================= */
+
+.payment-method-list {
+  flex: 1;
+
+  padding: 0 var(--ed-panel-padding) 8px;
+}
+
+.payment-method-row {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  min-height: 47px;
+
+  padding: 8px 0;
+
+  border-bottom: 1px solid var(--ed-border-light);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.payment-method-icon {
+  width: 30px;
+  height: 30px;
+
+  .material-symbols-rounded {
+    font-size: 17px;
+  }
+}
+
+.payment-method-copy {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+
+  gap: 3px;
+
+  min-width: 0;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 600;
+  }
+}
+
+.payment-method-indicator {
+  font-size: 9px;
+  font-weight: 550;
+}
+
+.payment-method-amount {
+  color: var(--ed-text);
+
+  font-size: 11px;
+  font-weight: 650;
+
+  font-variant-numeric: tabular-nums;
+
+  text-align: right;
+  white-space: nowrap;
+}
+
+
+/* =============================================================
+   20. LEADING PAYMENT METHOD
+   ============================================================= */
+
+.payment-panel-footer {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  margin-top: auto;
+  padding: 11px var(--ed-panel-padding);
+
+  border-top: 1px solid var(--ed-border-light);
+
+  background: var(--ed-surface-soft);
+}
+
+.leading-payment-icon {
+  width: 29px;
+  height: 29px;
+
+  background: var(--ed-primary-soft);
+  color: var(--ed-primary);
+
+  .material-symbols-rounded {
+    font-size: 16px;
+  }
+}
+
+.leading-payment-copy {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+
+  gap: 3px;
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9px;
+  }
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 650;
+  }
+}
+
+.leading-payment-percentage {
+  color: var(--ed-primary);
+
+  font-size: 17px;
+  font-weight: 700;
+
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* =============================================================
+   21. MANAGEMENT INSIGHTS GRID
+   ============================================================= */
+
+.management-insights-grid {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1.1fr)
+    minmax(0, 1.15fr)
+    minmax(0, 0.9fr);
+
+  align-items: stretch;
+
+  gap: var(--ed-grid-gap);
+
+  margin-bottom: var(--ed-section-gap);
+}
+
+.attention-panel,
+.cash-panel,
+.readiness-panel {
+  min-width: 0;
+}
+
+
+/* =============================================================
+   22. MANAGEMENT ATTENTION CENTER
+   ============================================================= */
+
+.management-insight-list {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  flex: 1;
+
+  padding: 4px var(--ed-panel-padding) 8px;
+}
+
+.management-insight-row {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  min-height: 72px;
+
+  padding: 11px 0;
+
+  border-bottom: 1px solid var(--ed-border-light);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.insight-icon {
+  width: 34px;
+  height: 34px;
+
+  .material-symbols-rounded {
+    font-size: 19px;
+  }
+}
+
+.insight-copy {
+  flex: 1;
+  min-width: 0;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 650;
+
+    line-height: 1.4;
+  }
+
+  p {
+    margin-top: 4px;
+
+    color: var(--ed-muted);
+
+    font-size: 9.5px;
+    line-height: 1.55;
+
+    overflow-wrap: anywhere;
+  }
+}
+
+.insight-value {
+  flex: 0 0 auto;
+
+  font-size: 10.5px;
+  font-weight: 650;
+
+  font-variant-numeric: tabular-nums;
+
+  text-align: right;
+  white-space: nowrap;
+}
+
+
+/* =============================================================
+   23. CASH RECONCILIATION METRICS
+   ============================================================= */
+
+.cash-metrics-grid {
+  display: grid;
+
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  gap: 9px;
+
+  padding: 16px var(--ed-panel-padding);
+}
+
+.cash-metric-card {
+  display: flex;
+  flex-direction: column;
+
+  gap: 7px;
+
+  min-width: 0;
+  min-height: 100px;
+
+  padding: 11px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-md);
+
+  background: var(--ed-surface-soft);
+}
+
+.cash-metric-icon {
+  width: 29px;
+  height: 29px;
+
+  .material-symbols-rounded {
+    font-size: 17px;
+  }
+}
+
+.cash-metric-label {
+  color: var(--ed-muted);
+
+  font-size: 9px;
+  font-weight: 500;
+
+  line-height: 1.4;
+}
+
+.cash-metric-value {
+  margin-top: auto;
+
+  color: var(--ed-text);
+
+  font-size: 13px;
+  font-weight: 700;
+
+  line-height: 1.25;
+
+  font-variant-numeric: tabular-nums;
+
+  overflow-wrap: anywhere;
+}
+
+
+/* =============================================================
+   24. CASH RECONCILIATION STATUS
+   ============================================================= */
+
+.cash-reconciliation-status {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  margin: 0 var(--ed-panel-padding) 15px;
+  padding: 13px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-md);
+
+  background: var(--ed-surface-soft);
+}
+
+.cash-status-icon {
+  width: 33px;
+  height: 33px;
+
+  background: var(--ed-neutral-soft);
+  color: var(--ed-neutral);
+
+  .material-symbols-rounded {
+    font-size: 21px;
+  }
+}
+
+.cash-status-copy {
+  flex: 1;
+
+  min-width: 0;
+
+  strong {
+    display: block;
+
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 650;
+  }
+
+  p {
+    margin-top: 4px;
+
+    color: var(--ed-text-secondary);
+
+    font-size: 10px;
+    line-height: 1.6;
+  }
+}
+
+.cash-variance-percentage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+
+  flex-shrink: 0;
+
+  gap: 4px;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 19px;
+    font-weight: 700;
+
+    line-height: 1.2;
+
+    font-variant-numeric: tabular-nums;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9px;
+  }
+}
+
+.cash-reconciliation-status.requires-review {
+  border-color: #fedf89;
+
+  background: var(--ed-warning-soft);
+
+  .cash-status-icon {
+    background: #fef0c7;
+    color: var(--ed-warning);
+  }
+
+  .cash-status-copy strong,
+  .cash-variance-percentage strong {
+    color: var(--ed-warning);
+  }
+}
+
+.cash-reconciliation-status.is-balanced {
+  border-color: #abefc6;
+
+  background: var(--ed-success-soft);
+
+  .cash-status-icon {
+    background: #d1fadf;
+    color: var(--ed-success);
+  }
+
+  .cash-status-copy strong,
+  .cash-variance-percentage strong {
+    color: var(--ed-success);
+  }
+}
+
+.cash-panel-footer {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 7px;
+
+  margin-top: auto;
+  padding: 12px var(--ed-panel-padding);
+
+  border-top: 1px solid var(--ed-border-light);
+
+  color: var(--ed-muted);
+
+  font-size: 9.5px;
+  line-height: 1.6;
+
+  .material-symbols-rounded {
+    margin-top: 1px;
+
+    color: var(--ed-primary);
+
+    font-size: 15px;
+  }
+}
+
+
+/* =============================================================
+   25. OPERATIONAL READINESS
+   ============================================================= */
+
+.readiness-list {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  flex: 1;
+
+  gap: 19px;
+
+  padding: 19px var(--ed-panel-padding);
+}
+
+.readiness-item {
+  min-width: 0;
+}
+
+.readiness-item-header {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  margin-bottom: 10px;
+}
+
+.readiness-icon {
+  width: 31px;
+  height: 31px;
+
+  .material-symbols-rounded {
+    font-size: 18px;
+  }
+}
+
+.readiness-copy {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+
+  gap: 3px;
+
+  min-width: 0;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 10.5px;
+    font-weight: 600;
+
+    line-height: 1.4;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9.5px;
+  }
+}
+
+.readiness-percentage {
+  flex-shrink: 0;
+
+  font-size: 16px;
+  font-weight: 700;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.readiness-track,
+.product-performance-track,
+.stock-level-track,
+.counter-performance-track,
+.warehouse-stock-track {
+  width: 100%;
+
+  border-radius: 999px;
+
+  background: #edf0f4;
+
+  overflow: hidden;
+}
+
+.readiness-track {
+  height: 7px;
+}
+
+.readiness-fill,
+.product-performance-fill,
+.stock-level-fill,
+.counter-performance-fill,
+.warehouse-stock-fill {
+  height: 100%;
+
+  max-width: 100%;
+
+  border-radius: inherit;
+
+  transition: width 200ms ease;
+}
+
+.readiness-footer {
+  display: flex;
+  align-items: center;
+
+  gap: 6px;
+
+  margin-top: auto;
+  padding: 12px var(--ed-panel-padding);
+
+  border-top: 1px solid var(--ed-border-light);
+
+  color: var(--ed-muted);
+
+  font-size: 9.5px;
+
+  .material-symbols-rounded {
+    color: var(--ed-primary);
+
+    font-size: 16px;
+  }
+}
+
+
+/* =============================================================
+   26. PRODUCT AND INVENTORY INTELLIGENCE GRID
+   ============================================================= */
+
+.inventory-intelligence-grid {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, 1.15fr);
+
+  align-items: stretch;
+
+  gap: var(--ed-grid-gap);
+
+  margin-bottom: var(--ed-section-gap);
+}
+
+.top-products-panel,
+.stock-alerts-panel {
+  min-width: 0;
+}
+
+
+/* =============================================================
+   27. TOP SELLING PRODUCT PERFORMANCE
+   ============================================================= */
+
+.top-product-list {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  flex: 1;
+
+  padding: 3px var(--ed-panel-padding) 6px;
+}
+
+.top-product-row {
+  display: flex;
+  align-items: center;
+
+  gap: 11px;
+
+  min-height: 71px;
+
+  padding: 11px 0;
+
+  border-bottom: 1px solid var(--ed-border-light);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.product-rank {
+  display: grid;
+  place-items: center;
+
+  flex: 0 0 22px;
+
+  width: 22px;
+  height: 22px;
+
+  border-radius: 6px;
+
+  background: var(--ed-neutral-soft);
+  color: var(--ed-muted);
+
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.product-rank.leading-rank {
+  background: var(--ed-primary-soft);
+  color: var(--ed-primary);
+}
+
+.product-avatar {
+  width: 36px;
+  height: 36px;
+
+  .material-symbols-rounded {
+    font-size: 20px;
+  }
+}
+
+.top-product-copy {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+
+  gap: 3px;
+
+  min-width: 0;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11.5px;
+    font-weight: 600;
+
+    line-height: 1.4;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9px;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.product-performance-track {
+  height: 4px;
+
+  max-width: 180px;
+
+  margin-top: 5px;
+}
+
+.top-product-values {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+
+  flex-shrink: 0;
+
+  gap: 5px;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11.5px;
+    font-weight: 650;
+
+    font-variant-numeric: tabular-nums;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 10px;
+
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.product-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+
+  margin-top: auto;
+  padding: 13px var(--ed-panel-padding);
+
+  border-top: 1px solid var(--ed-border-light);
+
+  background: var(--ed-surface-soft);
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 10px;
+  }
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 13px;
+    font-weight: 700;
+
+    font-variant-numeric: tabular-nums;
+
+    white-space: nowrap;
+  }
+}
+
+
+/* =============================================================
+   28. INTERACTIVE STOCK ALERT FILTERS
+   ============================================================= */
+
+.stock-filter-bar {
+  padding: 11px var(--ed-panel-padding);
+
+  border-bottom: 1px solid var(--ed-border-light);
+}
+
+.stock-filter-options {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 5px;
+}
+
+.stock-filter-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 6px;
+
+  min-height: 30px;
+
+  padding: 4px 10px;
+
+  border: 1px solid transparent;
+  border-radius: 6px;
+
+  background: transparent;
+  color: var(--ed-muted);
+
+  font-size: 10px;
+  font-weight: 550;
+
+  cursor: pointer;
+
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+
+  > span {
+    display: inline-grid;
+    place-items: center;
+
+    min-width: 18px;
+    height: 18px;
+
+    padding: 0 4px;
+
+    border-radius: 4px;
+
+    background: var(--ed-neutral-soft);
+    color: var(--ed-muted);
+
+    font-size: 9px;
+    font-weight: 650;
+  }
+
+  &:hover {
+    background: var(--ed-surface-soft);
+    color: var(--ed-primary);
+  }
+
+  &.active {
+    border-color: #dbeafe;
+
+    background: var(--ed-primary-soft);
+    color: var(--ed-primary);
+
+    font-weight: 650;
+
+    > span {
+      background: #dbeafe;
+      color: var(--ed-primary);
+    }
+  }
+}
+
+
+/* =============================================================
+   29. ENTERPRISE TABLE FOUNDATION
+   ============================================================= */
+
+.table-scroll {
+  width: 100%;
+  min-width: 0;
+
+  overflow-x: auto;
+
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+.executive-table {
+  width: 100%;
+
+  border-collapse: collapse;
+  border-spacing: 0;
+
+  text-align: left;
+  white-space: nowrap;
+
+  th,
+  td {
+    padding: 12px 13px;
+
+    border-bottom: 1px solid var(--ed-border-light);
+
+    vertical-align: middle;
+  }
+
+  th {
+    background: var(--ed-surface-soft);
+    color: var(--ed-muted);
+
+    font-size: 10px;
+    font-weight: 650;
+
+    line-height: 1.4;
+  }
+
+  td {
+    color: var(--ed-text-secondary);
+
+    font-size: 11px;
+
+    line-height: 1.5;
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: var(--ed-panel-padding);
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-right: var(--ed-panel-padding);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tbody tr {
+    transition: background-color 150ms ease;
+
+    &:hover {
+      background: #f8faff;
+    }
+  }
+}
+
+.numeric-cell {
+  text-align: right;
+
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* =============================================================
+   30. STOCK ALERT TABLE
+   ============================================================= */
+
+.stock-table-scroll {
+  flex: 1;
+}
+
+.stock-table {
+  min-width: 440px;
+
+  td {
+    height: 61px;
+  }
+}
+
+.stock-product-copy {
+  display: flex;
+  flex-direction: column;
+
+  gap: 3px;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9px;
+  }
+}
+
+.stock-level-cell {
+  display: flex;
+  flex-direction: column;
+
+  gap: 6px;
+
+  min-width: 48px;
+}
+
+.stock-quantity {
+  color: var(--ed-warning);
+
+  font-size: 11px;
+  font-weight: 650;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.critical-quantity {
+  color: var(--ed-danger);
+}
+
+.stock-level-track {
+  height: 4px;
+
+  max-width: 65px;
+}
+
+.stock-level-fill {
+  background: #f79009;
+}
+
+.stock-level-fill.critical {
+  background: #f04438;
+}
+
+.stock-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 8px;
+
+  margin-top: auto;
+  padding: 12px var(--ed-panel-padding);
+
+  border-top: 1px solid var(--ed-border-light);
+
+  color: var(--ed-muted);
+
+  font-size: 10px;
+}
+
+.stock-footer-total {
+  color: var(--ed-text-secondary);
+
+  font-weight: 600;
+}
+
+
+/* =============================================================
+   31. SHARED STATUS INDICATORS
+   ============================================================= */
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  gap: 5px;
+
+  padding: 4px 8px;
+
+  border: 1px solid transparent;
+  border-radius: 999px;
+
+  font-size: 9px;
+  font-weight: 600;
+
+  line-height: 1.4;
+
+  white-space: nowrap;
+}
+
+.status-dot {
+  display: inline-block;
+
+  flex: 0 0 5px;
+
+  width: 5px;
+  height: 5px;
+
+  border-radius: 50%;
+
+  background: currentColor;
+}
+
+.status-success {
+  border-color: #d1fadf;
+
+  background: var(--ed-success-soft);
+  color: var(--ed-success);
+}
+
+.status-warning {
+  border-color: #fedf89;
+
+  background: var(--ed-warning-soft);
+  color: var(--ed-warning);
+}
+
+.status-danger {
+  border-color: #fecdca;
+
+  background: var(--ed-danger-soft);
+  color: var(--ed-danger);
+}
+
+.status-neutral {
+  border-color: var(--ed-border);
+
+  background: var(--ed-neutral-soft);
+  color: var(--ed-muted);
+}
+
+
+/* =============================================================
+   32. DASHBOARD EMPTY STATES
+   ============================================================= */
+
+.dashboard-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 7px;
+
+  min-height: 130px;
+
+  padding: 22px;
+
+  color: var(--ed-muted);
+
+  text-align: center;
+  white-space: normal;
+
+  .material-symbols-rounded {
+    margin-bottom: 4px;
+
+    color: #98a2b3;
+
+    font-size: 28px;
+  }
+
+  strong {
+    color: var(--ed-text-secondary);
+
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  > span:not(.material-symbols-rounded) {
+    font-size: 10px;
+  }
+}
+
+
+/* =============================================================
+   33. RECENT TRANSACTIONS SECTION
+   ============================================================= */
+
+.recent-transactions-section {
+  margin-bottom: var(--ed-section-gap);
+}
+
+.transactions-panel {
+  min-width: 0;
+}
+
+.transaction-table-scroll {
+  flex: 1;
+}
+
+.transaction-table {
+  min-width: 940px;
+
+  td {
+    height: 55px;
+  }
+}
+
+.transaction-invoice {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 650;
+
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.invoice-icon {
+  width: 27px;
+  height: 29px;
+
+  border: 1px solid #dbeafe;
+  border-radius: 6px;
+
+  background: var(--ed-primary-soft);
+  color: var(--ed-primary);
+
+  .material-symbols-rounded {
+    font-size: 16px;
+  }
+}
+
+.transaction-time {
+  color: var(--ed-muted);
+
+  font-variant-numeric: tabular-nums;
+}
+
+.transaction-customer {
+  display: flex;
+  align-items: center;
+
+  gap: 6px;
+
+  .material-symbols-rounded {
+    color: #98a2b3;
+
+    font-size: 16px;
+  }
+}
+
+.counter-code-badge {
+  display: inline-flex;
+  align-items: center;
+
+  padding: 4px 7px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: 5px;
+
+  background: var(--ed-surface-soft);
+  color: var(--ed-text-secondary);
+
+  font-size: 9.5px;
+  font-weight: 550;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.transaction-amount {
+  color: var(--ed-text) !important;
+
+  font-weight: 650;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.transaction-payment {
+  display: flex;
+  align-items: center;
+
+  gap: 6px;
+
+  .material-symbols-rounded {
+    color: var(--ed-muted);
+
+    font-size: 16px;
+  }
+}
+
+
+/* =============================================================
+   34. TRANSACTION DIRECTORY FOOTER
+   ============================================================= */
+
+.transaction-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 12px;
+
+  padding: 13px var(--ed-panel-padding);
+
+  border-top: 1px solid var(--ed-border-light);
+
+  background: var(--ed-surface-soft);
+}
+
+.transaction-footer-count {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 7px;
+
+  color: var(--ed-muted);
+
+  font-size: 10px;
+
+  .material-symbols-rounded {
+    color: var(--ed-primary);
+
+    font-size: 16px;
+  }
+}
+
+.transaction-footer-total {
+  display: flex;
+  align-items: baseline;
+
+  gap: 10px;
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 10px;
+  }
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 15px;
+    font-weight: 700;
+
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+
+/* =============================================================
+   35. BRANCH OPERATIONAL CONTROL GRID
+   ============================================================= */
+
+.branch-operations-grid {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1.25fr)
+    minmax(0, 1fr);
+
+  align-items: stretch;
+
+  gap: var(--ed-grid-gap);
+
+  margin-bottom: var(--ed-section-gap);
+}
+
+.counter-performance-panel,
+.warehouse-panel {
+  min-width: 0;
+}
+
+
+/* =============================================================
+   36. COUNTER PERFORMANCE SUMMARY
+   ============================================================= */
+
+.counter-summary-grid {
+  display: grid;
+
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  gap: 10px;
+
+  padding: 15px var(--ed-panel-padding);
+}
+
+.counter-summary-card {
+  display: flex;
+  flex-direction: column;
+
+  gap: 8px;
+
+  min-width: 0;
+  min-height: 93px;
+
+  padding: 11px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-md);
+
+  background: var(--ed-surface-soft);
+}
+
+.counter-summary-icon {
+  width: 29px;
+  height: 29px;
+
+  .material-symbols-rounded {
+    font-size: 17px;
+  }
+}
+
+.counter-summary-copy {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+
+  min-width: 0;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 17px;
+    font-weight: 700;
+
+    line-height: 1.25;
+    letter-spacing: -0.25px;
+
+    font-variant-numeric: tabular-nums;
+
+    overflow-wrap: anywhere;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9px;
+
+    line-height: 1.4;
+  }
+}
+
+
+/* =============================================================
+   37. POS COUNTER DIRECTORY
+   ============================================================= */
+
+.counter-directory {
+  flex: 1;
+
+  padding: 0 var(--ed-panel-padding) 8px;
+}
+
+.counter-directory-row {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  min-height: 72px;
+
+  padding: 11px 0;
+
+  border-bottom: 1px solid var(--ed-border-light);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.counter-avatar {
+  width: 35px;
+  height: 35px;
+
+  .material-symbols-rounded {
+    font-size: 20px;
+  }
+}
+
+.counter-directory-copy {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+
+  gap: 4px;
+
+  min-width: 0;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 600;
+
+    line-height: 1.4;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9px;
+    line-height: 1.4;
+  }
+}
+
+.counter-performance-track {
+  height: 4px;
+
+  max-width: 135px;
+
+  margin-top: 4px;
+}
+
+.counter-performance-fill {
+  background: #12b76a;
+}
+
+.counter-transaction-count,
+.counter-sales-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+
+  flex-shrink: 0;
+
+  gap: 4px;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 650;
+
+    font-variant-numeric: tabular-nums;
+
+    white-space: nowrap;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9px;
+  }
+}
+
+.counter-status-badge {
+  min-width: 61px;
+}
+
+.counter-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+
+  margin-top: auto;
+  padding: 13px var(--ed-panel-padding);
+
+  border-top: 1px solid var(--ed-border-light);
+
+  background: var(--ed-surface-soft);
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 10px;
+  }
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 14px;
+    font-weight: 700;
+
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+
+/* =============================================================
+   38. WAREHOUSE INVENTORY SUMMARY
+   ============================================================= */
+
+.inventory-summary-grid {
+  display: grid;
+
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  gap: 10px;
+
+  padding: 15px var(--ed-panel-padding);
+}
+
+.inventory-summary-card {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  min-width: 0;
+  min-height: 71px;
+
+  padding: 11px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-md);
+
+  background: var(--ed-surface-soft);
+}
+
+.inventory-summary-icon {
+  width: 34px;
+  height: 34px;
+
+  .material-symbols-rounded {
+    font-size: 19px;
+  }
+}
+
+.inventory-summary-copy {
+  display: flex;
+  flex-direction: column;
+
+  gap: 5px;
+
+  min-width: 0;
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9.5px;
+
+    line-height: 1.4;
+  }
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 16px;
+    font-weight: 700;
+
+    line-height: 1.25;
+    letter-spacing: -0.3px;
+
+    font-variant-numeric: tabular-nums;
+
+    overflow-wrap: anywhere;
+  }
+}
+
+
+/* =============================================================
+   39. WAREHOUSE LOCATION DIRECTORY
+   ============================================================= */
+
+.warehouse-directory {
+  flex: 1;
+
+  padding: 3px var(--ed-panel-padding) 10px;
+}
+
+.warehouse-directory-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+
+  padding: 6px 0 10px;
+
+  border-bottom: 1px solid var(--ed-border-light);
+
+  h3 {
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 650;
+  }
+
+  > span {
+    color: var(--ed-success);
+
+    font-size: 9.5px;
+    font-weight: 600;
+  }
+}
+
+.warehouse-directory-row {
+  display: flex;
+  align-items: center;
+
+  gap: 11px;
+
+  min-height: 83px;
+
+  padding: 12px 0;
+
+  border-bottom: 1px solid var(--ed-border-light);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.warehouse-avatar {
+  width: 36px;
+  height: 36px;
+
+  .material-symbols-rounded {
+    font-size: 20px;
+  }
+}
+
+.warehouse-directory-copy {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+
+  gap: 4px;
+
+  min-width: 0;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 600;
+
+    line-height: 1.4;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9px;
+    line-height: 1.4;
+
+    overflow-wrap: anywhere;
+  }
+}
+
+.warehouse-stock-track {
+  height: 4px;
+
+  max-width: 150px;
+
+  margin-top: 5px;
+}
+
+.warehouse-stock-fill {
+  background: #2563eb;
+}
+
+.warehouse-stock-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+
+  flex-shrink: 0;
+
+  gap: 4px;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 12px;
+    font-weight: 650;
+
+    font-variant-numeric: tabular-nums;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9px;
+  }
+}
+
+.warehouse-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+
+  margin-top: auto;
+  padding: 13px var(--ed-panel-padding);
+
+  border-top: 1px solid var(--ed-border-light);
+
+  background: var(--ed-surface-soft);
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 10px;
+  }
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 14px;
+    font-weight: 700;
+
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+
+/* =============================================================
+   40. DAILY OPERATIONS GRID
+   ============================================================= */
+
+.daily-operations-grid {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, 1.25fr);
+
+  align-items: stretch;
+
+  gap: var(--ed-grid-gap);
+
+  margin-bottom: var(--ed-section-gap);
+}
+
+.daily-schedule-panel,
+.quick-actions-panel {
+  min-width: 0;
+}
+
+
+/* =============================================================
+   41. DAILY OPERATING SCHEDULE TIMELINE
+   ============================================================= */
+
+.schedule-timeline {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+
+  padding: 6px var(--ed-panel-padding) 10px;
+}
+
+.schedule-timeline-row {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  min-height: 66px;
+
+  padding: 10px 0;
+}
+
+.timeline-marker {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  align-self: stretch;
+
+  flex: 0 0 34px;
+
+  &::after {
+    position: absolute;
+
+    top: 50%;
+    bottom: -24px;
+    left: 50%;
+
+    width: 1px;
+
+    background: var(--ed-border);
+
+    transform: translateX(-50%);
+
+    content: '';
+  }
+}
+
+.schedule-timeline-row:last-child .timeline-marker::after {
+  display: none;
+}
+
+.timeline-icon {
+  position: relative;
+
+  z-index: 1;
+
+  width: 34px;
+  height: 34px;
+
+  border: 3px solid var(--ed-surface);
+
+  .material-symbols-rounded {
+    font-size: 18px;
+  }
+}
+
+.timeline-copy {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+
+  gap: 5px;
+
+  min-width: 0;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  > span {
+    display: flex;
+    align-items: center;
+
+    gap: 4px;
+
+    color: var(--ed-muted);
+
+    font-size: 10px;
+
+    .material-symbols-rounded {
+      font-size: 13px;
+    }
+  }
+}
+
+.timeline-status {
+  display: inline-flex;
+  align-items: center;
+
+  flex-shrink: 0;
+
+  padding: 4px 7px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: 5px;
+
+  background: var(--ed-surface-soft);
+  color: var(--ed-text-secondary);
+
+  font-size: 9.5px;
+  font-weight: 550;
+
+  white-space: nowrap;
+}
+
+.schedule-panel-footer {
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+
+  margin-top: auto;
+  padding: 12px var(--ed-panel-padding);
+
+  border-top: 1px solid var(--ed-border-light);
+
+  color: var(--ed-muted);
+
+  font-size: 10px;
+
+  .material-symbols-rounded {
+    color: var(--ed-primary);
+
+    font-size: 16px;
+  }
+}
+
+
+/* =============================================================
+   42. PLANNED QUICK BRANCH ACTIONS
+   ============================================================= */
+
+.executive-actions-grid {
+  display: grid;
+
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  align-content: start;
+
+  flex: 1;
+
+  gap: 11px;
+
+  padding: 16px var(--ed-panel-padding);
+}
+
+.executive-action-tile {
+  display: flex;
+  align-items: center;
+
+  gap: 11px;
+
+  min-width: 0;
+  min-height: 73px;
+
+  padding: 13px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-md);
+
+  background: var(--ed-surface-soft);
+
+  cursor: default;
+}
+
+.executive-action-icon {
+  width: 38px;
+  height: 38px;
+
+  .material-symbols-rounded {
+    font-size: 21px;
+  }
+}
+
+.executive-action-copy {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+
+  gap: 4px;
+
+  min-width: 0;
+
+  strong {
+    color: var(--ed-text);
+
+    font-size: 11px;
+    font-weight: 650;
+  }
+
+  > span {
+    color: var(--ed-muted);
+
+    font-size: 9.5px;
+    line-height: 1.55;
+  }
+}
+
+.quick-actions-footer {
+  margin-top: auto;
+  padding: 0 var(--ed-panel-padding) 15px;
+}
+
+.quick-actions-notice {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 8px;
+
+  padding: 11px 12px;
+
+  border: 1px solid var(--ed-border);
+  border-radius: var(--ed-radius-sm);
+
+  background: var(--ed-surface-soft);
+  color: var(--ed-muted);
+
+  font-size: 10px;
+  line-height: 1.6;
+
+  .material-symbols-rounded {
+    margin-top: 1px;
+
+    color: var(--ed-primary);
+
+    font-size: 16px;
+  }
+}
+
+
+/* =============================================================
+   43. EXECUTIVE DASHBOARD FOOTER
+   ============================================================= */
+
+.executive-dashboard-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 12px;
+
+  padding: 13px 2px 3px;
+
+  border-top: 1px solid var(--ed-border);
+}
+
+.footer-workspace,
+.footer-system-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 10px;
+}
+
+.footer-workspace-item,
+.footer-system-item {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 6px;
+
+  color: var(--ed-muted);
+
+  font-size: 9.5px;
+  line-height: 1.5;
+
+  .material-symbols-rounded {
+    color: var(--ed-primary);
+
+    font-size: 15px;
+  }
+}
+
+.footer-separator {
+  width: 1px;
+  height: 13px;
+
+  background: var(--ed-border);
+}
+
+
+/* =============================================================
+   44. LARGE DESKTOP WORKSPACE
+
+   Container queries respond to available content width.
+   Sidebar expansion and collapse are therefore respected.
+   ============================================================= */
+
+@container executive-dashboard (min-width: 1500px) {
+
+  .executive-kpi-card {
+    padding: 17px;
+  }
+
+  .kpi-sparkline {
+    width: 77px;
+    height: 31px;
+  }
+
+  .revenue-secondary {
+    gap: 17px;
+  }
+
+  .revenue-detail {
+    padding-left: 17px;
+
+    strong {
+      font-size: 15px;
+    }
+  }
+
+  .management-insights-grid {
+    grid-template-columns:
+      minmax(0, 1.15fr)
+      minmax(0, 1.15fr)
+      minmax(0, 0.95fr);
+  }
+
+  .cash-metric-value {
+    font-size: 15px;
+  }
+
+  .identity-metric-copy strong {
+    font-size: 14px;
+  }
+
+}
+
+
+/* =============================================================
+   45. STANDARD DESKTOP WORKSPACE
+   ============================================================= */
+
+@container executive-dashboard (max-width: 1320px) {
+
+  .branch-identity-panel {
+    flex-wrap: wrap;
+
+    gap: 18px;
+  }
+
+  .branch-identity {
+    flex-basis: 100%;
+  }
+
+  .branch-identity-metrics {
+    flex: 1 1 100%;
+
+    padding-top: 14px;
+
+    border-top: 1px solid #dbe5f3;
+  }
+
+  .identity-metric:first-child {
+    padding-left: 0;
+
+    border-left: 0;
+  }
+
+  .executive-kpi-card {
+    padding: 13px;
+  }
+
+  .kpi-value {
+    font-size: 20px;
+  }
+
+  .kpi-sparkline {
+    width: 52px;
+  }
+
+  .management-insights-grid {
+    grid-template-columns:
+      minmax(0, 1fr)
+      minmax(0, 1fr);
+  }
+
+  .readiness-panel {
+    grid-column: 1 / -1;
+  }
+
+  .readiness-list {
+    display: grid;
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    gap: 18px;
+  }
+
+  .readiness-item {
+    padding: 4px 13px;
+
+    border-right: 1px solid var(--ed-border-light);
+
+    &:last-child {
+      border-right: 0;
+    }
+  }
+
+  .counter-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .counter-summary-card {
+    flex-direction: row;
+    align-items: center;
+
+    min-height: 65px;
+  }
+
+  .counter-summary-copy strong {
+    font-size: 16px;
+  }
+
+}
+
+
+/* =============================================================
+   46. LAPTOP WORKSPACE
+   ============================================================= */
+
+@container executive-dashboard (max-width: 1120px) {
+
+  .executive-dashboard {
+    --ed-grid-gap: 14px;
+    --ed-section-gap: 21px;
+    --ed-panel-padding: 15px;
+  }
+
+  .executive-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .executive-kpi-card {
+    min-height: 127px;
+
+    padding: 15px;
+  }
+
+  .kpi-value {
+    font-size: 23px;
+  }
+
+  .kpi-sparkline {
+    width: 73px;
+    height: 30px;
+  }
+
+  .executive-analytics-grid {
+    grid-template-columns:
+      minmax(0, 1.6fr)
+      minmax(0, 1fr);
+  }
+
+  .revenue-summary {
+    align-items: flex-start;
+    flex-direction: column;
+
+    gap: 15px;
+  }
+
+  .revenue-secondary {
+    width: 100%;
+  }
+
+  .revenue-detail:first-child {
+    padding-left: 0;
+
+    border-left: 0;
+  }
+
+  .revenue-panel .panel-header {
+    flex-wrap: wrap;
+
+    gap: 10px;
+  }
+
+  .inventory-intelligence-grid {
+    grid-template-columns:
+      minmax(0, 1fr)
+      minmax(0, 1.1fr);
+  }
+
+  .branch-operations-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .counter-summary-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .counter-summary-card {
+    min-height: 74px;
+  }
+
+  .warehouse-directory {
+    padding-top: 6px;
+  }
+
+  .daily-operations-grid {
+    grid-template-columns:
+      minmax(0, 1fr)
+      minmax(0, 1.15fr);
+  }
+
+  .executive-action-tile {
+    padding: 11px;
+  }
+
+}
+
+
+/* =============================================================
+   47. COMPACT DESKTOP AND WIDE TABLET
+   ============================================================= */
+
+@container executive-dashboard (max-width: 880px) {
+
+  .executive-header-meta {
+    gap: 13px;
+  }
+
+  .executive-analytics-grid,
+  .inventory-intelligence-grid,
+  .daily-operations-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .revenue-summary {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .revenue-secondary {
+    width: auto;
+  }
+
+  .revenue-detail:first-child {
+    padding-left: 13px;
+
+    border-left: 1px solid var(--ed-border);
+  }
+
+  .revenue-panel .panel-header {
+    flex-wrap: nowrap;
+  }
+
+  .payment-panel {
+    display: grid;
+
+    grid-template-columns:
+      minmax(170px, 0.8fr)
+      minmax(0, 1.2fr);
+
+    align-items: center;
+  }
+
+  .payment-panel .panel-header,
+  .payment-panel-footer {
+    grid-column: 1 / -1;
+  }
+
+  .payment-chart-section {
+    padding: 18px;
+  }
+
+  .payment-method-list {
+    padding: 8px 18px 8px 0;
+  }
+
+  .payment-panel-footer {
+    align-self: end;
+  }
+
+  .readiness-list {
+    gap: 12px;
+  }
+
+  .readiness-item {
+    padding: 4px 5px;
+  }
+
+  .executive-actions-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .executive-action-tile {
+    align-items: flex-start;
+    flex-direction: column;
+
+    min-height: 102px;
+  }
+
+}
+
+
+/* =============================================================
+   48. TABLET WORKSPACE
+   ============================================================= */
+
+@container executive-dashboard (max-width: 700px) {
+
+  .executive-dashboard {
+    --ed-grid-gap: 12px;
+    --ed-section-gap: 20px;
+    --ed-panel-padding: 14px;
+  }
+
+  .executive-header {
+    align-items: flex-start;
+
+    gap: 14px;
+  }
+
+  .executive-header-meta {
+    width: 100%;
+  }
+
+  .branch-identity-panel {
+    padding: 17px;
+  }
+
+  .branch-identity-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 15px 12px;
+  }
+
+  .identity-metric {
+    padding-left: 0;
+
+    border-left: 0;
+  }
+
+  .executive-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 11px;
+  }
+
+  .executive-kpi-card {
+    min-height: 135px;
+  }
+
+  .management-insights-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .readiness-panel {
+    grid-column: auto;
+  }
+
+  .readiness-list {
+    display: flex;
+    flex-direction: column;
+
+    gap: 18px;
+  }
+
+  .readiness-item {
+    padding: 0;
+
+    border-right: 0;
+  }
+
+  .revenue-summary {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .revenue-secondary {
+    width: 100%;
+  }
+
+  .revenue-detail:first-child {
+    padding-left: 0;
+
+    border-left: 0;
+  }
+
+  .cash-metric-value {
+    font-size: 15px;
+  }
+
+  .counter-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .counter-summary-card {
+    min-height: 68px;
+  }
+
+  .inventory-summary-copy strong {
+    font-size: 15px;
+  }
+
+}
+
+
+/* =============================================================
+   49. MOBILE WORKSPACE
+   ============================================================= */
+
+@container executive-dashboard (max-width: 480px) {
+
+  .executive-dashboard {
+    --ed-grid-gap: 11px;
+    --ed-section-gap: 18px;
+    --ed-panel-padding: 12px;
+
+    padding-bottom: 17px;
+  }
+
+  .executive-heading {
+    flex-basis: 100%;
+
+    h1 {
+      font-size: 24px;
+    }
+
+    p {
+      font-size: 11px;
+    }
+  }
+
+  .executive-header-meta {
+    gap: 10px;
+  }
+
+  .header-meta-item {
+    gap: 6px;
+  }
+
+  .header-meta-icon {
+    width: 30px;
+    height: 30px;
+
+    .material-symbols-rounded {
+      font-size: 17px;
+    }
+  }
+
+  .header-meta-copy strong {
+    font-size: 10px;
+  }
+
+  .header-meta-copy > span {
+    font-size: 9px;
+  }
+
+  .header-meta-divider {
+    height: 25px;
+  }
+
+  .branch-identity-panel {
+    gap: 14px;
+
+    padding: 15px;
+  }
+
+  .branch-identity {
+    align-items: flex-start;
+
+    gap: 11px;
+  }
+
+  .branch-identity-icon {
+    flex-basis: 43px;
+
+    width: 43px;
+    height: 43px;
+
+    border-radius: 10px;
+
+    .material-symbols-rounded {
+      font-size: 24px;
+    }
+  }
+
+  .branch-identity-title {
+    align-items: flex-start;
+    flex-direction: column;
+
+    h2 {
+      font-size: 17px;
+    }
+  }
+
+  .branch-identity-copy p {
+    font-size: 10px;
+  }
+
+  .branch-identity-metrics {
+    gap: 13px 8px;
+  }
+
+  .identity-metric {
+    gap: 7px;
+  }
+
+  .identity-metric-icon {
+    width: 27px;
+    height: 27px;
+
+    .material-symbols-rounded {
+      font-size: 16px;
+    }
+  }
+
+  .identity-metric-copy strong {
+    font-size: 12px;
+  }
+
+  .dashboard-data-notice {
+    align-items: flex-start;
+
+    gap: 7px;
+  }
+
+  .data-notice-copy {
+    flex-direction: column;
+
+    gap: 3px;
+  }
+
+  .data-mode-badge {
+    font-size: 8px;
+  }
+
+  .section-heading-copy h2 {
+    font-size: 15px;
+  }
+
+  .executive-kpi-card {
+    min-height: 130px;
+
+    padding: 12px;
+  }
+
+  .kpi-card-header {
+    gap: 5px;
+  }
+
+  .kpi-icon {
+    width: 32px;
+    height: 32px;
+
+    .material-symbols-rounded {
+      font-size: 19px;
+    }
+  }
+
+  .kpi-value {
+    font-size: 21px;
+  }
+
+  .kpi-sparkline {
+    width: 55px;
+  }
+
+  .kpi-label {
+    font-size: 10px;
+  }
+
+  .kpi-comparison {
+    font-size: 9px;
+  }
+
+  .panel-header {
+    gap: 9px;
+
+    min-height: 64px;
+
+    padding-top: 13px;
+    padding-bottom: 12px;
+  }
+
+  .panel-title-row {
+    gap: 7px;
+
+    h2 {
+      font-size: 12px;
+    }
+  }
+
+  .panel-title-icon {
+    width: 24px;
+    height: 24px;
+
+    .material-symbols-rounded {
+      font-size: 15px;
+    }
+  }
+
+  .panel-heading p {
+    font-size: 9.5px;
+  }
+
+  .revenue-panel .panel-header {
+    flex-wrap: wrap;
+  }
+
+  .period-selector {
+    width: 100%;
+  }
+
+  .period-button {
+    flex: 1;
+
+    min-height: 34px;
+
+    font-size: 10px;
+  }
+
+  .revenue-summary {
+    gap: 14px;
+
+    padding-top: 14px;
+  }
+
+  .revenue-value {
+    font-size: 27px;
+  }
+
+  .revenue-secondary {
+    gap: 8px;
+  }
+
+  .revenue-detail {
+    padding-left: 8px;
+
+    strong {
+      font-size: 12px;
+    }
+  }
+
+  .revenue-chart-container {
+    padding: 10px 6px 5px;
+  }
+
+  .revenue-chart-wrap {
+    overflow-x: auto;
+  }
+
+  .revenue-chart {
+    min-width: 390px;
+  }
+
+  .chart-axis-label {
+    font-size: 14px;
+  }
+
+  .chart-date-label {
+    font-size: 12px;
+  }
+
+  .payment-panel {
+    display: flex;
+  }
+
+  .payment-chart-section {
+    padding: 18px;
+  }
+
+  .payment-method-list {
+    padding: 0 var(--ed-panel-padding) 8px;
+  }
+
+  .management-insight-row {
+    gap: 8px;
+  }
+
+  .insight-value {
+    font-size: 10px;
+  }
+
+  .cash-metrics-grid {
+    gap: 7px;
+  }
+
+  .cash-metric-card {
+    min-height: 100px;
+
+    padding: 9px;
+  }
+
+  .cash-metric-value {
+    font-size: 12px;
+  }
+
+  .cash-reconciliation-status {
+    gap: 8px;
+
+    padding: 11px;
+  }
+
+  .cash-variance-percentage strong {
+    font-size: 17px;
+  }
+
+  .top-product-row {
+    gap: 8px;
+  }
+
+  .product-avatar {
+    width: 31px;
+    height: 31px;
+  }
+
+  .top-product-copy strong {
+    font-size: 10.5px;
+  }
+
+  .top-product-values strong {
+    font-size: 10.5px;
+  }
+
+  .top-product-values > span {
+    font-size: 9px;
+  }
+
+  .stock-filter-button {
+    min-height: 34px;
+  }
+
+  .counter-directory-row {
+    display: grid;
+
+    grid-template-columns:
+      32px
+      minmax(0, 1fr)
+      auto;
+
+    gap: 8px;
+  }
+
+  .counter-avatar {
+    width: 32px;
+    height: 32px;
+
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .counter-directory-copy {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .counter-status-badge {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .counter-transaction-count {
+    grid-column: 2;
+    grid-row: 2;
+
+    align-items: flex-start;
+  }
+
+  .counter-sales-value {
+    grid-column: 3;
+    grid-row: 2;
+
+    align-items: flex-end;
+  }
+
+  .inventory-summary-grid {
+    gap: 8px;
+  }
+
+  .inventory-summary-card {
+    align-items: flex-start;
+    flex-direction: column;
+
+    gap: 7px;
+
+    padding: 10px;
+  }
+
+  .inventory-summary-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .warehouse-directory-row {
+    gap: 8px;
+  }
+
+  .warehouse-avatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  .executive-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 9px;
+  }
+
+  .executive-action-tile {
+    min-height: 100px;
+
+    padding: 11px;
+  }
+
+  .transaction-footer-total {
+    flex-wrap: wrap;
+
+    gap: 5px;
+  }
+
+  .executive-dashboard-footer {
+    align-items: flex-start;
+    flex-direction: column;
+
+    gap: 9px;
+  }
+
+}
+
+
+/* =============================================================
+   50. SMALL MOBILE WORKSPACE
+   ============================================================= */
+
+@container executive-dashboard (max-width: 350px) {
+
+  .executive-header-meta {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .header-meta-divider {
+    display: none;
+  }
+
+  .branch-identity-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-data-notice {
+    flex-wrap: wrap;
+  }
+
+  .data-mode-badge {
+    margin-left: 32px;
+  }
+
+  .executive-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .executive-kpi-card {
+    min-height: 119px;
+  }
+
+  .kpi-sparkline {
+    width: 83px;
+  }
+
+  .revenue-secondary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .revenue-detail:last-child {
+    padding-left: 0;
+
+    border-left: 0;
+  }
+
+  .cash-metrics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cash-metric-card {
+    display: grid;
+    align-items: center;
+
+    grid-template-columns:
+      29px
+      minmax(0, 1fr);
+
+    gap: 5px 9px;
+
+    min-height: 60px;
+  }
+
+  .cash-metric-icon {
+    grid-row: 1 / 3;
+  }
+
+  .cash-metric-value {
+    margin-top: 0;
+
+    font-size: 15px;
+  }
+
+  .management-insight-row {
+    flex-wrap: wrap;
+  }
+
+  .insight-copy {
+    flex-basis: calc(100% - 42px);
+  }
+
+  .insight-value {
+    margin-left: 42px;
+  }
+
+  .counter-summary-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .warehouse-directory-row {
+    flex-wrap: wrap;
+  }
+
+  .warehouse-directory-copy {
+    flex: 1 1 calc(100% - 42px);
+  }
+
+  .warehouse-stock-value {
+    margin-left: 38px;
+    margin-right: auto;
+
+    align-items: flex-start;
+  }
+
+  .schedule-timeline-row {
+    gap: 8px;
+  }
+
+  .timeline-status {
+    font-size: 8.5px;
+  }
+
+  .footer-workspace,
+  .footer-system-info {
+    align-items: flex-start;
+    flex-direction: column;
+
+    gap: 7px;
+  }
+
+  .footer-separator {
+    display: none;
+  }
+
+}
+
+
+/* =============================================================
+   51. ACCESSIBILITY AND REDUCED MOTION
+   ============================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .executive-kpi-card,
+  .period-button,
+  .stock-filter-button,
+  .executive-table tbody tr,
+  .readiness-fill,
+  .product-performance-fill,
+  .stock-level-fill,
+  .counter-performance-fill,
+  .warehouse-stock-fill {
+    transition: none;
+  }
+
+  .executive-kpi-card:hover {
+    transform: none;
+  }
+
+}
+
+
+/* =============================================================
+   52. PRINT AND MANAGEMENT REVIEW
+   ============================================================= */
+
+@media print {
+
+  :host {
+    container-type: normal;
+  }
+
+  .executive-dashboard {
+    --ed-grid-gap: 12px;
+    --ed-section-gap: 16px;
+
+    max-width: none;
+
+    padding: 0;
+
+    color: #000000;
+  }
+
+  .executive-panel,
+  .executive-kpi-card,
+  .branch-identity-panel {
+    box-shadow: none;
+
+    break-inside: avoid;
+  }
+
+  .executive-header,
+  .dashboard-section-heading,
+  .executive-dashboard-footer {
+    break-inside: avoid;
+  }
+
+  .branch-identity-panel {
+    flex-wrap: wrap;
+  }
+
+  .branch-identity-metrics {
+    flex-basis: 100%;
+  }
+
+  .executive-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .executive-analytics-grid,
+  .management-insights-grid,
+  .inventory-intelligence-grid,
+  .branch-operations-grid,
+  .daily-operations-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .readiness-panel {
+    grid-column: auto;
+  }
+
+  .table-scroll,
+  .revenue-chart-wrap {
+    overflow: visible;
+  }
+
+  .executive-table,
+  .stock-table,
+  .transaction-table {
+    min-width: 0;
+
+    white-space: normal;
+
+    th,
+    td {
+      padding: 7px;
+
+      font-size: 9px;
+    }
+  }
+
+  .revenue-chart {
+    min-width: 0;
+  }
+
+  .period-selector,
+  .stock-filter-bar,
+  .quick-actions-panel {
+    display: none;
+  }
+
+  .executive-kpi-card,
+  .branch-identity-panel,
+  .dashboard-data-notice,
+  .payment-donut,
+  .status-badge,
+  .readiness-fill,
+  .product-performance-fill,
+  .stock-level-fill,
+  .counter-performance-fill,
+  .warehouse-stock-fill {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+}
+
+
+/* =============================================================
+   END OF FILE
+
+   iPOS Enterprise Branch Operations Command Center
+   Executive Corporate Edition
+   ============================================================= */

@@ -1,0 +1,2555 @@
+
+<!-- =========================================================
+     iPOS | ENTERPRISE BRANCH OPERATIONS COMMAND CENTER
+
+     Workspace : Branch
+     Interface : Executive Corporate Dashboard
+     Data Mode : Read-only Demonstration
+     Design    : Existing iPOS Enterprise Design System
+     ========================================================= -->
+
+<section class="dashboard branch-dashboard executive-dashboard">
+
+  <!-- ===================================================== -->
+  <!-- 01. EXECUTIVE DASHBOARD HEADER                        -->
+  <!-- ===================================================== -->
+
+  <header class="executive-header">
+
+    <div class="executive-heading">
+
+      <div class="workspace-eyebrow">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          space_dashboard
+        </span>
+
+        {{ dashboardEyebrow }}
+
+      </div>
+
+      <h1>{{ dashboardTitle }}</h1>
+
+      <p>
+        Monitor financial performance and daily operations
+        across your selected branch.
+      </p>
+
+    </div>
+
+    <div class="executive-header-meta">
+
+      <div class="header-meta-item">
+
+        <div class="header-meta-icon">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            calendar_month
+          </span>
+
+        </div>
+
+        <div class="header-meta-copy">
+
+          <strong>{{ businessDate }}</strong>
+
+          <span>Business Day</span>
+
+        </div>
+
+      </div>
+
+      <div class="header-meta-divider"></div>
+
+      <div class="header-meta-item">
+
+        <div class="header-meta-icon demo-icon">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            database
+          </span>
+
+        </div>
+
+        <div class="header-meta-copy">
+
+          <strong>{{ dataModeLabel }}</strong>
+
+          <span>Read-only Preview</span>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </header>
+
+
+  <!-- ===================================================== -->
+  <!-- 02. BRANCH IDENTITY AND OPERATING SUMMARY              -->
+  <!-- ===================================================== -->
+
+  <section
+    class="branch-identity-panel"
+    aria-label="Selected branch overview">
+
+    <div class="branch-identity">
+
+      <div class="branch-identity-icon">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          storefront
+        </span>
+
+      </div>
+
+      <div class="branch-identity-copy">
+
+        <div class="branch-identity-title">
+
+          <h2>{{ workspace.branchDisplayName() }}</h2>
+
+          <span class="workspace-badge">
+
+            <span class="workspace-dot"></span>
+
+            Branch Workspace
+
+          </span>
+
+        </div>
+
+        <div class="branch-company">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            domain
+          </span>
+
+          {{ workspace.companyDisplayName() }}
+
+        </div>
+
+        <p>{{ dashboardSubtitle }}</p>
+
+      </div>
+
+    </div>
+
+    <div class="branch-identity-metrics">
+
+      @for (metric of secondaryMetrics; track metric.label) {
+
+        <div class="identity-metric">
+
+          <div
+            class="identity-metric-icon"
+            [class]="'tone-' + metric.tone">
+
+            <span
+              class="material-symbols-rounded"
+              aria-hidden="true">
+              {{ metric.icon }}
+            </span>
+
+          </div>
+
+          <div class="identity-metric-copy">
+
+            <span>{{ metric.label }}</span>
+
+            <strong>{{ metric.value }}</strong>
+
+          </div>
+
+        </div>
+
+      }
+
+    </div>
+
+  </section>
+
+
+  <!-- ===================================================== -->
+  <!-- 03. DATA MODE DISCLOSURE                               -->
+  <!-- ===================================================== -->
+
+  @if (isDemoMode) {
+
+    <div class="dashboard-data-notice">
+
+      <div class="data-notice-icon">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          info
+        </span>
+
+      </div>
+
+      <div class="data-notice-copy">
+
+        <strong>Dashboard Preview</strong>
+
+        <span>{{ dataModeDescription }}</span>
+
+      </div>
+
+      <span class="data-mode-badge">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          visibility
+        </span>
+
+        Read-only
+
+      </span>
+
+    </div>
+
+  }
+
+
+  <!-- ===================================================== -->
+  <!-- 04. EXECUTIVE PERFORMANCE INDICATORS                  -->
+  <!-- ===================================================== -->
+
+  <div class="dashboard-section-heading">
+
+    <div class="section-heading-copy">
+
+      <h2>Performance Overview</h2>
+
+      <p>Key financial and operational indicators</p>
+
+    </div>
+
+    <span class="section-period">
+
+      <span
+        class="material-symbols-rounded"
+        aria-hidden="true">
+        today
+      </span>
+
+      Today
+
+    </span>
+
+  </div>
+
+  <section
+    class="executive-kpi-grid"
+    aria-label="Executive branch performance indicators">
+
+    @for (stat of stats; track stat.key) {
+
+      <article
+        class="executive-kpi-card"
+        [class]="'kpi-' + stat.tone">
+
+        <div class="kpi-card-header">
+
+          <div
+            class="kpi-icon"
+            [class]="'tone-' + stat.tone">
+
+            <span
+              class="material-symbols-rounded"
+              aria-hidden="true">
+              {{ stat.icon }}
+            </span>
+
+          </div>
+
+          @if (stat.sparkline.length > 1) {
+
+            <svg
+              class="kpi-sparkline"
+              viewBox="0 0 104 34"
+              aria-hidden="true"
+              focusable="false">
+
+              <path
+                [attr.d]="getSparklinePath(stat.sparkline)"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round">
+              </path>
+
+            </svg>
+
+          } @else {
+
+            <span
+              class="kpi-context-icon"
+              aria-hidden="true">
+
+              <span class="material-symbols-rounded">
+
+                @switch (stat.key) {
+
+                  @case ('cash') {
+                    calculate
+                  }
+
+                  @case ('stock') {
+                    warning
+                  }
+
+                  @case ('counters') {
+                    monitoring
+                  }
+
+                  @default {
+                    insights
+                  }
+
+                }
+
+              </span>
+
+            </span>
+
+          }
+
+        </div>
+
+        <div class="kpi-label">
+
+          {{ stat.label }}
+
+        </div>
+
+        <div class="kpi-value">
+
+          {{ stat.value }}
+
+        </div>
+
+        <div class="kpi-card-footer">
+
+          <span
+            class="kpi-trend"
+            [class.trend-up]="stat.direction === 'up'"
+            [class.trend-down]="stat.direction === 'down'"
+            [class.trend-neutral]="stat.direction === 'neutral'">
+
+            @if (stat.direction === 'up') {
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                trending_up
+              </span>
+
+            } @else if (stat.direction === 'down') {
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                trending_down
+              </span>
+
+            } @else if (stat.tone === 'warning') {
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                priority_high
+              </span>
+
+            } @else if (stat.tone === 'danger') {
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                error
+              </span>
+
+            }
+
+            {{ stat.trend }}
+
+          </span>
+
+          <span class="kpi-comparison">
+
+            {{ stat.comparison }}
+
+          </span>
+
+        </div>
+
+      </article>
+
+    }
+
+  </section>
+
+
+  <!-- ===================================================== -->
+  <!-- 05. FINANCIAL PERFORMANCE AND SALES ANALYTICS         -->
+  <!-- ===================================================== -->
+
+  <div class="dashboard-section-heading">
+
+    <div class="section-heading-copy">
+
+      <h2>Financial Performance</h2>
+
+      <p>Revenue trends and sales distribution</p>
+
+    </div>
+
+  </div>
+
+  <section
+    class="executive-analytics-grid"
+    aria-label="Branch financial performance">
+
+
+    <!-- =================================================== -->
+    <!-- 05A. REVENUE PERFORMANCE                            -->
+    <!-- =================================================== -->
+
+    <article class="executive-panel revenue-panel">
+
+      <header class="panel-header">
+
+        <div class="panel-heading">
+
+          <div class="panel-title-row">
+
+            <span class="panel-title-icon tone-primary">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                monitoring
+              </span>
+
+            </span>
+
+            <h2>Revenue Performance</h2>
+
+          </div>
+
+          <p>Daily branch sales over the selected period</p>
+
+        </div>
+
+        <div
+          class="period-selector"
+          role="group"
+          aria-label="Revenue chart period">
+
+          @for (option of periodOptions; track option.value) {
+
+            <button
+              type="button"
+              class="period-button"
+              [class.active]="selectedPeriod() === option.value"
+              [attr.aria-pressed]="selectedPeriod() === option.value"
+              (click)="selectPeriod(option.value)">
+
+              {{ option.label }}
+
+            </button>
+
+          }
+
+        </div>
+
+      </header>
+
+      <div class="revenue-summary">
+
+        <div class="revenue-primary">
+
+          <span class="revenue-label">
+
+            Total Period Sales
+
+          </span>
+
+          <strong class="revenue-value">
+
+            {{ formatCurrency(totalPeriodSales()) }}
+
+          </strong>
+
+          <div class="revenue-comparison">
+
+            <span
+              class="revenue-growth"
+              [class.negative]="periodSalesGrowth() < 0">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+
+                {{
+                  periodSalesGrowth() >= 0
+                    ? 'trending_up'
+                    : 'trending_down'
+                }}
+
+              </span>
+
+              {{ formatSignedPercentage(periodSalesGrowth()) }}
+
+            </span>
+
+            <span>First vs. latest day</span>
+
+          </div>
+
+        </div>
+
+        <div class="revenue-secondary">
+
+          <div class="revenue-detail">
+
+            <span>Daily Average</span>
+
+            <strong>
+
+              {{ formatCurrency(averageDailySales()) }}
+
+            </strong>
+
+          </div>
+
+          <div class="revenue-detail">
+
+            <span>Transactions</span>
+
+            <strong>
+
+              {{ formatNumber(periodTransactions()) }}
+
+            </strong>
+
+          </div>
+
+          <div class="revenue-detail">
+
+            <span>Peak Daily Sales</span>
+
+            <strong>
+
+              {{ formatCurrency(highestDailySales()) }}
+
+            </strong>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="revenue-chart-container">
+
+        <div class="chart-caption">
+
+          <span>Revenue (BDT)</span>
+
+          <span class="chart-period-label">
+
+            {{ salesPeriodLabel() }}
+
+          </span>
+
+        </div>
+
+        <div class="revenue-chart-wrap">
+
+          <svg
+            class="revenue-chart"
+            [attr.viewBox]="'0 0 ' + chartWidth + ' ' + chartHeight"
+            preserveAspectRatio="xMidYMid meet"
+            role="img"
+            aria-labelledby="revenue-chart-title revenue-chart-description">
+
+            <title id="revenue-chart-title">
+
+              Branch revenue performance
+
+            </title>
+
+            <desc id="revenue-chart-description">
+
+              Sample sales values for
+              {{ salesPeriodLabel() }}.
+              Total sales:
+              {{ formatCurrency(totalPeriodSales()) }}.
+
+            </desc>
+
+            <defs>
+
+              <linearGradient
+                id="executiveRevenueArea"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1">
+
+                <stop
+                  offset="0%"
+                  stop-color="#2563eb"
+                  stop-opacity=".20">
+                </stop>
+
+                <stop
+                  offset="100%"
+                  stop-color="#2563eb"
+                  stop-opacity=".015">
+                </stop>
+
+              </linearGradient>
+
+            </defs>
+
+            <!-- Horizontal Chart Grid -->
+
+            @for (line of chartGridLines(); track line.value) {
+
+              <line
+                class="revenue-grid-line"
+                [attr.x1]="chartLeft"
+                [attr.y1]="line.y"
+                [attr.x2]="chartRight"
+                [attr.y2]="line.y">
+              </line>
+
+              <text
+                class="chart-axis-label"
+                [attr.x]="chartLeft - 14"
+                [attr.y]="line.y + 4"
+                text-anchor="end">
+
+                {{ line.label }}
+
+              </text>
+
+            }
+
+            <!-- Revenue Area -->
+
+            <path
+              class="revenue-area"
+              fill="url(#executiveRevenueArea)"
+              [attr.d]="salesChartArea()">
+            </path>
+
+            <!-- Revenue Line -->
+
+            <path
+              class="revenue-line"
+              fill="none"
+              [attr.d]="salesChartLine()">
+            </path>
+
+            <!-- Revenue Data Points -->
+
+            @for (point of chartPoints(); track point.date) {
+
+              <circle
+                class="revenue-point"
+                [attr.cx]="point.x"
+                [attr.cy]="point.y"
+                [attr.r]="selectedPeriod() === 30 ? 2.5 : 4.5">
+
+                <title>
+
+                  {{ point.date }}:
+                  {{ formatCurrency(point.amount) }}
+
+                </title>
+
+              </circle>
+
+            }
+
+            <!-- Date Axis Labels -->
+
+            @for (point of chartAxisPoints(); track point.date) {
+
+              <text
+                class="chart-axis-label chart-date-label"
+                [attr.x]="point.x"
+                [attr.y]="chartBottom + 26"
+                text-anchor="middle">
+
+                {{ point.label }}
+
+              </text>
+
+            }
+
+          </svg>
+
+        </div>
+
+      </div>
+
+      <footer class="revenue-panel-footer">
+
+        <span class="chart-legend">
+
+          <span class="legend-line"></span>
+
+          Sales Revenue
+
+        </span>
+
+        <span class="chart-footer-note">
+
+          Illustrative period data
+
+        </span>
+
+      </footer>
+
+    </article>
+
+
+    <!-- =================================================== -->
+    <!-- 05B. PAYMENT METHOD ANALYTICS                       -->
+    <!-- =================================================== -->
+
+    <article class="executive-panel payment-panel">
+
+      <header class="panel-header">
+
+        <div class="panel-heading">
+
+          <div class="panel-title-row">
+
+            <span class="panel-title-icon tone-purple">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                donut_large
+              </span>
+
+            </span>
+
+            <h2>Payment Distribution</h2>
+
+          </div>
+
+          <p>Today's sample sales by payment method</p>
+
+        </div>
+
+      </header>
+
+      <div class="payment-chart-section">
+
+        <div
+          class="payment-donut"
+          [style.background]="paymentDonutBackground"
+          role="img"
+          aria-label="Sample payment distribution: cash 45 percent, card 28 percent, mobile banking 18 percent, credit 9 percent">
+
+          <div class="payment-donut-inner">
+
+            <span>Total Sales</span>
+
+            <strong>
+
+              {{ formatCurrency(totalPaymentAmount) }}
+
+            </strong>
+
+            <small>{{ currencyCode }}</small>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="payment-method-list">
+
+        @for (method of paymentMethods; track method.name) {
+
+          <div class="payment-method-row">
+
+            <div
+              class="payment-method-icon"
+              [style.color]="method.color"
+              [style.background-color]="method.color + '12'">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                {{ method.icon }}
+              </span>
+
+            </div>
+
+            <div class="payment-method-copy">
+
+              <strong>{{ method.name }}</strong>
+
+              <span
+                class="payment-method-indicator"
+                [style.color]="method.color">
+
+                {{ method.percent }}% of sales
+
+              </span>
+
+            </div>
+
+            <strong class="payment-method-amount">
+
+              {{ formatCurrency(method.amount) }}
+
+            </strong>
+
+          </div>
+
+        }
+
+      </div>
+
+      <footer class="payment-panel-footer">
+
+        <div class="leading-payment-icon">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            insights
+          </span>
+
+        </div>
+
+        <div class="leading-payment-copy">
+
+          <span>Leading Payment Method</span>
+
+          <strong>{{ leadingPaymentMethod.name }}</strong>
+
+        </div>
+
+        <span class="leading-payment-percentage">
+
+          {{ leadingPaymentMethod.percent }}%
+
+        </span>
+
+      </footer>
+
+    </article>
+
+  </section>
+
+
+  <!-- ===================================================== -->
+  <!-- 06. MANAGEMENT ATTENTION AND CASH RECONCILIATION      -->
+  <!-- ===================================================== -->
+
+  <div class="dashboard-section-heading">
+
+    <div class="section-heading-copy">
+
+      <h2>Management Insights</h2>
+
+      <p>Operational exceptions and financial control</p>
+
+    </div>
+
+  </div>
+
+  <section
+    class="management-insights-grid"
+    aria-label="Management insights and cash reconciliation">
+
+
+    <!-- =================================================== -->
+    <!-- 06A. MANAGEMENT ATTENTION CENTER                   -->
+    <!-- =================================================== -->
+
+    <article class="executive-panel attention-panel">
+
+      <header class="panel-header">
+
+        <div class="panel-heading">
+
+          <div class="panel-title-row">
+
+            <span class="panel-title-icon tone-warning">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                notification_important
+              </span>
+
+            </span>
+
+            <h2>Management Attention</h2>
+
+          </div>
+
+          <p>Illustrative operational issues for review</p>
+
+        </div>
+
+        <span class="attention-badge">
+
+          {{ managementInsights.length }} Indicators
+
+        </span>
+
+      </header>
+
+      <div class="management-insight-list">
+
+        @for (insight of managementInsights; track insight.key) {
+
+          <div class="management-insight-row">
+
+            <div
+              class="insight-icon"
+              [class]="'tone-' + insight.tone">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                {{ insight.icon }}
+              </span>
+
+            </div>
+
+            <div class="insight-copy">
+
+              <strong>{{ insight.title }}</strong>
+
+              <p>{{ insight.description }}</p>
+
+            </div>
+
+            <span
+              class="insight-value"
+              [class]="'text-' + insight.tone">
+
+              {{ insight.value }}
+
+            </span>
+
+          </div>
+
+        }
+
+      </div>
+
+    </article>
+
+
+    <!-- =================================================== -->
+    <!-- 06B. CASH RECONCILIATION                           -->
+    <!-- =================================================== -->
+
+    <article class="executive-panel cash-panel">
+
+      <header class="panel-header">
+
+        <div class="panel-heading">
+
+          <div class="panel-title-row">
+
+            <span class="panel-title-icon tone-success">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                account_balance_wallet
+              </span>
+
+            </span>
+
+            <h2>Cash Reconciliation</h2>
+
+          </div>
+
+          <p>Expected versus actual sample cash balance</p>
+
+        </div>
+
+      </header>
+
+      <div class="cash-metrics-grid">
+
+        @for (metric of cashMetrics; track metric.label) {
+
+          <div class="cash-metric-card">
+
+            <div
+              class="cash-metric-icon"
+              [class]="'tone-' + metric.tone">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                {{ metric.icon }}
+              </span>
+
+            </div>
+
+            <span class="cash-metric-label">
+
+              {{ metric.label }}
+
+            </span>
+
+            <strong
+              class="cash-metric-value"
+              [class]="'text-' + metric.tone">
+
+              {{ metric.value }}
+
+            </strong>
+
+          </div>
+
+        }
+
+      </div>
+
+      <div
+        class="cash-reconciliation-status"
+        [class.is-balanced]="cashVariance === 0"
+        [class.requires-review]="cashVariance !== 0">
+
+        <div class="cash-status-icon">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+
+            {{
+              cashVariance === 0
+                ? 'check_circle'
+                : 'warning'
+            }}
+
+          </span>
+
+        </div>
+
+        <div class="cash-status-copy">
+
+          <strong>{{ cashReconciliationStatus }}</strong>
+
+          @if (cashVariance === 0) {
+
+            <p>
+              Expected and actual sample cash balances match.
+            </p>
+
+          } @else {
+
+            <p>
+
+              {{
+                cashVariance > 0
+                  ? 'Sample cash surplus'
+                  : 'Sample cash shortage'
+              }}
+
+              of
+
+              {{ formatSignedCurrency(cashVariance) }}.
+
+            </p>
+
+          }
+
+        </div>
+
+        <div class="cash-variance-percentage">
+
+          <strong>
+
+            {{ formatDecimal(cashVariancePercentage) }}%
+
+          </strong>
+
+          <span>Variance</span>
+
+        </div>
+
+      </div>
+
+      <footer class="cash-panel-footer">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          info
+        </span>
+
+        <span>
+          Sample reconciliation only. No cash movement or
+          accounting entry has been recorded.
+        </span>
+
+      </footer>
+
+    </article>
+
+
+    <!-- =================================================== -->
+    <!-- 06C. OPERATIONAL READINESS                         -->
+    <!-- =================================================== -->
+
+    <article class="executive-panel readiness-panel">
+
+      <header class="panel-header">
+
+        <div class="panel-heading">
+
+          <div class="panel-title-row">
+
+            <span class="panel-title-icon tone-cyan">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                fact_check
+              </span>
+
+            </span>
+
+            <h2>Operational Readiness</h2>
+
+          </div>
+
+          <p>Sample resource availability</p>
+
+        </div>
+
+      </header>
+
+      <div class="readiness-list">
+
+        @for (metric of readinessMetrics; track metric.label) {
+
+          <div class="readiness-item">
+
+            <div class="readiness-item-header">
+
+              <div
+                class="readiness-icon"
+                [class]="'tone-' + metric.tone">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  {{ metric.icon }}
+                </span>
+
+              </div>
+
+              <div class="readiness-copy">
+
+                <strong>{{ metric.label }}</strong>
+
+                <span>{{ metric.value }}</span>
+
+              </div>
+
+              <strong
+                class="readiness-percentage"
+                [class]="'text-' + metric.tone">
+
+                {{ metric.percentage }}%
+
+              </strong>
+
+            </div>
+
+            <div
+              class="readiness-track"
+              role="progressbar"
+              [attr.aria-label]="metric.label"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="metric.percentage">
+
+              <div
+                class="readiness-fill"
+                [class]="'fill-' + metric.tone"
+                [style.width.%]="metric.percentage">
+              </div>
+
+            </div>
+
+          </div>
+
+        }
+
+      </div>
+
+      <footer class="readiness-footer">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          insights
+        </span>
+
+        Resource availability preview
+
+      </footer>
+
+    </article>
+
+  </section>
+
+
+  <!-- ===================================================== -->
+  <!-- 07. PRODUCT PERFORMANCE AND STOCK EXCEPTIONS          -->
+  <!-- ===================================================== -->
+
+  <div class="dashboard-section-heading">
+
+    <div class="section-heading-copy">
+
+      <h2>Product & Inventory Intelligence</h2>
+
+      <p>Product performance and replenishment priorities</p>
+
+    </div>
+
+  </div>
+
+  <section
+    class="inventory-intelligence-grid"
+    aria-label="Product and inventory intelligence">
+
+
+    <!-- =================================================== -->
+    <!-- 07A. TOP SELLING PRODUCTS                          -->
+    <!-- =================================================== -->
+
+    <article class="executive-panel top-products-panel">
+
+      <header class="panel-header">
+
+        <div class="panel-heading">
+
+          <div class="panel-title-row">
+
+            <span class="panel-title-icon tone-primary">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                leaderboard
+              </span>
+
+            </span>
+
+            <h2>Top Selling Products</h2>
+
+          </div>
+
+          <p>Sample monthly performance ranked by quantity</p>
+
+        </div>
+
+        <span class="neutral-badge">This Month</span>
+
+      </header>
+
+      <div class="top-product-list">
+
+        @for (
+          product of topProducts;
+          track product.code;
+          let index = $index
+        ) {
+
+          <div class="top-product-row">
+
+            <span
+              class="product-rank"
+              [class.leading-rank]="index === 0">
+
+              {{ index + 1 }}
+
+            </span>
+
+            <div
+              class="product-avatar"
+              [class]="'tone-' + product.tone">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                {{ product.icon }}
+              </span>
+
+            </div>
+
+            <div class="top-product-copy">
+
+              <strong [title]="product.name">
+
+                {{ product.name }}
+
+              </strong>
+
+              <span>{{ product.category }}</span>
+
+              <div
+                class="product-performance-track"
+                role="progressbar"
+                [attr.aria-label]="product.name + ' quantity relative to top product'"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-valuenow]="getProductPerformance(product.quantity)">
+
+                <div
+                  class="product-performance-fill"
+                  [class]="'fill-' + product.tone"
+                  [style.width.%]="getProductPerformance(product.quantity)">
+                </div>
+
+              </div>
+
+            </div>
+
+            <div class="top-product-values">
+
+              <strong>
+
+                {{ formatNumber(product.quantity) }}
+                {{ product.unit }}
+
+              </strong>
+
+              <span>
+
+                {{ formatCurrency(product.revenue) }}
+
+              </span>
+
+            </div>
+
+          </div>
+
+        }
+
+      </div>
+
+      <footer class="product-panel-footer">
+
+        <span>Revenue from listed products</span>
+
+        <strong>
+
+          {{ formatCurrency(topProductRevenue) }}
+
+        </strong>
+
+      </footer>
+
+    </article>
+
+
+    <!-- =================================================== -->
+    <!-- 07B. INVENTORY EXCEPTION MANAGEMENT                -->
+    <!-- =================================================== -->
+
+    <article class="executive-panel stock-alerts-panel">
+
+      <header class="panel-header">
+
+        <div class="panel-heading">
+
+          <div class="panel-title-row">
+
+            <span class="panel-title-icon tone-danger">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                inventory_2
+              </span>
+
+            </span>
+
+            <h2>Stock Alerts</h2>
+
+          </div>
+
+          <p>Sample items requiring replenishment</p>
+
+        </div>
+
+        <span class="critical-count-badge">
+
+          {{ visibleCriticalAlerts }} Critical
+
+        </span>
+
+      </header>
+
+      <div class="stock-filter-bar">
+
+        <div
+          class="stock-filter-options"
+          role="group"
+          aria-label="Filter stock alerts">
+
+          <button
+            type="button"
+            class="stock-filter-button"
+            [class.active]="selectedStockFilter() === 'all'"
+            [attr.aria-pressed]="selectedStockFilter() === 'all'"
+            (click)="selectStockFilter('all')">
+
+            All Alerts
+
+            <span>{{ stockAlerts.length }}</span>
+
+          </button>
+
+          <button
+            type="button"
+            class="stock-filter-button"
+            [class.active]="selectedStockFilter() === 'critical'"
+            [attr.aria-pressed]="selectedStockFilter() === 'critical'"
+            (click)="selectStockFilter('critical')">
+
+            Critical
+
+            <span>{{ visibleCriticalAlerts }}</span>
+
+          </button>
+
+        </div>
+
+      </div>
+
+      <div
+        class="table-scroll stock-table-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Stock alert details">
+
+        <table class="executive-table stock-table">
+
+          <thead>
+
+            <tr>
+
+              <th scope="col">Product</th>
+
+              <th scope="col">Stock</th>
+
+              <th scope="col">Reorder</th>
+
+              <th scope="col">Status</th>
+
+            </tr>
+
+          </thead>
+
+          <tbody>
+
+            @for (item of filteredStockAlerts(); track item.code) {
+
+              <tr>
+
+                <td>
+
+                  <div class="stock-product-copy">
+
+                    <strong>{{ item.product }}</strong>
+
+                    <span>{{ item.category }}</span>
+
+                  </div>
+
+                </td>
+
+                <td>
+
+                  <div class="stock-level-cell">
+
+                    <strong
+                      class="stock-quantity"
+                      [class.critical-quantity]="item.status === 'Critical'">
+
+                      {{ item.stock }} {{ item.unit }}
+
+                    </strong>
+
+                    <div
+                      class="stock-level-track"
+                      role="progressbar"
+                      [attr.aria-label]="item.product + ' stock as percentage of reorder level'"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      [attr.aria-valuenow]="getStockLevel(item.stock, item.reorder)">
+
+                      <div
+                        class="stock-level-fill"
+                        [class.critical]="item.status === 'Critical'"
+                        [style.width.%]="getStockLevel(item.stock, item.reorder)">
+                      </div>
+
+                    </div>
+
+                  </div>
+
+                </td>
+
+                <td>
+
+                  {{ item.reorder }} {{ item.unit }}
+
+                </td>
+
+                <td>
+
+                  <span
+                    class="status-badge"
+                    [class.status-danger]="item.status === 'Critical'"
+                    [class.status-warning]="item.status === 'Low Stock'">
+
+                    <span class="status-dot"></span>
+
+                    {{ item.status }}
+
+                  </span>
+
+                </td>
+
+              </tr>
+
+            } @empty {
+
+              <tr>
+
+                <td colspan="4">
+
+                  <div class="dashboard-empty-state">
+
+                    <span
+                      class="material-symbols-rounded"
+                      aria-hidden="true">
+                      inventory
+                    </span>
+
+                    <strong>No matching stock alerts</strong>
+
+                    <span>
+                      No sample items match the selected filter.
+                    </span>
+
+                  </div>
+
+                </td>
+
+              </tr>
+
+            }
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+      <footer
+        class="stock-panel-footer"
+        aria-live="polite">
+
+        <span>
+
+          Showing {{ filteredStockAlerts().length }}
+          of {{ stockAlerts.length }} listed alerts
+
+        </span>
+
+        <span class="stock-footer-total">
+
+          {{ demoData.lowStockItems }} total sample alerts
+
+        </span>
+
+      </footer>
+
+    </article>
+
+  </section>
+
+
+  <!-- ===================================================== -->
+  <!-- 08. RECENT SALES TRANSACTION DIRECTORY                -->
+  <!-- ===================================================== -->
+
+  <section
+    class="recent-transactions-section"
+    aria-label="Recent branch transactions">
+
+    <article class="executive-panel transactions-panel">
+
+      <header class="panel-header">
+
+        <div class="panel-heading">
+
+          <div class="panel-title-row">
+
+            <span class="panel-title-icon tone-primary">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                receipt_long
+              </span>
+
+            </span>
+
+            <h2>Recent Sales Transactions</h2>
+
+          </div>
+
+          <p>Latest illustrative completed transactions</p>
+
+        </div>
+
+        <span class="neutral-badge">
+
+          {{ recentSales.length }} Transactions
+
+        </span>
+
+      </header>
+
+      <div
+        class="table-scroll transaction-table-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Recent sales transaction table">
+
+        <table class="executive-table transaction-table">
+
+          <thead>
+
+            <tr>
+
+              <th scope="col">Invoice Number</th>
+
+              <th scope="col">Time</th>
+
+              <th scope="col">Customer</th>
+
+              <th scope="col">POS Counter</th>
+
+              <th scope="col" class="numeric-cell">Items</th>
+
+              <th scope="col" class="numeric-cell">Total Amount</th>
+
+              <th scope="col">Payment Method</th>
+
+              <th scope="col">Status</th>
+
+            </tr>
+
+          </thead>
+
+          <tbody>
+
+            @for (sale of recentSales; track sale.invoice) {
+
+              <tr>
+
+                <td>
+
+                  <div class="transaction-invoice">
+
+                    <div class="invoice-icon">
+
+                      <span
+                        class="material-symbols-rounded"
+                        aria-hidden="true">
+                        receipt
+                      </span>
+
+                    </div>
+
+                    <strong>{{ sale.invoice }}</strong>
+
+                  </div>
+
+                </td>
+
+                <td class="transaction-time">
+
+                  {{ sale.time }}
+
+                </td>
+
+                <td>
+
+                  <div class="transaction-customer">
+
+                    <span
+                      class="material-symbols-rounded"
+                      aria-hidden="true">
+                      person
+                    </span>
+
+                    {{ sale.customer }}
+
+                  </div>
+
+                </td>
+
+                <td>
+
+                  <span class="counter-code-badge">
+
+                    {{ sale.counter }}
+
+                  </span>
+
+                </td>
+
+                <td class="numeric-cell">
+
+                  {{ sale.items }}
+
+                </td>
+
+                <td class="numeric-cell transaction-amount">
+
+                  {{ formatCurrency(sale.total) }}
+
+                </td>
+
+                <td>
+
+                  <div class="transaction-payment">
+
+                    <span
+                      class="material-symbols-rounded"
+                      aria-hidden="true">
+
+                      @switch (sale.payment) {
+
+                        @case ('Cash') {
+                          payments
+                        }
+
+                        @case ('Card') {
+                          credit_card
+                        }
+
+                        @case ('Mobile Banking') {
+                          smartphone
+                        }
+
+                        @default {
+                          account_balance_wallet
+                        }
+
+                      }
+
+                    </span>
+
+                    {{ sale.payment }}
+
+                  </div>
+
+                </td>
+
+                <td>
+
+                  <span class="status-badge status-success">
+
+                    <span class="status-dot"></span>
+
+                    {{ sale.status }}
+
+                  </span>
+
+                </td>
+
+              </tr>
+
+            } @empty {
+
+              <tr>
+
+                <td colspan="8">
+
+                  <div class="dashboard-empty-state">
+
+                    <span
+                      class="material-symbols-rounded"
+                      aria-hidden="true">
+                      receipt_long
+                    </span>
+
+                    <strong>No sample transactions</strong>
+
+                  </div>
+
+                </td>
+
+              </tr>
+
+            }
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+      <footer class="transaction-panel-footer">
+
+        <div class="transaction-footer-count">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            list_alt
+          </span>
+
+          {{ recentSales.length }} listed transactions
+
+        </div>
+
+        <div class="transaction-footer-total">
+
+          <span>Listed Transaction Total</span>
+
+          <strong>
+
+            {{ formatCurrency(recentSalesTotal) }}
+
+          </strong>
+
+        </div>
+
+      </footer>
+
+    </article>
+
+  </section>
+
+
+  <!-- ===================================================== -->
+  <!-- 09. BRANCH OPERATIONAL CONTROL                        -->
+  <!-- ===================================================== -->
+
+  <div class="dashboard-section-heading">
+
+    <div class="section-heading-copy">
+
+      <h2>Branch Operations</h2>
+
+      <p>Counter productivity and warehouse visibility</p>
+
+    </div>
+
+  </div>
+
+  <section
+    class="branch-operations-grid"
+    aria-label="Branch operational control">
+
+
+    <!-- =================================================== -->
+    <!-- 09A. POS COUNTER PERFORMANCE                       -->
+    <!-- =================================================== -->
+
+    <article class="executive-panel counter-performance-panel">
+
+      <header class="panel-header">
+
+        <div class="panel-heading">
+
+          <div class="panel-title-row">
+
+            <span class="panel-title-icon tone-cyan">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                point_of_sale
+              </span>
+
+            </span>
+
+            <h2>POS Counter Performance</h2>
+
+          </div>
+
+          <p>Sample counter activity and productivity</p>
+
+        </div>
+
+        <span class="counter-availability-badge">
+
+          <span class="availability-dot"></span>
+
+          {{ onlineCounters }} / {{ totalCounters }} Online
+
+        </span>
+
+      </header>
+
+      <div class="counter-summary-grid">
+
+        @for (metric of counterMetrics; track metric.label) {
+
+          <div class="counter-summary-card">
+
+            <div
+              class="counter-summary-icon"
+              [class]="'tone-' + metric.tone">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                {{ metric.icon }}
+              </span>
+
+            </div>
+
+            <div class="counter-summary-copy">
+
+              <strong>{{ metric.value }}</strong>
+
+              <span>{{ metric.label }}</span>
+
+            </div>
+
+          </div>
+
+        }
+
+      </div>
+
+      <div class="counter-directory">
+
+        @for (counter of posCounters; track counter.code) {
+
+          <div class="counter-directory-row">
+
+            <div
+              class="counter-avatar"
+              [class.tone-success]="counter.status === 'Online'"
+              [class.tone-neutral]="counter.status === 'Offline'">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                point_of_sale
+              </span>
+
+            </div>
+
+            <div class="counter-directory-copy">
+
+              <strong>{{ counter.name }}</strong>
+
+              <span>
+
+                {{ counter.code }} · {{ counter.operator }}
+
+              </span>
+
+              <div
+                class="counter-performance-track"
+                role="progressbar"
+                [attr.aria-label]="counter.name + ' sales relative to highest selling counter'"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-valuenow]="getCounterPerformance(counter.sales)">
+
+                <div
+                  class="counter-performance-fill"
+                  [style.width.%]="getCounterPerformance(counter.sales)">
+                </div>
+
+              </div>
+
+            </div>
+
+            <div class="counter-transaction-count">
+
+              <strong>
+
+                {{ formatNumber(counter.transactions) }}
+
+              </strong>
+
+              <span>Transactions</span>
+
+            </div>
+
+            <div class="counter-sales-value">
+
+              <strong>
+
+                {{ formatCurrency(counter.sales) }}
+
+              </strong>
+
+              <span>Sales</span>
+
+            </div>
+
+            <span
+              class="status-badge counter-status-badge"
+              [class.status-success]="counter.status === 'Online'"
+              [class.status-neutral]="counter.status === 'Offline'">
+
+              <span class="status-dot"></span>
+
+              {{ counter.status }}
+
+            </span>
+
+          </div>
+
+        } @empty {
+
+          <div class="dashboard-empty-state">
+
+            <span
+              class="material-symbols-rounded"
+              aria-hidden="true">
+              point_of_sale
+            </span>
+
+            <strong>No sample counters available</strong>
+
+          </div>
+
+        }
+
+      </div>
+
+      <footer class="counter-panel-footer">
+
+        <span>Combined Counter Sales</span>
+
+        <strong>
+
+          {{ formatCurrency(counterSales) }}
+
+        </strong>
+
+      </footer>
+
+    </article>
+
+
+    <!-- =================================================== -->
+    <!-- 09B. WAREHOUSE INTELLIGENCE                        -->
+    <!-- =================================================== -->
+
+    <article class="executive-panel warehouse-panel">
+
+      <header class="panel-header">
+
+        <div class="panel-heading">
+
+          <div class="panel-title-row">
+
+            <span class="panel-title-icon tone-purple">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                warehouse
+              </span>
+
+            </span>
+
+            <h2>Warehouse Intelligence</h2>
+
+          </div>
+
+          <p>Sample branch stock and warehouse overview</p>
+
+        </div>
+
+        <span class="neutral-badge">
+
+          {{ totalWarehouses }} Locations
+
+        </span>
+
+      </header>
+
+      <div class="inventory-summary-grid">
+
+        @for (metric of inventoryMetrics; track metric.label) {
+
+          <div class="inventory-summary-card">
+
+            <div
+              class="inventory-summary-icon"
+              [class]="'tone-' + metric.tone">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                {{ metric.icon }}
+              </span>
+
+            </div>
+
+            <div class="inventory-summary-copy">
+
+              <span>{{ metric.label }}</span>
+
+              <strong>{{ metric.value }}</strong>
+
+            </div>
+
+          </div>
+
+        }
+
+      </div>
+
+      <div class="warehouse-directory">
+
+        <div class="warehouse-directory-heading">
+
+          <h3>Warehouse Locations</h3>
+
+          <span>
+
+            {{ activeWarehouses }} Active
+
+          </span>
+
+        </div>
+
+        @for (warehouse of warehouses; track warehouse.code) {
+
+          <div class="warehouse-directory-row">
+
+            <div class="warehouse-avatar tone-primary">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                warehouse
+              </span>
+
+            </div>
+
+            <div class="warehouse-directory-copy">
+
+              <strong>{{ warehouse.name }}</strong>
+
+              <span>
+
+                {{ warehouse.code }} · {{ warehouse.location }}
+
+              </span>
+
+              <div
+                class="warehouse-stock-track"
+                role="progressbar"
+                [attr.aria-label]="warehouse.name + ' share of listed warehouse stock'"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-valuenow]="calculateRatio(warehouse.stockUnits, warehouseStockUnits)">
+
+                <div
+                  class="warehouse-stock-fill"
+                  [style.width.%]="calculateRatio(warehouse.stockUnits, warehouseStockUnits)">
+                </div>
+
+              </div>
+
+            </div>
+
+            <div class="warehouse-stock-value">
+
+              <strong>
+
+                {{ formatNumber(warehouse.stockUnits) }}
+
+              </strong>
+
+              <span>Stock Units</span>
+
+            </div>
+
+            <span
+              class="status-badge"
+              [class.status-success]="warehouse.status === 'Active'"
+              [class.status-neutral]="warehouse.status === 'Inactive'">
+
+              <span class="status-dot"></span>
+
+              {{ warehouse.status }}
+
+            </span>
+
+          </div>
+
+        } @empty {
+
+          <div class="dashboard-empty-state">
+
+            <span
+              class="material-symbols-rounded"
+              aria-hidden="true">
+              warehouse
+            </span>
+
+            <strong>No sample warehouses available</strong>
+
+          </div>
+
+        }
+
+      </div>
+
+      <footer class="warehouse-panel-footer">
+
+        <span>Listed Warehouse Stock Units</span>
+
+        <strong>
+
+          {{ formatNumber(warehouseStockUnits) }}
+
+        </strong>
+
+      </footer>
+
+    </article>
+
+  </section>
+
+
+  <!-- ===================================================== -->
+  <!-- 10. DAILY OPERATIONS AND WORKFLOW SHORTCUTS           -->
+  <!-- ===================================================== -->
+
+  <div class="dashboard-section-heading">
+
+    <div class="section-heading-copy">
+
+      <h2>Daily Operations</h2>
+
+      <p>Planned branch activities and operational workflows</p>
+
+    </div>
+
+  </div>
+
+  <section
+    class="daily-operations-grid"
+    aria-label="Daily operations and planned shortcuts">
+
+
+    <!-- =================================================== -->
+    <!-- 10A. DAILY OPERATING SCHEDULE                      -->
+    <!-- =================================================== -->
+
+    <article class="executive-panel daily-schedule-panel">
+
+      <header class="panel-header">
+
+        <div class="panel-heading">
+
+          <div class="panel-title-row">
+
+            <span class="panel-title-icon tone-primary">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                calendar_month
+              </span>
+
+            </span>
+
+            <h2>Today's Schedule</h2>
+
+          </div>
+
+          <p>Illustrative staff shifts and daily activities</p>
+
+        </div>
+
+        <span class="neutral-badge">
+
+          {{ schedule.length }} Activities
+
+        </span>
+
+      </header>
+
+      <div class="schedule-timeline">
+
+        @for (item of schedule; track item.title) {
+
+          <div class="schedule-timeline-row">
+
+            <div class="timeline-marker">
+
+              <div
+                class="timeline-icon"
+                [class]="'tone-' + item.tone">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  {{ item.icon }}
+                </span>
+
+              </div>
+
+            </div>
+
+            <div class="timeline-copy">
+
+              <strong>{{ item.title }}</strong>
+
+              <span>
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  schedule
+                </span>
+
+                {{ item.time }}
+
+              </span>
+
+            </div>
+
+            <span class="timeline-status">
+
+              {{ item.description }}
+
+            </span>
+
+          </div>
+
+        }
+
+      </div>
+
+      <footer class="schedule-panel-footer">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          today
+        </span>
+
+        <span>{{ businessDate }}</span>
+
+      </footer>
+
+    </article>
+
+
+    <!-- =================================================== -->
+    <!-- 10B. PLANNED BRANCH ACTIONS                        -->
+    <!--                                                     -->
+    <!-- Read-only tiles. No unfinished navigation or       -->
+    <!-- unauthorized business operations are triggered.    -->
+    <!-- =================================================== -->
+
+    <article class="executive-panel quick-actions-panel">
+
+      <header class="panel-header">
+
+        <div class="panel-heading">
+
+          <div class="panel-title-row">
+
+            <span class="panel-title-icon tone-cyan">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                grid_view
+              </span>
+
+            </span>
+
+            <h2>Quick Branch Actions</h2>
+
+          </div>
+
+          <p>Planned operational shortcuts for this workspace</p>
+
+        </div>
+
+        <span class="neutral-badge">
+
+          Preview
+
+        </span>
+
+      </header>
+
+      <div class="executive-actions-grid">
+
+        @for (action of quickActions; track action.label) {
+
+          <div class="executive-action-tile">
+
+            <div
+              class="executive-action-icon"
+              [class]="'tone-' + action.tone">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                {{ action.icon }}
+              </span>
+
+            </div>
+
+            <div class="executive-action-copy">
+
+              <strong>{{ action.label }}</strong>
+
+              <span>{{ action.description }}</span>
+
+            </div>
+
+          </div>
+
+        }
+
+      </div>
+
+      <footer class="quick-actions-footer">
+
+        <div class="quick-actions-notice">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            lock_clock
+          </span>
+
+          <span>
+
+            Operational shortcuts will be enabled when their
+            corresponding services, routes and permissions
+            are integrated.
+
+          </span>
+
+        </div>
+
+      </footer>
+
+    </article>
+
+  </section>
+
+
+  <!-- ===================================================== -->
+  <!-- 11. EXECUTIVE DASHBOARD FOOTER                        -->
+  <!-- ===================================================== -->
+
+  <footer class="executive-dashboard-footer">
+
+    <div class="footer-workspace">
+
+      <div class="footer-workspace-item">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          domain
+        </span>
+
+        <span>{{ workspace.companyDisplayName() }}</span>
+
+      </div>
+
+      <span class="footer-separator"></span>
+
+      <div class="footer-workspace-item">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          storefront
+        </span>
+
+        <span>{{ workspace.branchDisplayName() }}</span>
+
+      </div>
+
+    </div>
+
+    <div class="footer-system-info">
+
+      <div class="footer-system-item">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          visibility
+        </span>
+
+        <span>Read-only Preview</span>
+
+      </div>
+
+      <span class="footer-separator"></span>
+
+      <div class="footer-system-item">
+
+        <span>iPOS Enterprise Business Suite</span>
+
+      </div>
+
+    </div>
+
+  </footer>
+
+</section>

@@ -1,0 +1,1540 @@
+
+/* ============================================================
+   iPOS | PLATFORM DASHBOARD
+   Clean Premium Corporate Edition
+
+   - Existing iPOS theme integration
+   - Compact executive layout
+   - Minimal visual noise
+   - Responsive container-based design
+   - Accessible interactive controls
+   - Optimized component stylesheet
+   ============================================================ */
+
+
+/* ============================================================
+   01. FOUNDATION
+   ============================================================ */
+
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+
+  container-name: platform-dashboard;
+  container-type: inline-size;
+}
+
+:host,
+:host *,
+:host *::before,
+:host *::after {
+  box-sizing: border-box;
+}
+
+.platform-page {
+  --pd-primary: var(--ipos-primary, #2563eb);
+  --pd-primary-soft: var(--ipos-primary-soft, #eff6ff);
+
+  --pd-text: var(
+    --ipos-text,
+    var(--ipos-text-primary, #182230)
+  );
+
+  --pd-secondary: var(--ipos-text-secondary, #475467);
+  --pd-muted: var(--ipos-text-muted, #667085);
+
+  --pd-surface: var(--ipos-surface, #ffffff);
+  --pd-soft: var(--ipos-surface-soft, #f8fafc);
+
+  --pd-border: var(--ipos-border, #e4e7ec);
+
+  --pd-radius: var(--ipos-radius-lg, 14px);
+  --pd-control-radius: var(--ipos-radius-md, 8px);
+
+  --pd-shadow: var(
+    --ipos-shadow-sm,
+    0 1px 3px rgba(16, 24, 40, 0.05)
+  );
+
+  --pd-gap: 16px;
+  --pd-padding: 22px;
+
+  width: 100%;
+  max-width: var(--ipos-content-max-width, 1600px);
+  min-width: 0;
+
+  margin: 0 auto;
+  padding: 5px 0 24px;
+
+  color: var(--pd-text);
+
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+
+  .material-symbols-rounded {
+    flex-shrink: 0;
+
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--pd-primary);
+    outline-offset: 3px;
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+
+/* ============================================================
+   02. SEMANTIC COLORS
+   ============================================================ */
+
+.tone-blue {
+  color: #2563eb;
+  background: #eff6ff;
+}
+
+.tone-purple {
+  color: #6941c6;
+  background: #f4f3ff;
+}
+
+.tone-teal {
+  color: #0e7490;
+  background: #ecfeff;
+}
+
+.tone-green {
+  color: #027a48;
+  background: #ecfdf3;
+}
+
+.tone-neutral {
+  color: #667085;
+  background: #f2f4f7;
+}
+
+.tone-danger {
+  color: #b42318;
+  background: #fef3f2;
+}
+
+
+/* ============================================================
+   03. PAGE HEADER
+   ============================================================ */
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 16px;
+
+  margin-bottom: 24px;
+}
+
+.page-heading {
+  flex: 1 1 350px;
+  min-width: 0;
+
+  h1 {
+    margin: 5px 0 6px;
+
+    font-size: 28px;
+    font-weight: 700;
+
+    line-height: 1.25;
+    letter-spacing: -0.7px;
+  }
+
+  p {
+    color: var(--pd-muted);
+
+    font-size: 13px;
+    line-height: 1.6;
+  }
+}
+
+.page-eyebrow {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 6px;
+
+  color: var(--pd-primary);
+
+  font-size: 10px;
+  font-weight: 700;
+
+  letter-spacing: 0.08em;
+
+  .material-symbols-rounded {
+    font-size: 16px;
+  }
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 10px;
+}
+
+
+/* ============================================================
+   04. SHARED BUTTON SYSTEM
+   ============================================================ */
+
+.btn,
+.workspace-enter-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 8px;
+
+  min-height: 40px;
+
+  padding: 9px 15px;
+
+  border: 1px solid transparent;
+  border-radius: var(--pd-control-radius);
+
+  font-size: 12px;
+  font-weight: 600;
+
+  line-height: 1.4;
+
+  cursor: pointer;
+
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+
+  .material-symbols-rounded {
+    font-size: 18px;
+  }
+}
+
+.btn-primary {
+  color: #ffffff;
+  background: var(--pd-primary);
+
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.16);
+
+  &:hover:not(:disabled) {
+    filter: brightness(0.94);
+  }
+}
+
+.btn-secondary {
+  border-color: var(--pd-border);
+
+  color: var(--pd-secondary);
+  background: var(--pd-surface);
+
+  &:hover:not(:disabled) {
+    border-color: #bfdbfe;
+
+    color: var(--pd-primary);
+    background: var(--pd-primary-soft);
+  }
+}
+
+.icon-button,
+.view-button {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 34px;
+  height: 34px;
+
+  padding: 0;
+
+  border: 1px solid transparent;
+  border-radius: 6px;
+
+  color: var(--pd-muted);
+  background: transparent;
+
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--pd-primary);
+    background: var(--pd-primary-soft);
+  }
+}
+
+.text-button {
+  padding: 3px 0;
+
+  border: 0;
+
+  color: var(--pd-primary);
+  background: transparent;
+
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+
+/* ============================================================
+   05. EXECUTIVE OVERVIEW
+   ============================================================ */
+
+.overview-grid {
+  display: grid;
+
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  gap: var(--pd-gap);
+
+  margin-bottom: 24px;
+}
+
+.metric-card {
+  display: flex;
+  align-items: center;
+
+  gap: 15px;
+
+  min-width: 0;
+
+  padding: 20px;
+
+  border: 1px solid var(--pd-border);
+  border-radius: var(--pd-radius);
+
+  background: var(--pd-surface);
+
+  box-shadow: var(--pd-shadow);
+}
+
+.metric-icon {
+  display: grid;
+  place-items: center;
+
+  flex: 0 0 48px;
+
+  width: 48px;
+  height: 48px;
+
+  border-radius: 12px;
+
+  .material-symbols-rounded {
+    font-size: 26px;
+  }
+}
+
+.metric-content {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+
+  min-width: 0;
+}
+
+.metric-label {
+  color: var(--pd-secondary);
+
+  font-size: 12px;
+  font-weight: 550;
+
+  line-height: 1.4;
+}
+
+.metric-value {
+  color: var(--pd-text);
+
+  font-size: 30px;
+  font-weight: 700;
+
+  line-height: 1.15;
+  letter-spacing: -0.6px;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-description {
+  color: var(--pd-muted);
+
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+
+/* ============================================================
+   06. MAIN WORKSPACE PANEL
+   ============================================================ */
+
+.workspace-panel {
+  min-width: 0;
+
+  border: 1px solid var(--pd-border);
+  border-radius: var(--pd-radius);
+
+  background: var(--pd-surface);
+
+  box-shadow: var(--pd-shadow);
+}
+
+.workspace-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 12px;
+
+  padding: 20px var(--pd-padding);
+
+  border-bottom: 1px solid var(--pd-border);
+}
+
+.workspace-heading {
+  flex: 1 1 230px;
+  min-width: 0;
+
+  p {
+    margin-top: 5px;
+
+    color: var(--pd-muted);
+
+    font-size: 12px;
+  }
+}
+
+.workspace-title {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  h2 {
+    font-size: 17px;
+    font-weight: 700;
+
+    line-height: 1.35;
+    letter-spacing: -0.2px;
+  }
+}
+
+.workspace-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 24px;
+  height: 23px;
+
+  padding: 0 7px;
+
+  border-radius: 6px;
+
+  color: var(--pd-primary);
+  background: var(--pd-primary-soft);
+
+  font-size: 11px;
+  font-weight: 650;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.updated-at {
+  display: flex;
+  align-items: center;
+
+  gap: 5px;
+
+  color: var(--pd-muted);
+
+  font-size: 11px;
+
+  .material-symbols-rounded {
+    font-size: 15px;
+  }
+}
+
+
+/* ============================================================
+   07. SEARCH AND DIRECTORY CONTROLS
+   ============================================================ */
+
+.directory-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 12px;
+
+  padding: 18px var(--pd-padding) 10px;
+}
+
+.search-field,
+.select-field {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+
+  min-width: 0;
+  height: 40px;
+
+  border: 1px solid var(--pd-border);
+  border-radius: var(--pd-control-radius);
+
+  background: var(--pd-surface);
+
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+
+  &:focus-within {
+    border-color: var(--pd-primary);
+
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.10);
+  }
+
+  input,
+  select {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+
+    border: 0;
+    border-radius: inherit;
+
+    color: var(--pd-text);
+    background: transparent;
+
+    font-size: 12px;
+
+    outline: none;
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
+}
+
+.search-field {
+  flex: 1 1 300px;
+
+  max-width: 520px;
+
+  input {
+    padding: 0 36px 0 38px;
+
+    &::placeholder {
+      color: var(--pd-muted);
+    }
+
+    &::-webkit-search-cancel-button {
+      -webkit-appearance: none;
+    }
+  }
+
+  .field-icon {
+    position: absolute;
+
+    left: 12px;
+
+    color: var(--pd-muted);
+
+    font-size: 18px;
+
+    pointer-events: none;
+  }
+}
+
+.clear-search {
+  position: absolute;
+
+  right: 5px;
+
+  width: 28px;
+  height: 28px;
+}
+
+.toolbar-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 10px;
+
+  min-width: 0;
+}
+
+.select-field {
+  width: 175px;
+
+  select {
+    padding: 0 29px 0 12px;
+
+    appearance: none;
+
+    cursor: pointer;
+  }
+
+  .select-icon {
+    position: absolute;
+
+    right: 8px;
+
+    color: var(--pd-muted);
+
+    font-size: 18px;
+
+    pointer-events: none;
+  }
+}
+
+.sort-field {
+  width: 145px;
+}
+
+
+/* ============================================================
+   08. GRID / LIST VIEW SWITCH
+   ============================================================ */
+
+.view-switch {
+  display: flex;
+  align-items: center;
+
+  gap: 2px;
+
+  height: 40px;
+
+  padding: 3px;
+
+  border: 1px solid var(--pd-border);
+  border-radius: var(--pd-control-radius);
+
+  background: var(--pd-soft);
+}
+
+.view-button {
+  width: 31px;
+  height: 31px;
+
+  .material-symbols-rounded {
+    font-size: 18px;
+  }
+
+  &.active {
+    border-color: #dbeafe;
+
+    color: var(--pd-primary);
+    background: var(--pd-surface);
+
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
+  }
+
+  &:focus-visible {
+    outline-offset: 1px;
+  }
+}
+
+.directory-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+
+  padding: 2px var(--pd-padding) 12px;
+
+  color: var(--pd-muted);
+
+  font-size: 12px;
+}
+
+
+/* ============================================================
+   09. COMPANY WORKSPACE CARDS
+   ============================================================ */
+
+.company-grid,
+.skeleton-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+
+  align-items: stretch;
+
+  gap: var(--pd-gap);
+
+  padding: 0 var(--pd-padding) var(--pd-padding);
+}
+
+.company-card {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+
+  padding: 20px;
+
+  border: 1px solid var(--pd-border);
+  border-radius: var(--pd-radius);
+
+  background: var(--pd-surface);
+
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+
+  &.is-entering {
+    border-color: var(--pd-primary);
+
+    background: var(--pd-soft);
+  }
+}
+
+.company-identity {
+  display: flex;
+  align-items: center;
+
+  gap: 13px;
+
+  min-width: 0;
+}
+
+.company-avatar {
+  display: grid;
+  place-items: center;
+
+  flex: 0 0 50px;
+
+  width: 50px;
+  height: 50px;
+
+  border-radius: 12px;
+
+  font-size: 18px;
+  font-weight: 700;
+
+  letter-spacing: -0.4px;
+  line-height: 1;
+
+  overflow: hidden;
+}
+
+.company-information {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+
+  gap: 4px;
+
+  min-width: 0;
+
+  h3 {
+    color: var(--pd-text);
+
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.4;
+
+    overflow-wrap: anywhere;
+  }
+}
+
+.company-code {
+  color: var(--pd-muted);
+
+  font-size: 11px;
+  font-weight: 500;
+
+  font-variant-numeric: tabular-nums;
+
+  overflow-wrap: anywhere;
+}
+
+.company-branch-info {
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+
+  margin-top: 17px;
+  margin-bottom: 16px;
+  padding-top: 15px;
+
+  border-top: 1px solid var(--pd-border);
+
+  color: var(--pd-secondary);
+
+  font-size: 12px;
+
+  .material-symbols-rounded {
+    color: var(--pd-muted);
+
+    font-size: 17px;
+  }
+}
+
+.workspace-enter-button {
+  justify-content: space-between;
+
+  width: 100%;
+
+  margin-top: auto;
+  padding: 10px 13px;
+
+  border-color: #dbeafe;
+
+  color: var(--pd-primary);
+  background: var(--pd-primary-soft);
+
+  &:hover:not(:disabled) {
+    border-color: var(--pd-primary);
+
+    color: #ffffff;
+    background: var(--pd-primary);
+  }
+}
+
+.enter-arrow {
+  margin-left: auto;
+}
+
+@media (hover: hover) {
+
+  .company-card:hover {
+    border-color: #b9cef3;
+
+    box-shadow: 0 4px 12px rgba(16, 24, 40, 0.06);
+  }
+
+}
+
+
+/* ============================================================
+   10. COMPACT LIST VIEW
+   ============================================================ */
+
+.company-grid.list-view {
+  grid-template-columns: minmax(0, 1fr);
+
+  gap: 9px;
+
+  .company-card {
+    padding: 15px 18px;
+  }
+}
+
+@container platform-dashboard (min-width: 680px) {
+
+  .company-grid.list-view {
+
+    .company-card {
+      display: grid;
+      align-items: center;
+
+      grid-template-columns:
+        minmax(0, 1.5fr)
+        minmax(150px, 1fr)
+        165px;
+
+      gap: 18px;
+    }
+
+    .company-avatar {
+      flex-basis: 40px;
+
+      width: 40px;
+      height: 40px;
+
+      font-size: 14px;
+    }
+
+    .company-information h3 {
+      font-size: 14px;
+    }
+
+    .company-branch-info {
+      margin: 0;
+      padding: 0;
+
+      border: 0;
+    }
+
+    .workspace-enter-button {
+      margin: 0;
+    }
+
+  }
+
+}
+
+
+/* ============================================================
+   11. PAGINATION
+   ============================================================ */
+
+.pagination-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 12px;
+
+  padding: 13px var(--pd-padding);
+
+  border-top: 1px solid var(--pd-border);
+
+  color: var(--pd-muted);
+
+  font-size: 12px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination-button {
+  border-color: var(--pd-border);
+
+  background: var(--pd-surface);
+}
+
+
+/* ============================================================
+   12. LOADING AND SKELETON STATES
+   ============================================================ */
+
+.loading-content,
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+
+  padding: 35px 24px;
+
+  text-align: center;
+
+  strong,
+  h3 {
+    color: var(--pd-text);
+
+    font-size: 15px;
+    font-weight: 650;
+  }
+
+  p {
+    max-width: 400px;
+
+    color: var(--pd-muted);
+
+    font-size: 12px;
+    line-height: 1.65;
+  }
+}
+
+.loading-spinner {
+  width: 30px;
+  height: 30px;
+
+  margin-bottom: 4px;
+
+  border: 3px solid #dbeafe;
+  border-top-color: var(--pd-primary);
+  border-radius: 50%;
+
+  animation: dashboard-spin 800ms linear infinite;
+}
+
+.spinning {
+  animation: dashboard-spin 800ms linear infinite;
+}
+
+@keyframes dashboard-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+
+  gap: 16px;
+
+  min-width: 0;
+
+  padding: 20px;
+
+  border: 1px solid var(--pd-border);
+  border-radius: var(--pd-radius);
+}
+
+.skeleton-header {
+  display: flex;
+  align-items: center;
+
+  gap: 13px;
+}
+
+.skeleton-copy {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+
+  gap: 9px;
+}
+
+.skeleton-avatar,
+.skeleton-line,
+.skeleton-button {
+  border-radius: 6px;
+
+  background: linear-gradient(
+    100deg,
+    #eef1f5 20%,
+    #f8fafc 50%,
+    #eef1f5 80%
+  );
+
+  background-size: 200% 100%;
+
+  animation: dashboard-shimmer 1400ms ease infinite;
+}
+
+.skeleton-avatar {
+  flex: 0 0 50px;
+
+  width: 50px;
+  height: 50px;
+
+  border-radius: 12px;
+}
+
+.skeleton-line {
+  width: 90%;
+  height: 11px;
+
+  &.short {
+    width: 40%;
+  }
+
+  &.medium {
+    width: 65%;
+  }
+}
+
+.skeleton-button {
+  width: 100%;
+  height: 40px;
+}
+
+@keyframes dashboard-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+
+/* ============================================================
+   13. EMPTY STATES
+   ============================================================ */
+
+.empty-state {
+  min-height: 250px;
+
+  .btn {
+    margin-top: 6px;
+  }
+}
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+
+  width: 58px;
+  height: 58px;
+
+  margin-bottom: 3px;
+
+  border-radius: 15px;
+
+  .material-symbols-rounded {
+    font-size: 29px;
+  }
+}
+
+.search-empty {
+  min-height: 210px;
+}
+
+
+/* ============================================================
+   14. ERROR NOTICE
+   ============================================================ */
+
+.error-notice {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  margin-bottom: var(--pd-gap);
+  padding: 14px 16px;
+
+  border: 1px solid #fecdca;
+  border-radius: var(--pd-control-radius);
+
+  color: #b42318;
+  background: #fef3f2;
+
+  .notice-copy {
+    flex: 1;
+    min-width: 0;
+
+    strong {
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    p {
+      margin-top: 3px;
+
+      color: #912018;
+
+      font-size: 12px;
+    }
+  }
+}
+
+
+/* ============================================================
+   15. WORKSPACE INFORMATION
+   ============================================================ */
+
+.workspace-notice {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 8px;
+
+  padding: 17px 3px;
+
+  color: var(--pd-muted);
+
+  font-size: 12px;
+  line-height: 1.65;
+
+  .material-symbols-rounded {
+    margin-top: 2px;
+
+    color: var(--pd-primary);
+
+    font-size: 17px;
+  }
+}
+
+
+/* ============================================================
+   16. MINIMAL FOOTER
+   ============================================================ */
+
+.page-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 9px;
+
+  margin-top: 10px;
+  padding: 15px 3px 0;
+
+  border-top: 1px solid var(--pd-border);
+
+  color: var(--pd-muted);
+
+  font-size: 11px;
+}
+
+
+/* ============================================================
+   17. STANDARD DESKTOP / LAPTOP
+   ============================================================ */
+
+@container platform-dashboard (max-width: 1000px) {
+
+  .platform-page {
+    --pd-padding: 18px;
+    --pd-gap: 13px;
+  }
+
+  .metric-card {
+    align-items: flex-start;
+
+    gap: 11px;
+
+    padding: 17px;
+  }
+
+  .metric-icon {
+    flex-basis: 41px;
+
+    width: 41px;
+    height: 41px;
+
+    .material-symbols-rounded {
+      font-size: 22px;
+    }
+  }
+
+  .metric-value {
+    font-size: 27px;
+  }
+
+  .search-field {
+    max-width: none;
+  }
+
+}
+
+
+/* ============================================================
+   18. TABLET
+   ============================================================ */
+
+@container platform-dashboard (max-width: 760px) {
+
+  .page-header {
+    align-items: flex-start;
+
+    margin-bottom: 18px;
+  }
+
+  .header-actions {
+    width: 100%;
+  }
+
+  .overview-grid {
+    gap: 10px;
+
+    margin-bottom: 18px;
+  }
+
+  .metric-card {
+    flex-direction: column;
+
+    padding: 14px;
+  }
+
+  .metric-description {
+    display: none;
+  }
+
+  .metric-value {
+    font-size: 26px;
+  }
+
+  .search-field {
+    flex-basis: 100%;
+  }
+
+  .toolbar-controls {
+    width: 100%;
+  }
+
+  .select-field {
+    flex: 1 1 150px;
+  }
+
+  .sort-field {
+    flex-basis: 125px;
+  }
+
+  .skeleton-card:last-child {
+    display: none;
+  }
+
+}
+
+
+/* ============================================================
+   19. MOBILE
+   ============================================================ */
+
+@container platform-dashboard (max-width: 520px) {
+
+  .platform-page {
+    --pd-gap: 12px;
+    --pd-padding: 14px;
+  }
+
+  .page-heading {
+    flex-basis: 100%;
+
+    h1 {
+      font-size: 24px;
+    }
+
+    p {
+      font-size: 12px;
+    }
+  }
+
+  .header-actions {
+    gap: 8px;
+
+    .btn-primary {
+      flex: 1;
+    }
+  }
+
+  .btn,
+  .workspace-enter-button {
+    min-height: 44px;
+  }
+
+  .overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+
+    gap: 9px;
+  }
+
+  .metric-card {
+    flex-direction: row;
+    align-items: center;
+
+    padding: 13px 15px;
+  }
+
+  .metric-content {
+    display: grid;
+    align-items: center;
+
+    grid-template-columns:
+      minmax(0, 1fr)
+      auto;
+
+    flex: 1;
+
+    gap: 4px 12px;
+  }
+
+  .metric-description {
+    display: block;
+
+    grid-column: 1 / -1;
+  }
+
+  .metric-value {
+    grid-column: 2;
+    grid-row: 1;
+
+    font-size: 24px;
+  }
+
+  .metric-label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .workspace-header {
+    padding-top: 16px;
+    padding-bottom: 15px;
+  }
+
+  .workspace-title h2 {
+    font-size: 16px;
+  }
+
+  .directory-toolbar {
+    gap: 10px;
+
+    padding-top: 13px;
+  }
+
+  .search-field,
+  .select-field {
+    height: 44px;
+  }
+
+  .toolbar-controls {
+    display: grid;
+
+    grid-template-columns:
+      minmax(0, 1fr)
+      minmax(0, 1fr)
+      auto;
+
+    gap: 6px;
+  }
+
+  .select-field {
+    width: 100%;
+
+    select {
+      padding-left: 8px;
+      padding-right: 23px;
+
+      font-size: 11px;
+    }
+
+    .select-icon {
+      right: 4px;
+    }
+  }
+
+  .view-switch {
+    height: 44px;
+  }
+
+  .view-button {
+    width: 29px;
+    height: 34px;
+  }
+
+  .company-grid,
+  .skeleton-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .company-card {
+    padding: 17px;
+  }
+
+  .company-information h3 {
+    font-size: 15px;
+  }
+
+  .company-avatar {
+    flex-basis: 45px;
+
+    width: 45px;
+    height: 45px;
+  }
+
+  .skeleton-card:nth-child(2) {
+    display: none;
+  }
+
+  .pagination-button {
+    width: 42px;
+    height: 42px;
+  }
+
+  .page-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+}
+
+
+/* ============================================================
+   20. SMALL MOBILE
+   ============================================================ */
+
+@container platform-dashboard (max-width: 350px) {
+
+  .header-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .toolbar-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sort-field {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .view-switch {
+    grid-column: 2;
+    grid-row: 1 / 3;
+
+    align-self: center;
+  }
+
+  .metric-description {
+    font-size: 10px;
+  }
+
+}
+
+
+/* ============================================================
+   21. REDUCED MOTION ACCESSIBILITY
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+
+  :host *,
+  :host *::before,
+  :host *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+}
+
+
+/* ============================================================
+   END OF FILE
+   iPOS Enterprise Platform Dashboard
+   ============================================================ */

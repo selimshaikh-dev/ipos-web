@@ -1,0 +1,2194 @@
+
+<section class="company-profile-page barcodes-labels-page">
+
+  <!-- ===================================================== -->
+  <!-- PAGE HEADER -->
+  <!-- ===================================================== -->
+
+  <header class="page-header">
+
+    <div class="page-heading">
+
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Settings</span>
+        <span class="breadcrumb-separator">/</span>
+        <span>Products</span>
+        <span class="breadcrumb-separator">/</span>
+        <span aria-current="page">Barcodes &amp; Labels</span>
+      </nav>
+
+      <h1>Barcodes &amp; Labels</h1>
+
+      <p class="page-description">
+        Configure, preview and print professional product labels
+        using your company's registered product barcodes.
+      </p>
+
+    </div>
+
+    <div class="page-actions">
+
+      @if (companyId() !== null && canView()) {
+
+        <button
+          type="button"
+          class="button button-secondary"
+          (click)="refreshDirectory()"
+          [disabled]="isLoadingLabels() || isProcessing()">
+
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true">
+            refresh
+          </span>
+
+          Refresh
+
+        </button>
+
+        @if (canExport()) {
+
+          <button
+            type="button"
+            class="button button-secondary"
+            (click)="exportPdf()"
+            [disabled]="!canExecuteExport()">
+
+            <span
+              class="material-symbols-rounded"
+              aria-hidden="true">
+              picture_as_pdf
+            </span>
+
+            {{ isExporting() ? 'Exporting...' : 'Export PDF' }}
+
+          </button>
+
+        }
+
+        @if (canPrint()) {
+
+          <button
+            type="button"
+            class="button button-primary"
+            (click)="printLabel()"
+            [disabled]="!canExecutePrint()">
+
+            <span
+              class="material-symbols-rounded"
+              aria-hidden="true">
+              print
+            </span>
+
+            {{ isPrinting() ? 'Preparing...' : 'Print Labels' }}
+
+          </button>
+
+        }
+
+      }
+
+    </div>
+
+  </header>
+
+  <!-- ===================================================== -->
+  <!-- WORKSPACE / PERMISSION STATE -->
+  <!-- ===================================================== -->
+
+  @if (companyId() === null) {
+
+    <div class="state-card">
+
+      <span
+        class="material-symbols-rounded state-icon"
+        aria-hidden="true">
+        domain
+      </span>
+
+      <h2>Select a company</h2>
+
+      <p>
+        Select a company workspace to access
+        its product barcodes and label printing tools.
+      </p>
+
+    </div>
+
+  } @else if (!canView()) {
+
+    <div class="state-card">
+
+      <span
+        class="material-symbols-rounded state-icon"
+        aria-hidden="true">
+        lock
+      </span>
+
+      <h2>Access restricted</h2>
+
+      <p>
+        Barcode label management is unavailable
+        with your current company permissions.
+      </p>
+
+    </div>
+
+  } @else {
+
+    <!-- =================================================== -->
+    <!-- MODULE INTRODUCTION -->
+    <!-- =================================================== -->
+
+    <div class="directory-intro label-directory-intro">
+
+      <div class="directory-intro-content">
+
+        <p class="eyebrow">
+          ENTERPRISE BARCODE MANAGEMENT
+        </p>
+
+        <h2>Product Label Studio</h2>
+
+        <p>
+          Create consistent, professional barcode labels
+          for retail products, inventory and shelf identification.
+        </p>
+
+      </div>
+
+      <div class="directory-summary">
+
+        <span
+          class="material-symbols-rounded summary-icon"
+          aria-hidden="true">
+          barcode
+        </span>
+
+        <div class="directory-summary-content">
+
+          <span class="directory-summary-value">
+            {{ totalCount() | number }}
+          </span>
+
+          <span class="directory-summary-label">
+            Matching records
+          </span>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- =================================================== -->
+    <!-- WORKFLOW OVERVIEW -->
+    <!-- =================================================== -->
+
+    <div
+      class="label-workflow"
+      aria-label="Label preparation workflow">
+
+      <div
+        class="workflow-step"
+        [class.is-current]="!hasSelectedLabel()"
+        [class.is-completed]="hasSelectedLabel()">
+
+        <div class="workflow-step-number">
+
+          @if (hasSelectedLabel()) {
+
+            <span
+              class="material-symbols-rounded"
+              aria-hidden="true">
+              check
+            </span>
+
+          } @else {
+
+            01
+
+          }
+
+        </div>
+
+        <div class="workflow-step-content">
+
+          <strong>Select Product</strong>
+
+          <span>Find a product by name</span>
+
+        </div>
+
+      </div>
+
+      <span
+        class="material-symbols-rounded workflow-separator"
+        aria-hidden="true">
+        chevron_right
+      </span>
+
+      <div
+        class="workflow-step"
+        [class.is-current]="hasSelectedLabel() && !preparedLabel()"
+        [class.is-completed]="preparedLabel() !== null">
+
+        <div class="workflow-step-number">
+
+          @if (preparedLabel()) {
+
+            <span
+              class="material-symbols-rounded"
+              aria-hidden="true">
+              check
+            </span>
+
+          } @else {
+
+            02
+
+          }
+
+        </div>
+
+        <div class="workflow-step-content">
+
+          <strong>Configure Label</strong>
+
+          <span>Choose label size and quantity</span>
+
+        </div>
+
+      </div>
+
+      <span
+        class="material-symbols-rounded workflow-separator"
+        aria-hidden="true">
+        chevron_right
+      </span>
+
+      <div
+        class="workflow-step"
+        [class.is-current]="preparedLabel() !== null">
+
+        <div class="workflow-step-number">
+          03
+        </div>
+
+        <div class="workflow-step-content">
+
+          <strong>Preview &amp; Print</strong>
+
+          <span>Print labels or export PDF</span>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- =================================================== -->
+    <!-- MAIN LABEL WORKSPACE -->
+    <!-- =================================================== -->
+
+    <div class="label-workspace">
+
+      <!-- ================================================= -->
+      <!-- PRODUCT BARCODE DIRECTORY -->
+      <!-- ================================================= -->
+
+      <section
+        class="content-card label-directory-card"
+        aria-labelledby="barcode-directory-heading">
+
+        <div class="card-header label-card-header">
+
+          <div class="card-heading-group">
+
+            <div class="card-heading-icon">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                inventory_2
+              </span>
+
+            </div>
+
+            <div>
+
+              <h2 id="barcode-directory-heading">
+                Product Directory
+              </h2>
+
+              <p>
+                Find active products, including those without printable barcodes.
+              </p>
+
+            </div>
+
+          </div>
+
+          <span class="record-count">
+            {{ totalCount() | number }} records
+          </span>
+
+        </div>
+
+        <!-- =============================================== -->
+        <!-- SEARCH TOOLBAR -->
+        <!-- =============================================== -->
+
+        <div class="label-directory-toolbar">
+
+          <form
+            class="label-search-form"
+            (submit)="$event.preventDefault(); searchLabels(searchInput.value)">
+
+            <div class="search-input-wrapper">
+
+              <span
+                class="material-symbols-rounded search-input-icon"
+                aria-hidden="true">
+                search
+              </span>
+
+              <input
+                #searchInput
+                type="search"
+                class="form-control label-search-input"
+                aria-label="Search product name, product code, SKU or barcode"
+                placeholder="Search product, code, SKU or barcode..."
+                autocomplete="off"
+                [attr.maxlength]="limits.maximumSearchLength"
+                [value]="searchDraft()"
+                [disabled]="isProcessing()"
+                (input)="onSearchInput(searchInput.value)">
+
+              @if (searchDraft()) {
+
+                <button
+                  type="button"
+                  class="search-clear-button"
+                  aria-label="Clear search"
+                  title="Clear search"
+                  [disabled]="isProcessing()"
+                  (click)="searchInput.value = ''; clearSearch()">
+
+                  <span
+                    class="material-symbols-rounded"
+                    aria-hidden="true">
+                    close
+                  </span>
+
+                </button>
+
+              }
+
+            </div>
+
+            <button
+              type="submit"
+              class="button button-primary search-submit-button"
+              [disabled]="isProcessing()">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                search
+              </span>
+
+              Search
+
+            </button>
+
+          </form>
+
+          <!-- =============================================== -->
+          <!-- ENTERPRISE DIRECTORY FILTERS -->
+          <!-- =============================================== -->
+
+          <div class="configuration-grid directory-filter-grid">
+
+            @if (canViewCategories()) {
+
+              <div class="form-group">
+                <label for="directory-category">Category</label>
+                <select
+                  #categorySelect
+                  id="directory-category"
+                  class="form-control"
+                  [disabled]="isLoadingCategories() || isProcessing()"
+                  (change)="changeCategory(categorySelect.value)">
+                  <option value="0" [selected]="categoryId() === null">
+                    {{ isLoadingCategories() ? 'Loading categories...' : 'All categories' }}
+                  </option>
+                  @for (category of categories(); track category.id) {
+                    <option [value]="category.id" [selected]="categoryId() === category.id">
+                      {{ category.name }}
+                    </option>
+                  }
+                </select>
+              </div>
+
+            }
+
+            @if (canViewBrands()) {
+
+              <div class="form-group">
+                <label for="directory-brand">Brand</label>
+                <select
+                  #brandSelect
+                  id="directory-brand"
+                  class="form-control"
+                  [disabled]="isLoadingBrands() || isProcessing()"
+                  (change)="changeBrand(brandSelect.value)">
+                  <option value="0" [selected]="brandId() === null">
+                    {{ isLoadingBrands() ? 'Loading brands...' : 'All brands' }}
+                  </option>
+                  @for (brand of brands(); track brand.id) {
+                    <option [value]="brand.id" [selected]="brandId() === brand.id">
+                      {{ brand.name }}
+                    </option>
+                  }
+                </select>
+              </div>
+
+            }
+
+            <div class="form-group">
+              <label for="directory-readiness">Barcode status</label>
+              <select
+                #readinessSelect
+                id="directory-readiness"
+                class="form-control"
+                [disabled]="isProcessing()"
+                (change)="changeReadiness(readinessSelect.value)">
+                @for (option of readinessOptions; track option.value) {
+                  <option [value]="option.value" [selected]="readinessStatus() === option.value">
+                    {{ option.label }}
+                  </option>
+                }
+              </select>
+            </div>
+
+            @if (hasFilters()) {
+              <div class="form-group">
+                <button
+                  type="button"
+                  class="button button-secondary"
+                  [disabled]="isProcessing()"
+                  (click)="clearFilters()">
+                  <span class="material-symbols-rounded" aria-hidden="true">filter_alt_off</span>
+                  Reset Filters
+                </button>
+              </div>
+            }
+
+          </div>
+
+          <div class="directory-toolbar-caption">
+
+            <span
+              class="material-symbols-rounded"
+              aria-hidden="true">
+              verified
+            </span>
+
+            Search by product name. Products without a barcode can be opened in Product Catalog.
+
+          </div>
+
+        </div>
+
+        <!-- =============================================== -->
+        <!-- DIRECTORY LOADING STATE -->
+        <!-- =============================================== -->
+
+        @if (isLoadingLabels()) {
+
+          <div
+            class="directory-loading"
+            role="status"
+            aria-live="polite">
+
+            <span
+              class="loading-spinner"
+              aria-hidden="true">
+            </span>
+
+            <strong>Loading products</strong>
+
+            <span>Retrieving your company's catalog...</span>
+
+          </div>
+
+        } @else if (directoryLoadFailed()) {
+
+          <!-- ============================================= -->
+          <!-- DIRECTORY RETRY STATE -->
+          <!-- ============================================= -->
+
+          <div class="directory-empty-state">
+
+            <div class="empty-state-icon">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                cloud_off
+              </span>
+
+            </div>
+
+            <h3>Directory unavailable</h3>
+
+            <button
+              type="button"
+              class="button button-secondary"
+              (click)="refreshDirectory()">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                refresh
+              </span>
+
+              Try Again
+
+            </button>
+
+          </div>
+
+        } @else if (labels().length === 0) {
+
+          <!-- ============================================= -->
+          <!-- DIRECTORY EMPTY STATE -->
+          <!-- ============================================= -->
+
+          <div class="directory-empty-state">
+
+            <div class="empty-state-icon">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                barcode
+              </span>
+
+            </div>
+
+            <h3>
+              {{ searchTerm() || hasFilters()
+                ? 'No matching products'
+                : 'No active products' }}
+            </h3>
+
+            <p>
+              @if (searchTerm() || hasFilters()) {
+
+                Try a different product name, product code,
+                SKU or barcode number, or adjust your filters.
+
+              } @else {
+
+                Add or activate a product in Product Catalog
+                to make it available in this directory.
+
+              }
+            </p>
+
+            @if (searchTerm() || hasFilters()) {
+
+              <button
+                type="button"
+                class="button button-secondary"
+                (click)="resetDirectoryFilters()">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  filter_alt_off
+                </span>
+
+                Clear Search and Filters
+
+              </button>
+
+            }
+
+          </div>
+
+        } @else {
+
+          <!-- ============================================= -->
+          <!-- PRODUCT BARCODE TABLE -->
+          <!-- ============================================= -->
+
+          <div class="table-wrapper label-table-wrapper">
+
+            <table class="data-table label-directory-table">
+
+              <thead>
+
+                <tr>
+                  <th scope="col">Product / Variant</th>
+                  <th scope="col">Barcode / Status</th>
+                  <th scope="col">Selling Price</th>
+                  <th scope="col" class="table-action-column">
+                    Action
+                  </th>
+                </tr>
+
+              </thead>
+
+              <tbody>
+
+                @for (label of labels(); track directoryRowKey(label)) {
+
+                  <tr
+                    [class.is-selected]="isSelected(label)">
+
+                    <td>
+
+                      <div class="product-identity">
+
+                        <div class="product-avatar">
+
+                          <span
+                            class="material-symbols-rounded"
+                            aria-hidden="true">
+                            inventory_2
+                          </span>
+
+                        </div>
+
+                        <div class="product-identity-content">
+
+                          <span
+                            class="product-name"
+                            [title]="label.productName">
+                            {{ label.productName }}
+                          </span>
+
+                          <span class="product-sku">
+                            {{ label.productCode }} · {{ label.categoryName }}
+                            @if (label.brandName) {
+                              · {{ label.brandName }}
+                            }
+                          </span>
+
+                          <span class="product-sku">
+                            {{ label.sku || 'No active product variant' }}
+                          </span>
+
+                        </div>
+
+                      </div>
+
+                    </td>
+
+                    <td>
+
+                      <div class="barcode-identity">
+
+                        <span
+                          class="barcode-value"
+                          [title]="label.barcode || readinessLabel(label)">
+                          {{ label.barcode || '—' }}
+                        </span>
+
+                        <span
+                          class="barcode-type-badge barcode-readiness-badge"
+                          [class.is-primary]="isPrintable(label)">
+                          {{ readinessLabel(label) }}
+                        </span>
+
+                        @if (isPrintable(label) && label.isPrimary) {
+
+                          <span class="barcode-type-badge is-primary">
+
+                            <span
+                              class="material-symbols-rounded"
+                              aria-hidden="true">
+                              star
+                            </span>
+
+                            Primary
+
+                          </span>
+
+                        } @else if (isPrintable(label)) {
+
+                          <span class="barcode-type-badge">
+                            Alternate
+                          </span>
+
+                        }
+
+                      </div>
+
+                    </td>
+
+                    <td class="price-column">
+
+                      <span class="table-selling-price">
+                        @if (label.sellingPrice !== null) {
+                          ৳{{ label.sellingPrice | number:'1.2-2' }}
+                        } @else {
+                          —
+                        }
+                      </span>
+
+                    </td>
+
+                    <td class="table-action-column">
+
+                      @if (isPrintable(label)) {
+
+                        <button
+                          type="button"
+                          class="button button-secondary button-select-label"
+                          [class.is-selected]="isSelected(label)"
+                          [attr.aria-pressed]="isSelected(label)"
+                          [attr.aria-label]="'Select barcode ' + label.barcode + ' for ' + label.productName"
+                          [disabled]="isProcessing()"
+                          (click)="selectLabel(label)">
+
+                          <span
+                            class="material-symbols-rounded"
+                            aria-hidden="true">
+
+                            {{ isSelected(label)
+                              ? 'check_circle'
+                              : 'arrow_forward' }}
+
+                          </span>
+
+                          {{ isSelected(label)
+                            ? 'Selected'
+                            : 'Select' }}
+
+                        </button>
+
+                      } @else if (label.productVariantId === null && canManageSku()) {
+
+                        <button
+                          type="button"
+                          class="button button-secondary button-select-label"
+                          [disabled]="isProcessing()"
+                          (click)="manageSku(label)"
+                          [attr.aria-label]="'Open product catalog for ' + label.productName">
+                          <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
+                          Open Product
+                        </button>
+
+                      } @else if (label.productVariantId !== null && canManageBarcode()) {
+
+                        <button
+                          type="button"
+                          class="button button-secondary button-select-label"
+                          [disabled]="isProcessing()"
+                          (click)="manageBarcode(label)"
+                          [attr.aria-label]="'Open product catalog for ' + label.productName">
+                          <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
+                          Open Product
+                        </button>
+
+                      } @else {
+
+                        <span class="product-sku">Ask your administrator</span>
+
+                      }
+
+                    </td>
+
+                  </tr>
+
+                }
+
+              </tbody>
+
+            </table>
+
+          </div>
+
+          <!-- ============================================= -->
+          <!-- SERVER-SIDE PAGINATION -->
+          <!-- ============================================= -->
+
+          <footer class="table-pagination label-pagination">
+
+            <div class="pagination-summary">
+
+              Showing
+              <strong>{{ firstRecord() }}</strong>
+              –
+              <strong>{{ lastRecord() }}</strong>
+              of
+              <strong>{{ totalCount() | number }}</strong>
+
+            </div>
+
+            <div class="pagination-controls">
+
+              <div class="page-size-control">
+
+                <label for="label-page-size">
+                  Rows
+                </label>
+
+                <select
+                  #pageSizeSelect
+                  id="label-page-size"
+                  class="form-control pagination-select"
+                  [disabled]="isLoadingLabels() || isProcessing()"
+                  (change)="changePageSize(+pageSizeSelect.value)">
+
+                  @for (size of pageSizeOptions; track size) {
+
+                    <option [value]="size" [selected]="pageSize() === size">
+                      {{ size }}
+                    </option>
+
+                  }
+
+                </select>
+
+              </div>
+
+              <button
+                type="button"
+                class="pagination-button"
+                aria-label="Previous page"
+                title="Previous page"
+                [disabled]="!hasPreviousPage() || isLoadingLabels() || isProcessing()"
+                (click)="previousPage()">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  chevron_left
+                </span>
+
+              </button>
+
+              <span class="pagination-page-number">
+                {{ pageNumber() }} / {{ totalPages() }}
+              </span>
+
+              <button
+                type="button"
+                class="pagination-button"
+                aria-label="Next page"
+                title="Next page"
+                [disabled]="!hasNextPage() || isLoadingLabels() || isProcessing()"
+                (click)="nextPage()">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  chevron_right
+                </span>
+
+              </button>
+
+            </div>
+
+          </footer>
+
+        }
+
+      </section>
+
+      <!-- ================================================= -->
+      <!-- LABEL DESIGNER -->
+      <!-- ================================================= -->
+
+      <div class="label-designer">
+
+        <!-- =============================================== -->
+        <!-- SELECTED PRODUCT -->
+        <!-- =============================================== -->
+
+        <section
+          id="selected-label-panel"
+          class="content-card selected-product-card"
+          aria-labelledby="selected-product-heading">
+
+          <div class="card-header label-card-header">
+
+            <div class="card-heading-group">
+
+              <div class="card-heading-icon">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  qr_code_2
+                </span>
+
+              </div>
+
+              <div>
+
+                <h2 id="selected-product-heading">
+                  Selected Product
+                </h2>
+
+                <p>Product and barcode identification</p>
+
+              </div>
+
+            </div>
+
+            @if (hasSelectedLabel()) {
+
+              <button
+                type="button"
+                class="icon-button"
+                aria-label="Clear selected product"
+                title="Clear selection"
+                [disabled]="isProcessing()"
+                (click)="clearSelection()">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  close
+                </span>
+
+              </button>
+
+            }
+
+          </div>
+
+          @if (selectedLabel(); as selected) {
+
+            <div class="selected-product-content">
+
+              <div class="selected-product-heading">
+
+                <div class="selected-product-avatar">
+
+                  <span
+                    class="material-symbols-rounded"
+                    aria-hidden="true">
+                    inventory_2
+                  </span>
+
+                </div>
+
+                <div class="selected-product-name-group">
+
+                  <h3>{{ selected.productName }}</h3>
+
+                  <span class="selected-product-sku">
+                    {{ selected.productCode }} · {{ selected.sku }}
+                  </span>
+
+                </div>
+
+                <span class="active-status-badge">
+
+                  <span class="status-dot"></span>
+
+                  Active
+
+                </span>
+
+              </div>
+
+              <div class="selected-product-details">
+
+                <div class="product-detail-field">
+
+                  <span class="detail-label">
+                    Registered barcode
+                  </span>
+
+                  <strong class="selected-barcode-value">
+                    {{ selected.barcode }}
+                  </strong>
+
+                  @if (selected.isPrimary) {
+
+                    <span class="primary-barcode-caption">
+
+                      <span
+                        class="material-symbols-rounded"
+                        aria-hidden="true">
+                        verified
+                      </span>
+
+                      Primary barcode
+
+                    </span>
+
+                  } @else {
+
+                    <span class="alternate-barcode-caption">
+                      Alternate barcode
+                    </span>
+
+                  }
+
+                </div>
+
+                <div class="product-detail-field selected-price-field">
+
+                  <span class="detail-label">
+                    Selling price
+                  </span>
+
+                  <strong class="selected-selling-price">
+                    ৳{{ selected.sellingPrice | number:'1.2-2' }}
+                  </strong>
+
+                  <span class="detail-caption">
+                    Current catalog price
+                  </span>
+
+                </div>
+
+              </div>
+
+            </div>
+
+          } @else {
+
+            <div class="selection-empty-state">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                touch_app
+              </span>
+
+              <div>
+
+                <strong>No product selected</strong>
+
+                <p>
+                  Select a barcode from the directory
+                  to configure its label.
+                </p>
+
+              </div>
+
+            </div>
+
+          }
+
+        </section>
+
+        <!-- =============================================== -->
+        <!-- LABEL CONFIGURATION -->
+        <!-- =============================================== -->
+
+        <section
+          class="content-card label-configuration-card"
+          aria-labelledby="label-configuration-heading">
+
+          <div class="card-header label-card-header">
+
+            <div class="card-heading-group">
+
+              <div class="card-heading-icon">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  tune
+                </span>
+
+              </div>
+
+              <div>
+
+                <h2 id="label-configuration-heading">
+                  Label Configuration
+                </h2>
+
+                <p>
+                  Customize physical size and displayed information.
+                </p>
+
+              </div>
+
+            </div>
+
+            <button
+              type="button"
+              class="button button-text reset-settings-button"
+              [disabled]="!hasSelectedLabel() || isProcessing()"
+              (click)="resetLabelConfiguration()">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                restart_alt
+              </span>
+
+              Reset
+
+            </button>
+
+          </div>
+
+          <form
+            class="label-configuration-form"
+            [formGroup]="labelForm"
+            (ngSubmit)="refreshPreview()">
+
+            <fieldset
+              class="label-settings-fieldset"
+              [disabled]="!hasSelectedLabel() || isProcessing()">
+
+              <!-- ========================================= -->
+              <!-- PHYSICAL DIMENSIONS -->
+              <!-- ========================================= -->
+
+              <div class="configuration-section">
+
+                <div class="configuration-section-heading">
+
+                  <span
+                    class="material-symbols-rounded"
+                    aria-hidden="true">
+                    straighten
+                  </span>
+
+                  <h3>Label Dimensions</h3>
+
+                </div>
+
+                <div class="configuration-grid">
+
+                  <div class="form-group form-group-full">
+
+                    <label for="label-size-preset">
+                      Label size preset
+                    </label>
+
+                    <select
+                      #sizePreset
+                      id="label-size-preset"
+                      class="form-control"
+                                            (change)="changeLabelSizePreset(sizePreset.value)">
+
+                      @for (
+                        preset of labelSizePresets;
+                        track preset.value
+                      ) {
+
+                        <option [value]="preset.value" [selected]="selectedSizePreset() === preset.value">
+                          {{ preset.label }}
+                        </option>
+
+                      }
+
+                      <option value="custom" [selected]="selectedSizePreset() === 'custom'">
+                        Custom dimensions
+                      </option>
+
+                    </select>
+
+                  </div>
+
+                  <div class="form-group">
+
+                    <label for="label-width">
+                      Width <span class="required-marker">*</span>
+                    </label>
+
+                    <div class="input-unit-wrapper">
+
+                      <input
+                        id="label-width"
+                        type="number"
+                        class="form-control"
+                        formControlName="widthMillimeters"
+                        [attr.min]="limits.minimumWidthMillimeters"
+                        [attr.max]="limits.maximumWidthMillimeters"
+                        step="0.1"
+                        aria-describedby="label-width-hint"
+                        [class.is-invalid]="labelForm.controls.widthMillimeters.invalid && labelForm.controls.widthMillimeters.touched"
+                        [attr.aria-invalid]="labelForm.controls.widthMillimeters.invalid && labelForm.controls.widthMillimeters.touched">
+
+                      <span class="input-unit">mm</span>
+
+                    </div>
+
+                    <small
+                      id="label-width-hint"
+                      class="field-hint">
+                      30–210 mm
+                    </small>
+
+                    @if (
+                      labelForm.controls.widthMillimeters.invalid &&
+                      labelForm.controls.widthMillimeters.touched
+                    ) {
+
+                      <small class="field-error">
+                        Enter a width between 30 and 210 mm.
+                      </small>
+
+                    }
+
+                  </div>
+
+                  <div class="form-group">
+
+                    <label for="label-height">
+                      Height <span class="required-marker">*</span>
+                    </label>
+
+                    <div class="input-unit-wrapper">
+
+                      <input
+                        id="label-height"
+                        type="number"
+                        class="form-control"
+                        formControlName="heightMillimeters"
+                        [attr.min]="limits.minimumHeightMillimeters"
+                        [attr.max]="limits.maximumHeightMillimeters"
+                        step="0.1"
+                        aria-describedby="label-height-hint"
+                        [class.is-invalid]="labelForm.controls.heightMillimeters.invalid && labelForm.controls.heightMillimeters.touched"
+                        [attr.aria-invalid]="labelForm.controls.heightMillimeters.invalid && labelForm.controls.heightMillimeters.touched">
+
+                      <span class="input-unit">mm</span>
+
+                    </div>
+
+                    <small
+                      id="label-height-hint"
+                      class="field-hint">
+                      20–150 mm
+                    </small>
+
+                    @if (
+                      labelForm.controls.heightMillimeters.invalid &&
+                      labelForm.controls.heightMillimeters.touched
+                    ) {
+
+                      <small class="field-error">
+                        Enter a height between 20 and 150 mm.
+                      </small>
+
+                    }
+
+                  </div>
+
+                  <div class="form-group">
+
+                    <label for="label-padding">
+                      Inner padding
+                    </label>
+
+                    <div class="input-unit-wrapper">
+
+                      <input
+                        id="label-padding"
+                        type="number"
+                        class="form-control"
+                        formControlName="paddingMillimeters"
+                        [attr.min]="limits.minimumPaddingMillimeters"
+                        [attr.max]="limits.maximumPaddingMillimeters"
+                        step="0.1"
+                        [class.is-invalid]="labelForm.controls.paddingMillimeters.invalid && labelForm.controls.paddingMillimeters.touched">
+
+                      <span class="input-unit">mm</span>
+
+                    </div>
+
+                    @if (
+                      labelForm.controls.paddingMillimeters.invalid &&
+                      labelForm.controls.paddingMillimeters.touched
+                    ) {
+
+                      <small class="field-error">
+                        Enter padding between 1 and 10 mm.
+                      </small>
+
+                    }
+
+                  </div>
+
+                  <div class="form-group">
+
+                    <label for="label-quantity">
+                      Quantity <span class="required-marker">*</span>
+                    </label>
+
+                    <input
+                      id="label-quantity"
+                      type="number"
+                      class="form-control"
+                      formControlName="quantity"
+                      [attr.min]="limits.minimumQuantity"
+                      [attr.max]="limits.maximumQuantity"
+                      step="1"
+                      [class.is-invalid]="labelForm.controls.quantity.invalid && labelForm.controls.quantity.touched">
+
+                    @if (
+                      labelForm.controls.quantity.invalid &&
+                      labelForm.controls.quantity.touched
+                    ) {
+
+                      <small class="field-error">
+                        Enter a whole number between 1 and 500.
+                      </small>
+
+                    }
+
+                  </div>
+
+                </div>
+
+              </div>
+
+              <!-- ========================================= -->
+              <!-- BARCODE AND PRINTER SETTINGS -->
+              <!-- ========================================= -->
+
+              <details class="configuration-section printer-settings">
+                <summary>Advanced printer settings</summary>
+                <p class="field-hint printer-help">Automatic barcode detection and 203 DPI are the defaults. Change these only to match your printer.</p>
+
+                <div class="configuration-section-heading">
+
+                  <span
+                    class="material-symbols-rounded"
+                    aria-hidden="true">
+                    print
+                  </span>
+
+                  <h3>Printer Settings</h3>
+
+                </div>
+
+                <div class="configuration-grid">
+
+                  <div class="form-group">
+
+                    <label for="barcode-format">
+                      Barcode format
+                    </label>
+
+                    <select
+                      id="barcode-format"
+                      class="form-control"
+                      formControlName="barcodeFormat">
+
+                      @for (
+                        format of barcodeFormats;
+                        track format.value
+                      ) {
+
+                        <option [ngValue]="format.value">
+                          {{ format.label }}
+                        </option>
+
+                      }
+
+                    </select>
+
+                  </div>
+
+                  <div class="form-group">
+
+                    <label for="printer-resolution">
+                      Printer resolution
+                    </label>
+
+                    <select
+                      id="printer-resolution"
+                      class="form-control"
+                      formControlName="printerDpi">
+
+                      @for (
+                        resolution of printerResolutions;
+                        track resolution
+                      ) {
+
+                        <option [ngValue]="resolution">
+                          {{ resolution }} DPI
+                        </option>
+
+                      }
+
+                    </select>
+
+                  </div>
+
+                </div>
+
+              </details>
+
+              <!-- ========================================= -->
+              <!-- LABEL CONTENT OPTIONS -->
+              <!-- ========================================= -->
+
+              <div class="configuration-section">
+
+                <div class="configuration-section-heading">
+
+                  <span
+                    class="material-symbols-rounded"
+                    aria-hidden="true">
+                    checklist
+                  </span>
+
+                  <h3>Label Content</h3>
+
+                </div>
+
+                <p class="configuration-description">
+                  Choose the information to include on each label.
+                </p>
+
+                <div class="content-options-grid">
+
+                  <label class="content-option">
+
+                    <input
+                      type="checkbox"
+                      formControlName="showCompanyName">
+
+                    <span class="content-option-text">
+
+                      <strong>Company name</strong>
+
+                      <small>Workspace identity</small>
+
+                    </span>
+
+                  </label>
+
+                  <label class="content-option">
+
+                    <input
+                      type="checkbox"
+                      formControlName="showProductName">
+
+                    <span class="content-option-text">
+
+                      <strong>Product name</strong>
+
+                      <small>Product identification</small>
+
+                    </span>
+
+                  </label>
+
+                  <label class="content-option">
+
+                    <input
+                      type="checkbox"
+                      formControlName="showSku">
+
+                    <span class="content-option-text">
+
+                      <strong>SKU</strong>
+
+                      <small>Stock keeping unit</small>
+
+                    </span>
+
+                  </label>
+
+                  <label class="content-option">
+
+                    <input
+                      type="checkbox"
+                      formControlName="showSellingPrice">
+
+                    <span class="content-option-text">
+
+                      <strong>Selling price</strong>
+
+                      <small>Current retail price</small>
+
+                    </span>
+
+                  </label>
+
+                  <label class="content-option">
+
+                    <input
+                      type="checkbox"
+                      formControlName="showBarcodeText">
+
+                    <span class="content-option-text">
+
+                      <strong>Barcode number</strong>
+
+                      <small>Human-readable identifier</small>
+
+                    </span>
+
+                  </label>
+
+                  <div class="content-option content-option-required">
+
+                    <span
+                      class="material-symbols-rounded required-option-icon"
+                      aria-hidden="true">
+                      check_circle
+                    </span>
+
+                    <span class="content-option-text">
+
+                      <strong>Barcode symbol</strong>
+
+                      <small>Always included</small>
+
+                    </span>
+
+                    <span
+                      class="material-symbols-rounded content-option-lock"
+                      aria-hidden="true">
+                      lock
+                    </span>
+
+                  </div>
+
+                </div>
+
+              </div>
+
+            </fieldset>
+
+            <!-- =========================================== -->
+            <!-- CONFIGURATION VALIDATION -->
+            <!-- =========================================== -->
+
+            @if (
+              hasSelectedLabel() &&
+              labelForm.valid &&
+              getLayoutValidationMessage();
+              as validationMessage
+            ) {
+
+              <div class="layout-validation-message">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  info
+                </span>
+
+                <span>{{ validationMessage }}</span>
+
+              </div>
+
+            }
+
+            <div class="configuration-footer">
+
+              <div class="auto-preview-caption">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  sync
+                </span>
+
+                Automatic preview updates
+
+              </div>
+
+              <button
+                type="submit"
+                class="button button-secondary"
+                [disabled]="!hasSelectedLabel() || labelForm.invalid || !!getLayoutValidationMessage() || isPreparingPreview() || isProcessing()">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  visibility
+                </span>
+
+                Update Preview
+
+              </button>
+
+            </div>
+
+          </form>
+
+        </section>
+
+      </div>
+
+      <!-- =============================================== -->
+      <!-- LIVE LABEL PREVIEW -->
+      <!-- =============================================== -->
+
+      <section
+        class="content-card label-preview-card"
+        aria-labelledby="label-preview-heading">
+
+        <div class="card-header label-card-header">
+
+          <div class="card-heading-group">
+
+            <div class="card-heading-icon">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                visibility
+              </span>
+
+            </div>
+
+            <div>
+
+              <h2 id="label-preview-heading">
+                Live Label Preview
+              </h2>
+
+              <p>Review the label before printing.</p>
+
+            </div>
+
+          </div>
+
+          @if (preparedLabel() && !isPreparingPreview()) {
+
+            <span class="preview-ready-badge">
+
+              <span class="status-dot"></span>
+
+              Ready
+
+            </span>
+
+          }
+
+        </div>
+
+        <!-- ============================================= -->
+        <!-- PREVIEW CANVAS -->
+        <!-- ============================================= -->
+
+        <div
+          class="label-preview-canvas"
+          [attr.aria-busy]="isPreparingPreview()">
+
+          @if (isPreparingPreview()) {
+
+            <div
+              class="preview-state"
+              role="status"
+              aria-live="polite">
+
+              <span
+                class="loading-spinner"
+                aria-hidden="true">
+              </span>
+
+              <strong>Preparing label</strong>
+
+              <span>
+                Generating barcode geometry...
+              </span>
+
+            </div>
+
+          } @else if (preparedLabel(); as preview) {
+
+            <div class="preview-stage">
+
+              <div class="preview-width-indicator">
+
+                <span class="dimension-line"></span>
+
+                <span class="dimension-value">
+
+                  {{ preview.layout.widthMillimeters }} mm
+
+                </span>
+
+                <span class="dimension-line"></span>
+
+              </div>
+
+              <div class="preview-label-container">
+
+                <!-- ===================================== -->
+                <!-- PHYSICAL LABEL REPRESENTATION -->
+                <!-- ===================================== -->
+
+                <div
+                  class="barcode-label-sheet"
+                  [style.width.mm]="preview.layout.widthMillimeters"
+                  [style.height.mm]="preview.layout.heightMillimeters"
+                  [style.padding.mm]="preview.layout.paddingMillimeters">
+
+                  @if (preview.content.showCompanyName) {
+
+                    <div
+                      class="label-company-name label-text-line"
+                      [title]="preview.companyName">
+
+                      {{ preview.companyName }}
+
+                    </div>
+
+                  }
+
+                  @if (preview.content.showProductName) {
+
+                    <div
+                      class="label-product-name label-text-line"
+                      [title]="preview.productName">
+
+                      {{ preview.productName }}
+
+                    </div>
+
+                  }
+
+                  @if (preview.content.showSku) {
+
+                    <div
+                      class="label-sku label-text-line"
+                      [title]="preview.sku">
+
+                      SKU: {{ preview.sku }}
+
+                    </div>
+
+                  }
+
+                  <!-- =================================== -->
+                  <!-- SERVER-GENERATED BARCODE GEOMETRY -->
+                  <!-- =================================== -->
+
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="label-barcode-svg"
+                    role="img"
+                    [attr.aria-label]="'Barcode ' + preview.barcode"
+                    [attr.viewBox]="previewBarcodeViewBox()"
+                    [style.width.mm]="preview.barcodeRendering.widthMillimeters"
+                    [style.height.mm]="previewBarcodeHeight()"
+                    preserveAspectRatio="none"
+                    shape-rendering="crispEdges">
+
+                    <rect
+                      x="0"
+                      y="0"
+                      [attr.width]="preview.barcodeRendering.widthDots"
+                      height="100"
+                      fill="#ffffff">
+                    </rect>
+
+                    @for (
+                      bar of preview.barcodeRendering.bars;
+                      track bar.x
+                    ) {
+
+                      <rect
+                        [attr.x]="bar.x"
+                        y="0"
+                        [attr.width]="bar.width"
+                        height="100"
+                        fill="#000000">
+                      </rect>
+
+                    }
+
+                  </svg>
+
+                  @if (preview.content.showBarcodeText) {
+
+                    <div
+                      class="label-barcode-text label-text-line"
+                      [title]="preview.barcode">
+
+                      {{ preview.barcode }}
+
+                    </div>
+
+                  }
+
+                  @if (preview.content.showSellingPrice) {
+
+                    <div class="label-selling-price">
+
+                      {{ formatPrice(preview.sellingPrice) }}
+
+                    </div>
+
+                  }
+
+                </div>
+
+              </div>
+
+              <div class="preview-dimension-caption">
+
+                {{ preview.layout.widthMillimeters }}
+                ×
+                {{ preview.layout.heightMillimeters }} mm
+
+              </div>
+
+            </div>
+
+          } @else if (previewFailed()) {
+
+            <div class="preview-state">
+
+              <div class="preview-state-icon">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  barcode
+                </span>
+
+              </div>
+
+              <strong>Preview unavailable</strong>
+
+              <button
+                type="button"
+                class="button button-secondary"
+                [disabled]="isProcessing() || labelForm.invalid"
+                (click)="refreshPreview()">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  refresh
+                </span>
+
+                Retry Preview
+
+              </button>
+
+            </div>
+
+          } @else if (hasSelectedLabel()) {
+
+            <div class="preview-state">
+
+              <div class="preview-state-icon">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  tune
+                </span>
+
+              </div>
+
+              <strong>Configure your label</strong>
+
+              <span>
+                Adjust the label settings
+                to generate a preview.
+              </span>
+
+            </div>
+
+          } @else {
+
+            <div class="preview-state">
+
+              <div class="preview-state-icon">
+
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true">
+                  barcode
+                </span>
+
+              </div>
+
+              <strong>Your label preview appears here</strong>
+
+              <span>
+                Select a product barcode to get started.
+              </span>
+
+            </div>
+
+          }
+
+        </div>
+
+        <!-- ============================================= -->
+        <!-- PREVIEW TECHNICAL SUMMARY -->
+        <!-- ============================================= -->
+
+        @if (preparedLabel(); as preview) {
+
+          <div class="preview-technical-summary">
+
+            <div class="preview-summary-item">
+
+              <span class="preview-summary-label">
+                Format
+              </span>
+
+              <strong>
+                {{ previewBarcodeFormat() }}
+              </strong>
+
+            </div>
+
+            <div class="preview-summary-item">
+
+              <span class="preview-summary-label">
+                Resolution
+              </span>
+
+              <strong>
+                {{ preview.layout.printerDpi }} DPI
+              </strong>
+
+            </div>
+
+            <div class="preview-summary-item">
+
+              <span class="preview-summary-label">
+                Label size
+              </span>
+
+              <strong>
+
+                {{ preview.layout.widthMillimeters }}
+                ×
+                {{ preview.layout.heightMillimeters }} mm
+
+              </strong>
+
+            </div>
+
+            <div class="preview-summary-item">
+
+              <span class="preview-summary-label">
+                Quantity
+              </span>
+
+              <strong>
+                {{ preview.quantity | number }}
+              </strong>
+
+            </div>
+
+          </div>
+
+        }
+
+        <!-- ============================================= -->
+        <!-- PRINT AND EXPORT ACTIONS -->
+        <!-- ============================================= -->
+
+        <div class="label-output-section">
+
+          <div class="output-summary">
+
+            <div class="output-summary-icon">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                sell
+              </span>
+
+            </div>
+
+            <div class="output-summary-content">
+
+              <strong>
+
+                {{ preparedLabel()?.quantity ?? 0 | number }}
+
+                {{ preparedLabel()?.quantity === 1
+                  ? 'label'
+                  : 'labels' }}
+
+              </strong>
+
+              <span>Selected print quantity</span>
+
+            </div>
+
+          </div>
+
+          <div class="label-output-actions">
+
+            @if (canPrint()) {
+
+              <button
+                type="button"
+                class="button button-primary output-print-button"
+                [disabled]="!canExecutePrint()"
+                (click)="printLabel()">
+
+                @if (isPrinting()) {
+
+                  <span
+                    class="button-spinner"
+                    aria-hidden="true">
+                  </span>
+
+                } @else {
+
+                  <span
+                    class="material-symbols-rounded"
+                    aria-hidden="true">
+                    print
+                  </span>
+
+                }
+
+                {{ isPrinting()
+                  ? 'Preparing Labels...'
+                  : 'Print Labels' }}
+
+              </button>
+
+            }
+
+            @if (canExport()) {
+
+              <button
+                type="button"
+                class="button button-secondary output-export-button"
+                [disabled]="!canExecuteExport()"
+                (click)="exportPdf()">
+
+                @if (isExporting()) {
+
+                  <span
+                    class="button-spinner"
+                    aria-hidden="true">
+                  </span>
+
+                } @else {
+
+                  <span
+                    class="material-symbols-rounded"
+                    aria-hidden="true">
+                    picture_as_pdf
+                  </span>
+
+                }
+
+                {{ isExporting()
+                  ? 'Generating PDF...'
+                  : 'Export A4 PDF' }}
+
+              </button>
+
+            }
+
+          </div>
+
+          @if (!canPrint() && !canExport()) {
+
+            <div class="read-only-caption">
+
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true">
+                visibility
+              </span>
+
+              Preview-only access
+
+            </div>
+
+          }
+
+        </div>
+
+        <!-- ============================================= -->
+        <!-- PRINTER GUIDANCE -->
+        <!-- ============================================= -->
+
+        <div class="printing-guidance">
+
+          <span
+            class="material-symbols-rounded guidance-icon"
+            aria-hidden="true">
+            info
+          </span>
+
+          <div class="printing-guidance-content">
+
+            <strong>Printing recommendations</strong>
+
+            <p>
+              Use matching label paper, the correct printer
+              resolution and actual-size (100%) scaling.
+              Disable browser headers and footers when printing.
+            </p>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+    </div>
+
+    <!-- =================================================== -->
+    <!-- MODULE FOOTER -->
+    <!-- =================================================== -->
+
+    <footer class="label-module-footer">
+
+      <div class="module-footer-item">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          shield
+        </span>
+
+        Company-scoped operations
+
+      </div>
+
+      <div class="module-footer-item">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          verified
+        </span>
+
+        Product catalog and barcode status
+
+      </div>
+
+      <div class="module-footer-item">
+
+        <span
+          class="material-symbols-rounded"
+          aria-hidden="true">
+          database
+        </span>
+
+        Server-generated label data
+
+      </div>
+
+    </footer>
+
+  }
+
+</section>

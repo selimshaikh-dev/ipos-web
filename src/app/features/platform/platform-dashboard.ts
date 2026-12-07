@@ -1,15 +1,14 @@
 
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  computed,
   inject,
   signal
 } from '@angular/core';
 
-import {
-  Router,
-  RouterLink
-} from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   takeUntilDestroyed
@@ -31,287 +30,52 @@ import type {
   WorkspaceCompanyOption
 } from '../../core/workspace/models/workspace-options.model';
 
+
+// ============================================================
+// iPOS | PLATFORM DASHBOARD
+// Clean Premium Corporate Edition
+// ============================================================
+
+type WorkspaceFilter =
+  | 'all'
+  | 'with-branches'
+  | 'without-branches';
+
+type WorkspaceSort =
+  | 'name-asc'
+  | 'name-desc'
+  | 'branches-desc'
+  | 'branches-asc';
+
+type WorkspaceView = 'grid' | 'list';
+
+type CompanyTone =
+  | 'blue'
+  | 'purple'
+  | 'teal'
+  | 'green';
+
+interface PlatformMetric {
+  readonly key: string;
+  readonly label: string;
+  readonly value: string;
+  readonly description: string;
+  readonly icon: string;
+  readonly tone: CompanyTone;
+}
+
 @Component({
   selector: 'app-platform-dashboard',
   standalone: true,
-  imports: [
-    RouterLink
-  ],
-  template: `
-    <section class="platform-page">
-
-      <div class="platform-heading">
-        <div>
-          <div class="eyebrow">
-            SYSTEM ADMINISTRATION
-          </div>
-
-          <h1>Platform Dashboard</h1>
-
-          <p>
-            Manage organizations and enter an authorized
-            company workspace when needed.
-          </p>
-        </div>
-
-        <a
-          class="primary-link"
-          routerLink="/settings/organization/company-management"
-        >
-          Company Management
-        </a>
-      </div>
-
-      @if (loading()) {
-
-        <p role="status">
-          Loading authorized organizations...
-        </p>
-
-      } @else if (failed()) {
-
-        <div class="notice" role="alert">
-          Unable to load company options.
-
-          <button
-            type="button"
-            (click)="load()"
-          >
-            Retry
-          </button>
-        </div>
-
-      } @else {
-
-        <div class="stat-grid">
-
-          <div class="stat">
-            <span>Authorized companies</span>
-            <strong>{{ companies().length }}</strong>
-          </div>
-
-          <div class="stat">
-            <span>Authorized branches</span>
-            <strong>{{ branchCount() }}</strong>
-          </div>
-
-        </div>
-
-        <h2>Company workspaces</h2>
-
-        <p class="helper">
-          Selecting a company changes your working context;
-          it does not grant permissions.
-        </p>
-
-        <div class="company-grid">
-
-          @for (company of companies(); track company.id) {
-
-            <button
-              class="company-card"
-              type="button"
-              (click)="enterCompany(company.id)"
-            >
-
-              <span
-                class="company-symbol material-symbols-rounded"
-                aria-hidden="true"
-              >
-                domain
-              </span>
-
-              <span class="company-info">
-
-                <strong>{{ company.name }}</strong>
-
-                <small>
-                  {{ company.code }} ·
-                  {{ company.branches.length }} branches
-                </small>
-
-              </span>
-
-              <span
-                class="material-symbols-rounded"
-                aria-hidden="true"
-              >
-                arrow_forward
-              </span>
-
-            </button>
-
-          } @empty {
-
-            <p>
-              No authorized company workspaces are available.
-            </p>
-
-          }
-
-        </div>
-
-      }
-
-    </section>
-  `,
-  styles: [`
-    :host {
-      display: block;
-    }
-
-    .platform-page {
-      max-width: 1150px;
-      margin: 0 auto;
-      padding: 10px 0 32px;
-      color: var(--ipos-text-primary, #1f2937);
-    }
-
-    .platform-heading {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 20px;
-      flex-wrap: wrap;
-      margin-bottom: 28px;
-    }
-
-    .eyebrow {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      color: #64748b;
-    }
-
-    h1 {
-      font-size: 27px;
-      margin: 7px 0;
-    }
-
-    h2 {
-      font-size: 18px;
-      margin: 30px 0 6px;
-    }
-
-    p {
-      color: #64748b;
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    .primary-link {
-      display: inline-flex;
-      padding: 12px 17px;
-      border-radius: 9px;
-      background: #2563eb;
-      color: white;
-      text-decoration: none;
-      font-weight: 600;
-      font-size: 13px;
-    }
-
-    .stat-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-    }
-
-    .stat {
-      background: white;
-      border: 1px solid #e2e8f0;
-      border-radius: 13px;
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .stat span {
-      font-size: 13px;
-      color: #64748b;
-    }
-
-    .stat strong {
-      font-size: 30px;
-    }
-
-    .helper {
-      margin: 0 0 16px;
-    }
-
-    .company-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 12px;
-    }
-
-    .company-card {
-      display: flex;
-      align-items: center;
-      gap: 13px;
-      text-align: left;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      background: white;
-      padding: 17px;
-      cursor: pointer;
-      color: inherit;
-    }
-
-    .company-card:hover,
-    .company-card:focus-visible {
-      border-color: #2563eb;
-      box-shadow: 0 4px 14px #2563eb16;
-    }
-
-    .company-symbol {
-      color: #2563eb;
-      background: #eff6ff;
-      padding: 11px;
-      border-radius: 10px;
-    }
-
-    .company-info {
-      display: flex;
-      flex: 1;
-      min-width: 0;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .company-info strong {
-      font-size: 14px;
-    }
-
-    .company-info small {
-      font-size: 12px;
-      color: #64748b;
-    }
-
-    .notice {
-      padding: 20px;
-      background: white;
-      border: 1px solid #fecaca;
-      border-radius: 10px;
-    }
-
-    .notice button {
-      margin-left: 12px;
-      cursor: pointer;
-    }
-
-    @media (max-width: 600px) {
-      .stat-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .platform-heading {
-        align-items: flex-start;
-      }
-    }
-  `]
+  templateUrl: './platform-dashboard.html',
+  styleUrl: './platform-dashboard.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PlatformDashboard {
+
+  // ==========================================================
+  // APPLICATION SERVICES
+  // ==========================================================
 
   private readonly api =
     inject(WorkspaceOptionsService);
@@ -328,11 +92,50 @@ export class PlatformDashboard {
   private readonly destroyRef =
     inject(DestroyRef);
 
+
+  // ==========================================================
+  // SESSION AND REQUEST VALIDATION
+  // ==========================================================
+
   private requestVersion = 0;
 
   private loadedUserId: string | null = null;
 
   private loadedSessionGeneration: number | null = null;
+
+  private destroyed = false;
+
+
+  // ==========================================================
+  // CONFIGURATION
+  // ==========================================================
+
+  readonly companyManagementRoute =
+    '/settings/organization/company-management';
+
+  readonly maximumSearchLength = 200;
+
+  readonly pageSize = 12;
+
+  private readonly numberFormatter =
+    new Intl.NumberFormat('en-BD', {
+      maximumFractionDigits: 0
+    });
+
+  private readonly timeFormatter =
+    new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Asia/Dhaka'
+    });
+
+
+  // ==========================================================
+  // REACTIVE STATE
+  // ==========================================================
 
   readonly companies =
     signal<readonly WorkspaceCompanyOption[]>([]);
@@ -341,18 +144,275 @@ export class PlatformDashboard {
 
   readonly failed = signal(false);
 
-  readonly branchCount = () =>
-    this.companies().reduce(
-      (sum, company) =>
-        sum + company.branches.length,
+  readonly navigationFailed = signal(false);
+
+  readonly enteringCompanyId =
+    signal<number | null>(null);
+
+  readonly lastLoadedAt =
+    signal<Date | null>(null);
+
+  readonly searchTerm = signal('');
+
+  readonly workspaceFilter =
+    signal<WorkspaceFilter>('all');
+
+  readonly workspaceSort =
+    signal<WorkspaceSort>('name-asc');
+
+  readonly workspaceView =
+    signal<WorkspaceView>('grid');
+
+  readonly page = signal(1);
+
+
+  // ==========================================================
+  // REAL AUTHORIZED WORKSPACE METRICS
+  // ==========================================================
+
+  readonly ready = computed(
+    () => !this.loading() && !this.failed()
+  );
+
+  readonly companyCount = computed(
+    () => this.companies().length
+  );
+
+  readonly branchCount = computed(
+    () => this.companies().reduce(
+      (total, company) =>
+        total + company.branches.length,
       0
-    );
+    )
+  );
+
+  readonly companiesWithBranchCount = computed(
+    () => this.companies().filter(
+      company => company.branches.length > 0
+    ).length
+  );
+
+  readonly metrics = computed<readonly PlatformMetric[]>(
+    () => {
+
+      const display = (value: number): string =>
+        this.ready()
+          ? this.formatNumber(value)
+          : '—';
+
+      return [
+        {
+          key: 'companies',
+          label: 'Authorized Companies',
+          value: display(this.companyCount()),
+          description: 'Available company workspaces',
+          icon: 'corporate_fare',
+          tone: 'blue'
+        },
+        {
+          key: 'branches',
+          label: 'Authorized Branches',
+          value: display(this.branchCount()),
+          description: 'Available branch workspaces',
+          icon: 'account_tree',
+          tone: 'purple'
+        },
+        {
+          key: 'branch-access',
+          label: 'Companies with Branch Access',
+          value: display(this.companiesWithBranchCount()),
+          description: 'Companies with authorized branches',
+          icon: 'storefront',
+          tone: 'teal'
+        }
+      ];
+
+    }
+  );
+
+  readonly lastLoadedLabel = computed(
+    () => {
+      const value = this.lastLoadedAt();
+
+      return value
+        ? this.timeFormatter.format(value)
+        : 'Not yet retrieved';
+    }
+  );
+
+
+  // ==========================================================
+  // WORKSPACE DIRECTORY
+  // ==========================================================
+
+  readonly filteredCompanies = computed(
+    () => {
+
+      const query = this.normalizeSearch(
+        this.searchTerm()
+      );
+
+      const filter = this.workspaceFilter();
+
+      const sort = this.workspaceSort();
+
+      let result = [...this.companies()];
+
+      if (filter === 'with-branches') {
+
+        result = result.filter(
+          company => company.branches.length > 0
+        );
+
+      } else if (filter === 'without-branches') {
+
+        result = result.filter(
+          company => company.branches.length === 0
+        );
+
+      }
+
+      if (query) {
+
+        result = result.filter(
+          company =>
+            this.normalizeSearch(company.name)
+              .includes(query) ||
+            this.normalizeSearch(company.code)
+              .includes(query)
+        );
+
+      }
+
+      result.sort((first, second) => {
+
+        const nameOrder = first.name.localeCompare(
+          second.name,
+          'en',
+          {
+            sensitivity: 'base',
+            numeric: true
+          }
+        );
+
+        switch (sort) {
+
+          case 'name-desc':
+            return -nameOrder || first.id - second.id;
+
+          case 'branches-desc':
+            return (
+              second.branches.length -
+              first.branches.length
+            ) || nameOrder || first.id - second.id;
+
+          case 'branches-asc':
+            return (
+              first.branches.length -
+              second.branches.length
+            ) || nameOrder || first.id - second.id;
+
+          default:
+            return nameOrder || first.id - second.id;
+
+        }
+
+      });
+
+      return result;
+
+    }
+  );
+
+  readonly filteredCount = computed(
+    () => this.filteredCompanies().length
+  );
+
+  readonly hasFilters = computed(
+    () =>
+      this.searchTerm().trim().length > 0 ||
+      this.workspaceFilter() !== 'all' ||
+      this.workspaceSort() !== 'name-asc'
+  );
+
+
+  // ==========================================================
+  // DIRECTORY PAGINATION
+  // ==========================================================
+
+  readonly totalPages = computed(
+    () => Math.max(
+      1,
+      Math.ceil(this.filteredCount() / this.pageSize)
+    )
+  );
+
+  readonly currentPage = computed(
+    () => Math.min(
+      Math.max(1, this.page()),
+      this.totalPages()
+    )
+  );
+
+  readonly visibleCompanies = computed(
+    () => {
+
+      const start =
+        (this.currentPage() - 1) * this.pageSize;
+
+      return this.filteredCompanies().slice(
+        start,
+        start + this.pageSize
+      );
+
+    }
+  );
+
+  readonly resultStart = computed(
+    () => this.filteredCount() === 0
+      ? 0
+      : (this.currentPage() - 1) * this.pageSize + 1
+  );
+
+  readonly resultEnd = computed(
+    () => Math.min(
+      this.currentPage() * this.pageSize,
+      this.filteredCount()
+    )
+  );
+
+
+  // ==========================================================
+  // INITIALIZATION
+  // ==========================================================
 
   constructor() {
+
+    this.destroyRef.onDestroy(() => {
+
+      this.destroyed = true;
+
+      ++this.requestVersion;
+
+    });
+
     this.load();
+
   }
 
+
+  // ==========================================================
+  // LOAD AUTHORIZED WORKSPACES
+  // ==========================================================
+
   load(): void {
+
+    if (
+      this.destroyed ||
+      this.enteringCompanyId() !== null
+    ) {
+      return;
+    }
 
     const requestedUserId =
       this.authService.getCurrentUser()?.userId;
@@ -360,23 +420,25 @@ export class PlatformDashboard {
     const requestedGeneration =
       this.authService.getSessionGeneration();
 
-    const requestVersion =
-      ++this.requestVersion;
+    const version = ++this.requestVersion;
 
-    this.companies.set([]);
+    this.clearLoadedData();
+
     this.loading.set(true);
+
     this.failed.set(false);
 
-    this.loadedUserId = null;
-    this.loadedSessionGeneration = null;
+    this.navigationFailed.set(false);
 
     if (
       !requestedUserId ||
       !this.authService.isAuthenticated()
     ) {
-      this.loading.set(false);
-      this.failed.set(true);
+
+      this.setLoadFailed();
+
       return;
+
     }
 
     this.api
@@ -389,13 +451,23 @@ export class PlatformDashboard {
         next: response => {
 
           if (
-            requestVersion !== this.requestVersion ||
+            this.destroyed ||
+            version !== this.requestVersion
+          ) {
+            return;
+          }
+
+          if (
             !this.isCurrentSession(
               requestedUserId,
               requestedGeneration
             )
           ) {
+
+            this.setLoadFailed();
+
             return;
+
           }
 
           this.companies.set(
@@ -407,58 +479,77 @@ export class PlatformDashboard {
           this.loadedSessionGeneration =
             requestedGeneration;
 
+          this.lastLoadedAt.set(new Date());
+
           this.loading.set(false);
+
           this.failed.set(false);
+
         },
 
         error: () => {
 
           if (
-            requestVersion !== this.requestVersion ||
-            !this.isCurrentSession(
-              requestedUserId,
-              requestedGeneration
-            )
+            this.destroyed ||
+            version !== this.requestVersion
           ) {
             return;
           }
 
-          this.companies.set([]);
+          this.setLoadFailed();
 
-          this.loadedUserId = null;
-          this.loadedSessionGeneration = null;
-
-          this.loading.set(false);
-          this.failed.set(true);
         }
 
       });
+
   }
 
-  enterCompany(companyId: number): void {
+  refresh(): void {
+
+    if (
+      this.loading() ||
+      this.destroyed ||
+      this.enteringCompanyId() !== null
+    ) {
+      return;
+    }
+
+    this.load();
+
+  }
+
+
+  // ==========================================================
+  // SAFE COMPANY WORKSPACE ENTRY
+  // ==========================================================
+
+  async enterCompany(companyId: number): Promise<void> {
 
     if (
       !Number.isSafeInteger(companyId) ||
       companyId <= 0 ||
       this.loading() ||
-      this.failed()
+      this.failed() ||
+      this.destroyed ||
+      this.enteringCompanyId() !== null
     ) {
       return;
     }
 
+    const userId = this.loadedUserId;
+
+    const generation = this.loadedSessionGeneration;
+
     if (
-      this.loadedUserId === null ||
-      this.loadedSessionGeneration === null ||
-      !this.isCurrentSession(
-        this.loadedUserId,
-        this.loadedSessionGeneration
-      )
+      userId === null ||
+      generation === null ||
+      !this.isCurrentSession(userId, generation)
     ) {
-      this.companies.set([]);
-      this.loadedUserId = null;
-      this.loadedSessionGeneration = null;
-      this.failed.set(true);
+
+      this.setLoadFailed();
+
       return;
+
     }
 
     const company = this.companies().find(
@@ -469,9 +560,323 @@ export class PlatformDashboard {
       return;
     }
 
-    this.workspace.configureCompany(company);
+    this.navigationFailed.set(false);
 
-    void this.router.navigateByUrl('/dashboard');
+    this.enteringCompanyId.set(companyId);
+
+    try {
+
+      // Existing workspace configuration architecture.
+      this.workspace.configureCompany(company);
+
+      const navigated =
+        await this.router.navigateByUrl('/dashboard');
+
+      if (
+        !this.destroyed &&
+        this.isCurrentSession(userId, generation) &&
+        !navigated
+      ) {
+
+        this.navigationFailed.set(true);
+
+      }
+
+    } catch {
+
+      if (
+        !this.destroyed &&
+        this.isCurrentSession(userId, generation)
+      ) {
+
+        this.navigationFailed.set(true);
+
+      }
+
+    } finally {
+
+      if (!this.destroyed) {
+
+        this.enteringCompanyId.set(null);
+
+      }
+
+    }
+
+  }
+
+
+  // ==========================================================
+  // COMPANY MANAGEMENT NAVIGATION
+  // ==========================================================
+
+  async openCompanyManagement(): Promise<void> {
+
+    if (
+      this.destroyed ||
+      this.enteringCompanyId() !== null ||
+      !this.authService.isAuthenticated()
+    ) {
+      return;
+    }
+
+    const userId =
+      this.authService.getCurrentUser()?.userId;
+
+    const generation =
+      this.authService.getSessionGeneration();
+
+    if (!userId) {
+      return;
+    }
+
+    this.navigationFailed.set(false);
+
+    try {
+
+      const navigated =
+        await this.router.navigateByUrl(
+          this.companyManagementRoute
+        );
+
+      if (
+        !navigated &&
+        !this.destroyed &&
+        this.isCurrentSession(userId, generation)
+      ) {
+
+        this.navigationFailed.set(true);
+
+      }
+
+    } catch {
+
+      if (
+        !this.destroyed &&
+        this.isCurrentSession(userId, generation)
+      ) {
+
+        this.navigationFailed.set(true);
+
+      }
+
+    }
+
+  }
+
+  dismissNavigationError(): void {
+
+    this.navigationFailed.set(false);
+
+  }
+
+
+  // ==========================================================
+  // SEARCH, FILTER AND SORT
+  // ==========================================================
+
+  updateSearch(value: string): void {
+
+    this.searchTerm.set(
+      String(value ?? '').slice(
+        0,
+        this.maximumSearchLength
+      )
+    );
+
+    this.page.set(1);
+
+  }
+
+  clearSearch(): void {
+
+    this.searchTerm.set('');
+
+    this.page.set(1);
+
+  }
+
+  updateFilter(value: string): void {
+
+    if (
+      value !== 'all' &&
+      value !== 'with-branches' &&
+      value !== 'without-branches'
+    ) {
+      return;
+    }
+
+    this.workspaceFilter.set(value);
+
+    this.page.set(1);
+
+  }
+
+  updateSort(value: string): void {
+
+    switch (value) {
+
+      case 'name-asc':
+      case 'name-desc':
+      case 'branches-desc':
+      case 'branches-asc':
+
+        this.workspaceSort.set(value);
+
+        this.page.set(1);
+
+        break;
+
+      default:
+        return;
+
+    }
+
+  }
+
+  selectView(view: WorkspaceView): void {
+
+    if (view === 'grid' || view === 'list') {
+
+      this.workspaceView.set(view);
+
+    }
+
+  }
+
+  resetFilters(): void {
+
+    this.searchTerm.set('');
+
+    this.workspaceFilter.set('all');
+
+    this.workspaceSort.set('name-asc');
+
+    this.page.set(1);
+
+  }
+
+  changePage(page: number): void {
+
+    if (
+      Number.isSafeInteger(page) &&
+      page >= 1 &&
+      page <= this.totalPages()
+    ) {
+
+      this.page.set(page);
+
+    }
+
+  }
+
+
+  // ==========================================================
+  // COMPANY PRESENTATION HELPERS
+  // ==========================================================
+
+  getCompanyInitials(name: string): string {
+
+    const words = String(name ?? '')
+      .trim()
+      .split(/\s+/u)
+      .filter(Boolean);
+
+    if (words.length === 0) {
+      return 'CO';
+    }
+
+    if (words.length === 1) {
+
+      return Array.from(words[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase();
+
+    }
+
+    return (
+      Array.from(words[0])[0] +
+      Array.from(words[1])[0]
+    ).toUpperCase();
+
+  }
+
+  getCompanyTone(companyId: number): CompanyTone {
+
+    const tones: readonly CompanyTone[] = [
+      'blue',
+      'purple',
+      'teal',
+      'green'
+    ];
+
+    const id = Number.isSafeInteger(companyId)
+      ? Math.abs(companyId)
+      : 0;
+
+    return tones[id % tones.length];
+
+  }
+
+  getBranchLabel(count: number): string {
+
+    if (count === 0) {
+      return 'No authorized branches';
+    }
+
+    if (count === 1) {
+      return '1 authorized branch';
+    }
+
+    return `${this.formatNumber(count)} authorized branches`;
+
+  }
+
+  formatNumber(value: number): string {
+
+    return Number.isFinite(value)
+      ? this.numberFormatter.format(value)
+      : '—';
+
+  }
+
+  private normalizeSearch(value: string): string {
+
+    return String(value ?? '')
+      .normalize('NFKC')
+      .trim()
+      .toLowerCase();
+
+  }
+
+
+  // ==========================================================
+  // INTERNAL SESSION AND STATE HELPERS
+  // ==========================================================
+
+  private clearLoadedData(): void {
+
+    this.companies.set([]);
+
+    this.lastLoadedAt.set(null);
+
+    this.loadedUserId = null;
+
+    this.loadedSessionGeneration = null;
+
+    this.page.set(1);
+
+  }
+
+  private setLoadFailed(): void {
+
+    this.clearLoadedData();
+
+    this.loading.set(false);
+
+    this.failed.set(true);
+
   }
 
   private isCurrentSession(
@@ -479,17 +884,14 @@ export class PlatformDashboard {
     requestedGeneration: number
   ): boolean {
 
-    const currentUserId =
-      this.authService.getCurrentUser()?.userId;
-
-    const currentGeneration =
-      this.authService.getSessionGeneration();
-
     return (
       this.authService.isAuthenticated() &&
-      currentUserId === requestedUserId &&
-      currentGeneration === requestedGeneration
+      this.authService.getCurrentUser()?.userId ===
+        requestedUserId &&
+      this.authService.getSessionGeneration() ===
+        requestedGeneration
     );
+
   }
 
 }
