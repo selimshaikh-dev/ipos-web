@@ -208,6 +208,22 @@ export const routes: Routes = [
         title: 'Barcodes & Labels | iPOS'
       },
 
+      // =====================================================
+      // Barcode Bulk Printing - Company Scope
+      // =====================================================
+      {
+        path: 'settings/catalog/barcode-bulk-printing',
+        loadComponent: () =>
+          import(
+            './features/settings/catalog/barcode-bulk-printing/pages/barcode-bulk-printing/barcode-bulk-printing'
+          ).then(m => m.BarcodeBulkPrinting),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Barcode Bulk Printing | iPOS'
+      },
+
       {
         path: 'settings/users-access-control/user-management',
         loadComponent: () =>

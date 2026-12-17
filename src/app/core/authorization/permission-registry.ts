@@ -290,6 +290,17 @@ export const RoutePermissionRegistry: Readonly<
     scope: 'company'
   },
 
+  // Catalog / Barcode Bulk Printing - Company Scope
+  //
+  // Uses the shared Product Label permission catalog.
+  // Print and PDF export permissions are evaluated
+  // separately for their respective operations.
+
+  '/settings/catalog/barcode-bulk-printing': {
+    code: PermissionCodes.productLabels.view,
+    scope: 'company'
+  },
+
   // Users & Access Control / User Management
   '/settings/users-access-control/user-management': {
     code: PermissionCodes.users.view,

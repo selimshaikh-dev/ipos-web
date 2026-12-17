@@ -382,7 +382,13 @@ export class Sidebar {
           workspaceScope: 'company',
           implemented: true
         },
-        { label: 'Barcode Bulk Printing', icon: 'print' },
+        {
+          label: 'Barcode Bulk Printing',
+          icon: 'print',
+          route: '/settings/catalog/barcode-bulk-printing',
+          workspaceScope: 'company',
+          implemented: true
+        },
         { label: 'Product Bundles', icon: 'all_inbox' },
         { label: 'Product Price History', icon: 'history' },
         { label: 'Product Import / Export', icon: 'import_export' }

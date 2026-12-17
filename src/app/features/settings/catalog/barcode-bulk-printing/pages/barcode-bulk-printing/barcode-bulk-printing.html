@@ -1,0 +1,967 @@
+<div class="bulk-printing-page">
+  <!-- Page header -->
+  <header class="page-header">
+    <div class="page-heading">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <span>Settings</span>
+        <span aria-hidden="true">/</span>
+        <span>Products</span>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Barcode Bulk Printing</span>
+      </nav>
+
+      <h1>Barcode Bulk Printing</h1>
+      <p>Prepare, review and print barcode labels for multiple products.</p>
+    </div>
+
+    @if (hasScope()) {
+      <div class="page-actions">
+        <span class="workspace-name" [title]="companyName()">
+          {{ companyName() }}
+        </span>
+
+        <button
+          type="button"
+          class="button button-secondary"
+          [disabled]="!canEdit() || isLoadingLabels()"
+          (click)="refreshDirectory()">
+          Refresh
+        </button>
+
+        <button
+          type="button"
+          class="button button-primary"
+          [disabled]="!canExecutePreview()"
+          (click)="previewLabels()">
+          @if (isPreparingPreview()) {
+            <span class="button-spinner" aria-hidden="true"></span>
+            Preparing preview…
+          } @else if (isPrinting()) {
+            <span class="button-spinner" aria-hidden="true"></span>
+            Preparing print…
+          } @else {
+            {{ canPrint() ? 'Preview & Print' : 'Preview Labels' }}
+          }
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (!canView()) {
+    <section class="surface access-state" aria-labelledby="access-title">
+      <h2 id="access-title">Access restricted</h2>
+      <p>Your current role does not have permission to view barcode labels in this workspace.</p>
+    </section>
+  } @else if (!companyId()) {
+    <section class="surface access-state" aria-labelledby="workspace-title">
+      <h2 id="workspace-title">Select a company</h2>
+      <p>Select an authorized company workspace before preparing labels.</p>
+    </section>
+  } @else if (!hasScope()) {
+    <section class="surface access-state" aria-busy="true" role="status">
+      <span class="loading-spinner" aria-hidden="true"></span>
+      <p>Loading workspace…</p>
+    </section>
+  } @else {
+    <!-- The workflow reflects the actual queue and preview state. -->
+    <ol class="workflow" aria-label="Bulk printing workflow">
+      <li
+        class="workflow-step"
+        [class.is-complete]="totalItemCount() > 0"
+        [class.is-current]="totalItemCount() === 0"
+        [attr.aria-current]="totalItemCount() === 0 ? 'step' : null">
+        <span class="workflow-indicator" aria-hidden="true">
+          {{ totalItemCount() > 0 ? '✓' : '1' }}
+        </span>
+        <div>
+          <strong>Select products</strong>
+          <span>Choose barcodes to print</span>
+        </div>
+      </li>
+
+      <li
+        class="workflow-step"
+        [class.is-complete]="preparedBatch() !== null"
+        [class.is-current]="totalItemCount() > 0 && !preparedBatch()"
+        [attr.aria-current]="totalItemCount() > 0 && !preparedBatch() ? 'step' : null">
+        <span class="workflow-indicator" aria-hidden="true">
+          {{ preparedBatch() ? '✓' : '2' }}
+        </span>
+        <div>
+          <strong>Configure labels</strong>
+          <span>Set quantities and label size</span>
+        </div>
+      </li>
+
+      <li
+        class="workflow-step"
+        [class.is-current]="preparedBatch() !== null"
+        [attr.aria-current]="preparedBatch() ? 'step' : null">
+        <span class="workflow-indicator" aria-hidden="true">3</span>
+        <div>
+          <strong>{{ canPrint() ? 'Preview & print' : 'Review labels' }}</strong>
+          <span>Check the prepared batch</span>
+        </div>
+      </li>
+    </ol>
+
+    <div class="workspace-grid">
+      <!-- ==================================================
+           Product directory: left column
+           ================================================== -->
+      <section
+        class="surface directory-panel"
+        aria-labelledby="directory-title"
+        [attr.aria-busy]="isLoadingLabels()">
+        <header class="panel-header">
+          <div class="panel-heading">
+            <h2 id="directory-title">Product Directory</h2>
+            <p>Search and select the barcodes you need.</p>
+          </div>
+
+          <span class="record-count">
+            {{ totalCount() | number:'1.0-0' }} matching records
+          </span>
+        </header>
+
+        <div class="directory-filters">
+          <form
+            class="search-form"
+            (submit)="$event.preventDefault(); searchLabels()">
+            <label class="sr-only" for="bulk-product-search">Search products</label>
+
+            <div class="search-control">
+              <input
+                #searchInput
+                id="bulk-product-search"
+                type="search"
+                autocomplete="off"
+                placeholder="Search product, code, SKU or barcode…"
+                [maxLength]="limits.maximumSearchLength"
+                [value]="searchDraft()"
+                [disabled]="!canEdit()"
+                (input)="onSearchInput(searchInput.value)" />
+
+              @if (searchDraft()) {
+                <button
+                  type="button"
+                  class="search-clear"
+                  aria-label="Clear search"
+                  title="Clear search"
+                  [disabled]="!canEdit()"
+                  (click)="clearSearch()">
+                  <span aria-hidden="true">×</span>
+                </button>
+              }
+            </div>
+
+            <button
+              type="submit"
+              class="button button-primary"
+              [disabled]="!canEdit()">
+              Search
+            </button>
+          </form>
+
+          <div class="filter-grid">
+            @if (canViewCategories()) {
+              <div class="field">
+                <label for="bulk-category">Category</label>
+                <select
+                  #categorySelect
+                  id="bulk-category"
+                  [disabled]="!canEdit() || isLoadingCategories()"
+                  (change)="changeCategory(categorySelect.value)">
+                  <option value="0" [selected]="categoryId() === null">
+                    {{ isLoadingCategories() ? 'Loading categories…' : 'All categories' }}
+                  </option>
+                  @for (category of categories(); track category.id) {
+                    <option
+                      [value]="category.id"
+                      [selected]="categoryId() === category.id">
+                      {{ category.name }}
+                    </option>
+                  }
+                </select>
+              </div>
+            }
+
+            @if (canViewBrands()) {
+              <div class="field">
+                <label for="bulk-brand">Brand</label>
+                <select
+                  #brandSelect
+                  id="bulk-brand"
+                  [disabled]="!canEdit() || isLoadingBrands()"
+                  (change)="changeBrand(brandSelect.value)">
+                  <option value="0" [selected]="brandId() === null">
+                    {{ isLoadingBrands() ? 'Loading brands…' : 'All brands' }}
+                  </option>
+                  @for (brand of brands(); track brand.id) {
+                    <option
+                      [value]="brand.id"
+                      [selected]="brandId() === brand.id">
+                      {{ brand.name }}
+                    </option>
+                  }
+                </select>
+              </div>
+            }
+
+            <div class="field">
+              <label for="bulk-readiness">Barcode status</label>
+              <select
+                #readinessSelect
+                id="bulk-readiness"
+                [disabled]="!canEdit()"
+                (change)="changeReadiness(readinessSelect.value)">
+                @for (option of readinessOptions; track option.value) {
+                  <option
+                    [value]="option.value"
+                    [selected]="readinessStatus() === option.value">
+                    {{ option.label }}
+                  </option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="filter-footer">
+            <p class="field-hint">Selections are retained when you search, filter or change pages.</p>
+
+            <button
+              type="button"
+              class="button button-text"
+              [disabled]="!canEdit() || !hasFilters()"
+              (click)="clearFilters()">
+              Clear filters
+            </button>
+          </div>
+        </div>
+
+        <!-- Only selectable barcodes are included in current-page selection. -->
+        <div class="directory-toolbar">
+          <label class="select-page-control">
+            <input
+              #pageCheckbox
+              type="checkbox"
+              [checked]="allPageSelected()"
+              [indeterminate]="somePageSelected()"
+              [disabled]="!canEdit() || isLoadingLabels() || !selectableRows().length"
+              (change)="toggleCurrentPage(); pageCheckbox.checked = allPageSelected(); pageCheckbox.indeterminate = somePageSelected()" />
+            <span>Select page</span>
+          </label>
+
+          <span class="selection-count" role="status">
+            {{ totalItemCount() }} selected
+          </span>
+        </div>
+
+        @if (isLoadingLabels()) {
+          <div class="directory-skeleton" role="status">
+            <span class="sr-only">Loading product directory…</span>
+            @for (row of [1, 2, 3, 4, 5, 6]; track row) {
+              <div class="skeleton-row" aria-hidden="true">
+                <span class="skeleton skeleton-checkbox"></span>
+                <div class="skeleton-product">
+                  <span class="skeleton skeleton-title"></span>
+                  <span class="skeleton skeleton-subtitle"></span>
+                </div>
+                <span class="skeleton skeleton-barcode"></span>
+                <span class="skeleton skeleton-price"></span>
+              </div>
+            }
+          </div>
+        } @else if (directoryLoadFailed()) {
+          <div class="empty-state">
+            <h3>Unable to load products</h3>
+            <p>The product directory is temporarily unavailable.</p>
+            <button
+              type="button"
+              class="button button-secondary"
+              [disabled]="!canEdit()"
+              (click)="refreshDirectory()">
+              Try Again
+            </button>
+          </div>
+        } @else if (!labels().length) {
+          <div class="empty-state">
+            <h3>No matching barcode records</h3>
+            <p>Try a different search or change the barcode status filter.</p>
+            @if (hasFilters()) {
+              <button
+                type="button"
+                class="button button-secondary"
+                [disabled]="!canEdit()"
+                (click)="clearFilters()">
+                Clear filters
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table class="product-table">
+              <caption class="sr-only">Product barcodes available for batch printing</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="checkbox-column">
+                    <span class="sr-only">Select barcode</span>
+                  </th>
+                  <th scope="col">Product / SKU</th>
+                  <th scope="col">Barcode / Status</th>
+                  <th scope="col" class="numeric-column">Selling price</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                @for (label of labels(); track directoryRowKey(label)) {
+                  <tr
+                    [class.row-selected]="isSelected(label)"
+                    [class.row-unavailable]="!isPrintable(label)">
+                    <td class="checkbox-column">
+                      <input
+                        #rowCheckbox
+                        type="checkbox"
+                        [checked]="isSelected(label)"
+                        [disabled]="!canEdit() || !isPrintable(label)"
+                        [attr.aria-label]="'Select ' + label.productName + (label.barcode ? ', barcode ' + label.barcode : '')"
+                        [title]="isPrintable(label) ? 'Select barcode' : readinessLabel(label)"
+                        (change)="toggleSelection(label); rowCheckbox.checked = isSelected(label)" />
+                    </td>
+
+                    <td>
+                      <div class="product-cell">
+                        <strong class="product-name">{{ label.productName }}</strong>
+                        <span class="secondary-text">{{ label.productCode }}</span>
+                        @if (label.sku) {
+                          <span class="secondary-text">SKU: {{ label.sku }}</span>
+                        }
+                        <span class="product-meta">
+                          {{ label.categoryName }}
+                          @if (label.brandName) {
+                            <span>· {{ label.brandName }}</span>
+                          }
+                        </span>
+                      </div>
+                    </td>
+
+                    <td>
+                      <div class="barcode-cell">
+                        <span class="barcode-value">{{ label.barcode || '—' }}</span>
+                        <span
+                          class="status-badge"
+                          [class.status-ready]="isPrintable(label)"
+                          [class.status-unavailable]="!isPrintable(label)">
+                          {{ readinessLabel(label) }}
+                        </span>
+                        @if (label.barcode) {
+                          <span class="secondary-text">{{ label.isPrimary ? 'Primary' : 'Alternate' }}</span>
+                        }
+                      </div>
+                    </td>
+
+                    <td class="numeric-column price-cell">
+                      @if (label.sellingPrice !== null) {
+                        ৳{{ label.sellingPrice | number:'1.2-2' }}
+                      } @else {
+                        <span class="secondary-text">—</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <footer class="directory-pagination">
+          <span class="pagination-summary">
+            Showing {{ firstRecord() }}–{{ lastRecord() }} of {{ totalCount() | number:'1.0-0' }}
+          </span>
+
+          <div class="pagination-controls">
+            <div class="page-size-control">
+              <label for="bulk-page-size">Rows</label>
+              <select
+                #pageSizeSelect
+                id="bulk-page-size"
+                [disabled]="!canEdit() || isLoadingLabels()"
+                (change)="changePageSize(pageSizeSelect.value)">
+                @for (size of pageSizeOptions; track size) {
+                  <option
+                    [value]="size"
+                    [selected]="pageSize() === size">
+                    {{ size }}
+                  </option>
+                }
+              </select>
+            </div>
+
+            <button
+              type="button"
+              class="button button-secondary pagination-button"
+              aria-label="Previous page"
+              [disabled]="!canEdit() || isLoadingLabels() || !hasPreviousPage()"
+              (click)="previousPage()">
+              <span aria-hidden="true">‹</span>
+            </button>
+
+            <span class="page-number">
+              {{ totalPages() ? pageNumber() : 0 }} / {{ totalPages() }}
+            </span>
+
+            <button
+              type="button"
+              class="button button-secondary pagination-button"
+              aria-label="Next page"
+              [disabled]="!canEdit() || isLoadingLabels() || !hasNextPage()"
+              (click)="nextPage()">
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
+        </footer>
+      </section>
+
+      <!-- ==================================================
+           Print preparation: right column
+           ================================================== -->
+      <aside class="preparation-column" aria-label="Print preparation">
+        <section class="surface queue-panel" aria-labelledby="queue-title">
+          <header class="panel-header">
+            <div class="panel-heading">
+              <h2 id="queue-title">Print Queue</h2>
+              <p>{{ selectedProductCount() }} {{ selectedProductCount() === 1 ? 'product' : 'products' }} · {{ totalItemCount() }} barcode {{ totalItemCount() === 1 ? 'item' : 'items' }}</p>
+            </div>
+            <button
+              type="button"
+              class="button button-text button-danger-text"
+              [disabled]="!canEdit() || !totalItemCount()"
+              (click)="openClearQueueDialog()">
+              Clear all
+            </button>
+          </header>
+
+          @if (!selectedItems().length) {
+            <div class="queue-empty">
+              <h3>Your print queue is empty</h3>
+              <p>Select one or more barcodes from the Product Directory to begin.</p>
+            </div>
+          } @else {
+            <div class="bulk-quantity">
+              <label for="bulk-quantity-all">Quantity for all items</label>
+              <div class="bulk-quantity-controls">
+                <input
+                  #bulkQuantityInput
+                  id="bulk-quantity-all"
+                  type="number"
+                  inputmode="numeric"
+                  step="1"
+                  [min]="bulkLimits.minimumQuantity"
+                  [max]="bulkLimits.maximumItemQuantity"
+                  [value]="bulkQuantityDraft()"
+                  [disabled]="!canEdit()"
+                  (input)="bulkQuantityDraft.set(bulkQuantityInput.value)"
+                  (keydown.enter)="applyBulkQuantity()" />
+
+                <button
+                  type="button"
+                  class="button button-secondary"
+                  [disabled]="!canEdit()"
+                  (click)="applyBulkQuantity()">
+                  Apply to all
+                </button>
+              </div>
+            </div>
+
+            <ul class="queue-list" aria-label="Selected barcode items">
+              @for (item of selectedItems(); track item.label.barcodeId) {
+                <li
+                  class="queue-item"
+                  [class.queue-item-invalid]="failedBarcodeId() === item.label.barcodeId">
+                  <div class="queue-item-header">
+                    <div class="queue-item-product">
+                      <strong>{{ item.label.productName }}</strong>
+                      <span class="secondary-text">SKU: {{ item.label.sku }}</span>
+                      <span class="barcode-value">{{ item.label.barcode }}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      class="button button-icon remove-item"
+                      [disabled]="!canEdit()"
+                      [attr.aria-label]="'Remove ' + item.label.productName + ', barcode ' + item.label.barcode"
+                      title="Remove barcode from queue"
+                      (click)="removeItem(item.label.barcodeId)">
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  </div>
+
+                  <div class="queue-item-quantity">
+                    <label [attr.for]="'bulk-qty-' + item.label.barcodeId">Quantity</label>
+
+                    <div class="quantity-stepper">
+                      <button
+                        type="button"
+                        class="stepper-button"
+                        [disabled]="!canEdit() || item.quantity <= bulkLimits.minimumQuantity"
+                        [attr.aria-label]="'Decrease quantity for ' + item.label.productName"
+                        (click)="adjustQuantity(item.label.barcodeId, -1)">
+                        <span aria-hidden="true">−</span>
+                      </button>
+
+                      <input
+                        #quantityInput
+                        [id]="'bulk-qty-' + item.label.barcodeId"
+                        type="number"
+                        inputmode="numeric"
+                        step="1"
+                        [min]="bulkLimits.minimumQuantity"
+                        [max]="item.quantity + remainingLabelCapacity()"
+                        [value]="item.quantity"
+                        [disabled]="!canEdit()"
+                        [attr.aria-label]="'Label quantity for ' + item.label.productName + ', barcode ' + item.label.barcode"
+                        (change)="changeQuantity(item.label.barcodeId, $event)"
+                        (keydown.enter)="quantityInput.blur()" />
+
+                      <button
+                        type="button"
+                        class="stepper-button"
+                        [disabled]="!canEdit() || item.quantity >= bulkLimits.maximumItemQuantity || remainingLabelCapacity() <= 0"
+                        [attr.aria-label]="'Increase quantity for ' + item.label.productName"
+                        (click)="adjustQuantity(item.label.barcodeId, 1)">
+                        <span aria-hidden="true">+</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  @if (failedBarcodeId() === item.label.barcodeId) {
+                    <p class="field-error">Review this barcode item before retrying.</p>
+                  }
+                </li>
+              }
+            </ul>
+          }
+
+          <div class="queue-capacity">
+            <div class="capacity-caption">
+              <span>Batch capacity</span>
+              <span>{{ totalLabelCount() }} / {{ bulkLimits.maximumBatchLabelQuantity }} labels</span>
+            </div>
+            <progress
+              class="capacity-progress"
+              aria-label="Label batch capacity"
+              [value]="totalLabelCount()"
+              [max]="bulkLimits.maximumBatchLabelQuantity">
+              {{ totalLabelCount() }} of {{ bulkLimits.maximumBatchLabelQuantity }}
+            </progress>
+            <span class="field-hint">Up to {{ bulkLimits.maximumBatchItemCount }} different barcodes per batch.</span>
+          </div>
+        </section>
+
+        <!-- Shared label dimensions and content -->
+        <section class="surface configuration-panel" aria-labelledby="configuration-title">
+          <header class="panel-header">
+            <div class="panel-heading">
+              <h2 id="configuration-title">Label Configuration</h2>
+              <p>Use the same layout for every label in the batch.</p>
+            </div>
+
+            <button
+              type="button"
+              class="button button-text"
+              [disabled]="!canEdit()"
+              (click)="resetLabelConfiguration()">
+              Reset
+            </button>
+          </header>
+
+          <div class="configuration-body" [formGroup]="labelForm">
+            <fieldset class="configuration-fields" [disabled]="!canEdit()">
+              <div class="field">
+                <label for="bulk-label-preset">Label size</label>
+                <select
+                  #presetSelect
+                  id="bulk-label-preset"
+                  (change)="changeLabelSizePreset(presetSelect.value)">
+                  @for (preset of labelSizePresets; track preset.value) {
+                    <option
+                      [value]="preset.value"
+                      [selected]="selectedSizePreset() === preset.value">
+                      {{ preset.label }}
+                    </option>
+                  }
+                  <option
+                    value="custom"
+                    [selected]="selectedSizePreset() === 'custom'">
+                    Custom dimensions
+                  </option>
+                </select>
+                <span class="field-hint">Choose the size that matches your label stock.</span>
+              </div>
+
+              <button
+                type="button"
+                class="advanced-toggle"
+                aria-controls="bulk-advanced-settings"
+                [attr.aria-expanded]="advancedSettingsOpen()"
+                (click)="advancedSettingsOpen.set(!advancedSettingsOpen())">
+                <span>Advanced settings</span>
+                <span class="disclosure-indicator" aria-hidden="true">
+                  {{ advancedSettingsOpen() ? '−' : '+' }}
+                </span>
+              </button>
+
+              <div id="bulk-advanced-settings" [hidden]="!advancedSettingsOpen()">
+                <div class="advanced-fields">
+                  <div class="dimension-grid">
+                    <div class="field">
+                      <label for="bulk-width">Width (mm)</label>
+                      <input
+                        id="bulk-width"
+                        type="number"
+                        step="0.1"
+                        [min]="limits.minimumWidthMillimeters"
+                        [max]="limits.maximumWidthMillimeters"
+                        formControlName="widthMillimeters"
+                        [attr.aria-invalid]="labelForm.controls.widthMillimeters.invalid"
+                        required />
+                    </div>
+                    <div class="field">
+                      <label for="bulk-height">Height (mm)</label>
+                      <input
+                        id="bulk-height"
+                        type="number"
+                        step="0.1"
+                        [min]="limits.minimumHeightMillimeters"
+                        [max]="limits.maximumHeightMillimeters"
+                        formControlName="heightMillimeters"
+                        [attr.aria-invalid]="labelForm.controls.heightMillimeters.invalid"
+                        required />
+                    </div>
+                    <div class="field">
+                      <label for="bulk-padding">Padding (mm)</label>
+                      <input
+                        id="bulk-padding"
+                        type="number"
+                        step="0.1"
+                        [min]="limits.minimumPaddingMillimeters"
+                        [max]="limits.maximumPaddingMillimeters"
+                        formControlName="paddingMillimeters"
+                        [attr.aria-invalid]="labelForm.controls.paddingMillimeters.invalid"
+                        required />
+                    </div>
+                    <div class="field">
+                      <label for="bulk-dpi">Printer resolution</label>
+                      <select id="bulk-dpi" formControlName="printerDpi">
+                        @for (dpi of printerResolutions; track dpi) {
+                          <option [ngValue]="dpi">{{ dpi }} DPI</option>
+                        }
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="bulk-format">Barcode format</label>
+                    <select id="bulk-format" formControlName="barcodeFormat">
+                      @for (format of barcodeFormats; track format.value) {
+                        <option [ngValue]="format.value">{{ format.label }}</option>
+                      }
+                    </select>
+                  </div>
+
+                  <fieldset class="content-fields">
+                    <legend>Information on label</legend>
+                    <label class="checkbox-option">
+                      <input type="checkbox" formControlName="showCompanyName" />
+                      Company name
+                    </label>
+                    <label class="checkbox-option">
+                      <input type="checkbox" formControlName="showProductName" />
+                      Product name
+                    </label>
+                    <label class="checkbox-option">
+                      <input type="checkbox" formControlName="showSku" />
+                      SKU
+                    </label>
+                    <label class="checkbox-option">
+                      <input type="checkbox" formControlName="showSellingPrice" />
+                      Selling price
+                    </label>
+                    <label class="checkbox-option">
+                      <input type="checkbox" formControlName="showBarcodeText" />
+                      Barcode number
+                    </label>
+                  </fieldset>
+                </div>
+              </div>
+            </fieldset>
+
+            @if (layoutValidationMessage(); as validationMessage) {
+              <p class="field-error" id="bulk-layout-error">{{ validationMessage }}</p>
+            }
+
+            @if (canExport() && pdfWidthUnsupported()) {
+              <p class="field-hint">A4 PDF export requires labels no wider than 200 mm.</p>
+            }
+          </div>
+
+          <footer class="batch-summary">
+            <div class="total-labels" role="status">
+              <div>
+                <strong>Total labels</strong>
+                <span>{{ totalItemCount() }} barcode {{ totalItemCount() === 1 ? 'item' : 'items' }} in this batch</span>
+              </div>
+              <strong class="total-label-count">{{ totalLabelCount() | number:'1.0-0' }}</strong>
+            </div>
+
+            <div class="batch-actions">
+              <button
+                type="button"
+                class="button button-primary button-block"
+                [disabled]="!canExecutePreview()"
+                (click)="previewLabels()">
+                @if (isPreparingPreview()) {
+                  <span class="button-spinner" aria-hidden="true"></span>
+                  Preparing preview…
+                } @else if (isPrinting()) {
+                  <span class="button-spinner" aria-hidden="true"></span>
+                  Preparing print…
+                } @else {
+                  {{ canPrint() ? 'Preview & Print' : 'Preview Labels' }}
+                }
+              </button>
+
+              @if (canExport()) {
+                <button
+                  type="button"
+                  class="button button-secondary button-block"
+                  [disabled]="!canExecuteExport()"
+                  (click)="exportPdf()">
+                  @if (isExporting()) {
+                    <span class="button-spinner" aria-hidden="true"></span>
+                    Generating PDF…
+                  } @else {
+                    Export PDF
+                  }
+                </button>
+                <p class="field-hint output-hint">PDF export arranges your labels on A4 sheets.</p>
+              }
+
+              @if (!canPrint() && !canExport()) {
+                <p class="field-hint output-hint">Your current role permits preview only.</p>
+              }
+            </div>
+          </footer>
+        </section>
+      </aside>
+    </div>
+  }
+</div>
+
+<!-- ======================================================
+     Server-validated batch preview.
+     Dialogs remain in the DOM for the component ViewChild refs.
+     ====================================================== -->
+<dialog
+  #previewDialog
+  class="bulk-dialog preview-dialog"
+  aria-labelledby="bulk-preview-title"
+  (cancel)="onPreviewCancel($event)">
+  <header class="dialog-header">
+    <div>
+      <h2 id="bulk-preview-title">Review print batch</h2>
+      @if (preparedBatch(); as batch) {
+        <p>{{ batch.totalItemCount }} barcode {{ batch.totalItemCount === 1 ? 'item' : 'items' }} · {{ batch.totalLabelCount }} physical labels</p>
+      }
+    </div>
+    <button
+      type="button"
+      class="button button-icon dialog-close"
+      aria-label="Close preview"
+      title="Close preview"
+      [disabled]="isProcessing()"
+      (click)="closePreview()">
+      <span aria-hidden="true">×</span>
+    </button>
+  </header>
+
+  @if (activePreviewLabel(); as label) {
+    <div class="dialog-body">
+      <div class="preview-meta">
+        <div class="preview-product">
+          <strong>{{ label.productName }}</strong>
+          <span>SKU: {{ label.sku }}</span>
+          <span class="barcode-value">{{ label.barcode }}</span>
+        </div>
+        <div class="preview-copy-count">
+          <strong>{{ label.quantity }}</strong>
+          <span>{{ label.quantity === 1 ? 'copy' : 'copies' }}</span>
+        </div>
+      </div>
+
+      <!-- Barcode geometry is provided by the backend. No fake bars. -->
+      <div class="label-preview-stage">
+        <div class="label-preview-paper"
+          [style.width.mm]="label.layout.widthMillimeters"
+          [style.height.mm]="label.layout.heightMillimeters"
+          [style.padding.mm]="label.layout.paddingMillimeters"
+          role="group"
+          [attr.aria-label]="'Label preview for ' + label.productName">
+          @if (label.content.showCompanyName) {
+            <div class="label-preview-text label-preview-company">{{ label.companyName }}</div>
+          }
+          @if (label.content.showProductName) {
+            <div class="label-preview-text label-preview-product">{{ label.productName }}</div>
+          }
+          @if (label.content.showSku) {
+            <div class="label-preview-text label-preview-sku">SKU: {{ label.sku }}</div>
+          }
+
+          <svg
+            class="label-preview-barcode"
+            xmlns="http://www.w3.org/2000/svg"
+            [attr.viewBox]="previewBarcodeViewBox()"
+            [style.width.mm]="label.barcodeRendering.widthMillimeters"
+            [style.height.mm]="previewBarcodeHeight()"
+            preserveAspectRatio="none"
+            shape-rendering="crispEdges"
+            role="img"
+            [attr.aria-label]="'Product barcode ' + label.barcode">
+            @for (bar of label.barcodeRendering.bars; track bar.x) {
+              <rect
+                [attr.x]="bar.x"
+                y="0"
+                [attr.width]="bar.width"
+                height="100"
+                fill="#000000" />
+            }
+          </svg>
+
+          @if (label.content.showBarcodeText) {
+            <div class="label-preview-text label-preview-barcode-value">{{ label.barcode }}</div>
+          }
+          @if (label.content.showSellingPrice) {
+            <div class="label-preview-text label-preview-price">{{ formatPrice(label.sellingPrice) }}</div>
+          }
+        </div>
+      </div>
+
+      <dl class="preview-details">
+        <div>
+          <dt>Label size</dt>
+          <dd>{{ label.layout.widthMillimeters }} × {{ label.layout.heightMillimeters }} mm</dd>
+        </div>
+        <div>
+          <dt>Resolution</dt>
+          <dd>{{ label.layout.printerDpi }} DPI</dd>
+        </div>
+        <div>
+          <dt>Barcode format</dt>
+          <dd>{{ previewBarcodeFormat() }}</dd>
+        </div>
+      </dl>
+
+      <p class="field-hint preview-hint">On-screen preview is illustrative. Confirm the physical label size in your printer settings and print at 100% scale.</p>
+
+      @if (preparedBatch(); as batch) {
+        <nav class="preview-navigation" aria-label="Preview selected barcode items">
+          <button
+            type="button"
+            class="button button-secondary"
+            [disabled]="isProcessing() || previewIndex() === 0"
+            (click)="previousPreview()">
+            Previous
+          </button>
+          <span role="status">Item {{ previewIndex() + 1 }} of {{ batch.totalItemCount }}</span>
+          <button
+            type="button"
+            class="button button-secondary"
+            [disabled]="isProcessing() || previewIndex() >= batch.totalItemCount - 1"
+            (click)="nextPreview()">
+            Next
+          </button>
+        </nav>
+      }
+    </div>
+  }
+
+  <footer class="dialog-footer">
+    <button
+      type="button"
+      class="button button-secondary"
+      [disabled]="isProcessing()"
+      (click)="closePreview()">
+      Back to queue
+    </button>
+
+    <div class="dialog-actions">
+      @if (canExport()) {
+        <button
+          type="button"
+          class="button button-secondary"
+          [disabled]="!canExecuteExport()"
+          (click)="closePreview(); exportPdf()">
+          @if (isExporting()) {
+            <span class="button-spinner" aria-hidden="true"></span>
+            Generating…
+          } @else {
+            Export PDF
+          }
+        </button>
+      }
+
+      @if (canPrint()) {
+        <button
+          type="button"
+          class="button button-primary"
+          [disabled]="!canExecutePrint()"
+          (click)="closePreview(); printLabels()">
+          @if (isPrinting()) {
+            <span class="button-spinner" aria-hidden="true"></span>
+            Preparing print…
+          } @else {
+            Print {{ totalLabelCount() }} {{ totalLabelCount() === 1 ? 'label' : 'labels' }}
+          }
+        </button>
+      }
+    </div>
+  </footer>
+</dialog>
+
+<!-- Clear queue confirmation; never changes the product catalog. -->
+<dialog
+  #clearQueueDialog
+  class="bulk-dialog confirmation-dialog"
+  aria-labelledby="bulk-clear-title">
+  <header class="dialog-header">
+    <div>
+      <h2 id="bulk-clear-title">Clear print queue?</h2>
+      <p>Remove all selected barcode items.</p>
+    </div>
+  </header>
+
+  <div class="dialog-body">
+    <p>
+      This will remove {{ totalItemCount() }} barcode {{ totalItemCount() === 1 ? 'item' : 'items' }}
+      and {{ totalLabelCount() }} {{ totalLabelCount() === 1 ? 'label' : 'labels' }} from the print queue.
+      Your product catalog will not be changed.
+    </p>
+  </div>
+
+  <footer class="dialog-footer confirmation-actions">
+    <button
+      type="button"
+      class="button button-secondary"
+      autofocus
+      (click)="closeClearQueueDialog()">
+      Cancel
+    </button>
+    <button
+      type="button"
+      class="button button-danger"
+      [disabled]="!canEdit()"
+      (click)="confirmClearQueue()">
+      Clear queue
+    </button>
+  </footer>
+</dialog>
