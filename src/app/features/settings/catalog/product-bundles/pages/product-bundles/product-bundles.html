@@ -1,0 +1,1036 @@
+<section class="company-profile-page product-catalog-page product-bundles-page">
+
+  <div class="page-shell" [attr.inert]="isConfirmationOpen() ? '' : null">
+
+    <!-- ===================================================== -->
+    <!-- PAGE HEADER -->
+    <!-- ===================================================== -->
+
+    <header class="page-header">
+      <div class="page-heading">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <span>Settings</span>
+          <span class="breadcrumb-separator" aria-hidden="true">/</span>
+          <span>Catalog</span>
+          <span class="breadcrumb-separator" aria-hidden="true">/</span>
+          <span aria-current="page">Product Bundles</span>
+        </nav>
+
+        <h1>Product Bundles</h1>
+        <p class="page-description">
+          Manage sellable bundle SKUs and their component quantities within your company catalog.
+        </p>
+      </div>
+
+      @if (companyId() !== null && canView() && permissionStatus() === 'ready' && !isEditorOpen()) {
+        <div class="page-actions">
+          @if (activeView() === 'directory') {
+            <button
+              type="button"
+              class="button button-secondary"
+              (click)="refreshDirectory()"
+              [disabled]="isLoadingBundles() || isSaving()">
+              <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+              Refresh
+            </button>
+          }
+
+          @if (canCreate()) {
+            <button
+              type="button"
+              class="button button-primary"
+              (click)="openCreateBundle()"
+              [disabled]="isSaving() || isLoadingBundleDetails()">
+              <span class="material-symbols-rounded" aria-hidden="true">add</span>
+              Add Bundle
+            </button>
+          }
+        </div>
+      }
+    </header>
+
+    <!-- ===================================================== -->
+    <!-- WORKSPACE / PERMISSION STATE -->
+    <!-- ===================================================== -->
+
+    @if (companyId() === null) {
+      <div class="state-card">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">domain</span>
+        <h2>Select a company</h2>
+        <p>Select a company workspace to manage its product bundles.</p>
+      </div>
+    } @else if (permissionStatus() === 'idle' || permissionStatus() === 'loading') {
+      <div class="state-card" role="status">
+        <span class="button-spinner" aria-hidden="true"></span>
+        <p>Checking company access...</p>
+      </div>
+    } @else if (permissionStatus() === 'error') {
+      <div class="state-card">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">lock_reset</span>
+        <h2>Company access unavailable</h2>
+        <button type="button" class="button button-secondary" (click)="refreshPermissions()">
+          <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+          Retry
+        </button>
+      </div>
+    } @else if (!canView()) {
+      <div class="state-card">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">lock</span>
+        <h2>Access restricted</h2>
+        <p>You do not have permission to view product bundles in the selected company.</p>
+      </div>
+    } @else {
+
+      <!-- =================================================== -->
+      <!-- CREATE / EDIT BUNDLE -->
+      <!-- =================================================== -->
+
+      @if (isEditorOpen() && ((isCreateOpen() && canCreate()) || (isEditOpen() && canUpdate()))) {
+        <section class="form-card company-create-panel bundle-editor" aria-labelledby="bundle-editor-title">
+          <div class="form-card-header">
+            <div class="company-create-heading">
+              <span class="material-symbols-rounded" aria-hidden="true">{{ isCreateOpen() ? 'add_box' : 'edit' }}</span>
+              <div>
+                <h2 id="bundle-editor-title">{{ isCreateOpen() ? 'Create Product Bundle' : 'Edit Product Bundle' }}</h2>
+                <p>{{ companyDisplayName() }}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="button button-secondary"
+              (click)="closeEditor()"
+              [disabled]="isSaving()">
+              <span class="material-symbols-rounded" aria-hidden="true">close</span>
+              Cancel
+            </button>
+          </div>
+
+          <form class="form-card-body company-create-form bundle-editor-form" [formGroup]="bundleForm" (ngSubmit)="saveBundle()" novalidate>
+
+            <!-- Associated sellable SKU -->
+
+            <section class="bundle-editor-section" aria-labelledby="bundle-sku-title">
+              <div class="bundle-section-header">
+                <div>
+                  <h3 id="bundle-sku-title">Bundle SKU <span class="required">*</span></h3>
+                  <p>
+                    @if (isCreateOpen()) {
+                      Choose the existing product variant that will represent this bundle at the point of sale.
+                    } @else {
+                      The associated sellable SKU cannot be changed.
+                    }
+                  </p>
+                </div>
+                @if (isCreateOpen() && selectedBundleVariant() && lookupType() !== selectionTypes.Bundle) {
+                  <button
+                    type="button"
+                    class="button button-secondary"
+                    (click)="openVariantLookup(selectionTypes.Bundle)"
+                    [disabled]="isSaving() || requiresRefresh() || componentItems.length > 0">
+                    <span class="material-symbols-rounded" aria-hidden="true">swap_horiz</span>
+                    Change SKU
+                  </button>
+                }
+              </div>
+
+              @if (selectedBundleVariant(); as variant) {
+                <div class="bundle-selected-variant">
+                  <div class="bundle-variant-identity">
+                    <div class="bundle-variant-icon" aria-hidden="true">
+                      <span class="material-symbols-rounded">all_inbox</span>
+                    </div>
+                    <div class="product-name-cell">
+                      <strong class="product-name">{{ variant.productName }}</strong>
+                      <span class="product-description">{{ variant.productCode }} · {{ variant.sku }}</span>
+                    </div>
+                  </div>
+                  <div class="bundle-selected-price">
+                    <span>Selling Price</span>
+                    <strong>{{ variant.sellingPrice | number:'1.2-2' }}</strong>
+                  </div>
+                </div>
+
+                @if (isCreateOpen() && componentItems.length > 0) {
+                  <p class="bundle-field-help">Remove all components before changing the bundle SKU.</p>
+                }
+              } @else {
+                <div class="bundle-selection-empty">
+                  <div class="bundle-variant-identity">
+                    <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
+                    <span>No bundle SKU selected</span>
+                  </div>
+                  @if (lookupType() !== selectionTypes.Bundle) {
+                    <button
+                      type="button"
+                      class="button button-secondary"
+                      (click)="openVariantLookup(selectionTypes.Bundle)"
+                      [disabled]="isSaving() || requiresRefresh()">
+                      <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                      Select SKU
+                    </button>
+                  }
+                </div>
+                @if (isSubmitted()) {
+                  <p class="field-error">Select a sellable bundle SKU.</p>
+                }
+              }
+            </section>
+
+            <!--
+              Use a single lookup for both stages. When selecting the sellable SKU,
+              hide component controls. Once a SKU is selected, show the component
+              header, lookup and draft together.
+            -->
+
+            @let showBundleComponents = selectedBundleVariant() !== null && lookupType() !== selectionTypes.Bundle;
+
+            @if (showBundleComponents || isLookupOpen()) {
+              <section
+                class="bundle-editor-section"
+                [attr.aria-labelledby]="showBundleComponents ? 'bundle-components-title' : 'bundle-lookup-title'">
+                @if (showBundleComponents) {
+                  <div class="bundle-section-header">
+                    <div>
+                      <h3 id="bundle-components-title">Bundle Components <span class="required">*</span></h3>
+                      <p>Set the quantity of each component required for one bundle.</p>
+                    </div>
+                    <button
+                      type="button"
+                      class="button button-secondary"
+                      (click)="openVariantLookup(selectionTypes.Component)"
+                      [disabled]="!selectedBundleVariant() || isSaving() || requiresRefresh() || lookupType() === selectionTypes.Component">
+                      <span class="material-symbols-rounded" aria-hidden="true">add</span>
+                      Add Components
+                    </button>
+                  </div>
+                }
+
+                <!-- ============================================= -->
+                <!-- ELIGIBLE VARIANT LOOKUP -->
+                <!-- ============================================= -->
+
+                @if (isLookupOpen()) {
+                  <section class="bundle-lookup-panel" aria-labelledby="bundle-lookup-title">
+                    <div class="bundle-lookup-header">
+                      <div>
+                        <h3 id="bundle-lookup-title">
+                          {{ lookupType() === selectionTypes.Bundle ? 'Select Bundle SKU' : 'Select Components' }}
+                        </h3>
+                        <p>
+                          {{ lookupType() === selectionTypes.Bundle ? 'Choose one eligible sellable variant.' : 'Add eligible variants to the component list.' }}
+                        </p>
+                      </div>
+                      <button type="button" class="button button-secondary" (click)="closeVariantLookup()" [disabled]="isSaving()">
+                        <span class="material-symbols-rounded" aria-hidden="true">close</span>
+                        Close
+                      </button>
+                    </div>
+
+                    <div class="bundle-lookup-toolbar" role="search" aria-label="Eligible product variants">
+                      <div class="form-field">
+                        <label for="bundle-lookup-search">Search variants</label>
+                        <div class="product-search-input-wrap">
+                          <span class="material-symbols-rounded product-search-leading-icon" aria-hidden="true">search</span>
+                          <input
+                            #lookupInput
+                            id="bundle-lookup-search"
+                            class="product-search-input"
+                            type="search"
+                            [value]="lookupSearch()"
+                            (input)="onLookupSearchInput(lookupInput.value)"
+                            (keydown.enter)="$event.preventDefault(); searchEligibleVariants()"
+                            [disabled]="isSaving() || requiresRefresh()"
+                            placeholder="Search product name, code or SKU"
+                            autocomplete="off"
+                            spellcheck="false" />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        class="button button-primary"
+                        (click)="searchEligibleVariants()"
+                        [disabled]="isLoadingEligibleVariants() || isSaving() || requiresRefresh()">
+                        <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                        Search
+                      </button>
+                    </div>
+
+                    @if (isLoadingEligibleVariants()) {
+                      <div class="bundle-skeleton-state" role="status">
+                        <span class="bundle-loading-label">Loading eligible variants...</span>
+                        <div class="bundle-skeleton-table" aria-hidden="true">
+                          @for (row of [1, 2, 3]; track row) {
+                            <div class="bundle-skeleton-row">
+                              <span class="bundle-skeleton-line"></span>
+                              <span class="bundle-skeleton-line"></span>
+                              <span class="bundle-skeleton-line"></span>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    } @else if (lookupFailed()) {
+                      <div class="company-empty-state bundle-lookup-empty">
+                        <span class="material-symbols-rounded" aria-hidden="true">sync_problem</span>
+                        <h4>Variant lookup unavailable</h4>
+                        <button type="button" class="button button-secondary" (click)="loadEligibleVariants()" [disabled]="requiresRefresh() || isSaving()">
+                          <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+                          Retry
+                        </button>
+                      </div>
+                    } @else if (eligibleVariants().length === 0) {
+                      <div class="company-empty-state bundle-lookup-empty">
+                        <span class="material-symbols-rounded" aria-hidden="true">search_off</span>
+                        <h4>No eligible variants found</h4>
+                        <p>Try another product name, code or SKU.</p>
+                      </div>
+                    } @else {
+                      <div class="warehouse-table-scroll bundle-lookup-scroll" tabindex="0" role="region" aria-label="Eligible variant results">
+                        <table class="warehouse-directory-table bundle-lookup-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">Product</th>
+                              <th scope="col">SKU</th>
+                              @if (lookupType() === selectionTypes.Bundle) {
+                                <th scope="col" class="bundle-numeric-column">Selling Price</th>
+                              } @else {
+                                <th scope="col">Unit</th>
+                              }
+                              <th scope="col" class="table-action-column">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (variant of eligibleVariants(); track variant.productVariantId) {
+                              @let isComponentLookup = lookupType() === selectionTypes.Component;
+                              @let isSelected = isComponentLookup && isComponentSelected(variant.productVariantId);
+                              <tr>
+                                <td>
+                                  <div class="product-name-cell">
+                                    <span class="product-name">{{ variant.productName }}</span>
+                                    <span class="product-description">{{ variant.productCode }}</span>
+                                  </div>
+                                </td>
+                                <td><span class="product-code">{{ variant.sku }}</span></td>
+                                @if (isComponentLookup) {
+                                  <td>
+                                    <div class="product-name-cell">
+                                      <span>{{ variant.unitOfMeasureSymbol }}</span>
+                                      <span class="product-description">{{ variant.unitOfMeasureName }}</span>
+                                      @if (!variant.isUnitOfMeasureActive) {
+                                        <span class="bundle-component-unavailable">Unit inactive</span>
+                                      }
+                                    </div>
+                                  </td>
+                                } @else {
+                                  <td class="bundle-numeric-column">{{ variant.sellingPrice | number:'1.2-2' }}</td>
+                                }
+                                <td class="table-action-column">
+                                  @if (isSelected) {
+                                    <span class="bundle-selected-label">
+                                      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+                                      Selected
+                                    </span>
+                                  } @else {
+                                    <button
+                                      type="button"
+                                      class="button button-secondary bundle-lookup-select"
+                                      (click)="selectEligibleVariant(variant)"
+                                      [disabled]="isSaving() || requiresRefresh() || (isComponentLookup && (!variant.isUnitOfMeasureActive || variant.productVariantId === selectedBundleVariant()?.productVariantId))"
+                                      [attr.aria-label]="(isComponentLookup ? 'Add ' : 'Select ') + variant.productName + ', SKU ' + variant.sku">
+                                      <span class="material-symbols-rounded" aria-hidden="true">{{ isComponentLookup ? 'add' : 'check' }}</span>
+                                      {{ isComponentLookup ? 'Add' : 'Select' }}
+                                    </button>
+                                  }
+                                </td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    }
+
+                    <div class="warehouse-directory-pagination bundle-lookup-pagination">
+                      <div class="warehouse-directory-count" aria-live="polite">
+                        {{ lookupTotalCount() }} {{ lookupTotalCount() === 1 ? 'variant' : 'variants' }}
+                      </div>
+                      <div class="warehouse-directory-page-controls" role="group" aria-label="Variant result pagination">
+                        <span class="pagination-page-info">Page {{ lookupPageNumber() }} of {{ lookupTotalPages() || 1 }}</span>
+                        <button
+                          type="button"
+                          class="button button-secondary pagination-button"
+                          (click)="previousLookupPage()"
+                          [disabled]="!hasPreviousLookupPage() || isLoadingEligibleVariants() || isSaving() || lookupFailed()">
+                          Previous
+                        </button>
+                        <button
+                          type="button"
+                          class="button button-secondary pagination-button"
+                          (click)="nextLookupPage()"
+                          [disabled]="!hasNextLookupPage() || isLoadingEligibleVariants() || isSaving() || lookupFailed()">
+                          Next
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                }
+
+                @if (showBundleComponents) {
+                  @if (componentItems.length === 0) {
+                    <div class="bundle-selection-empty bundle-components-empty">
+                      <div class="bundle-variant-identity">
+                        <span class="material-symbols-rounded" aria-hidden="true">playlist_add</span>
+                        <span>No components added</span>
+                      </div>
+                    </div>
+                    @if (isSubmitted()) {
+                      <p class="field-error">Add at least one component.</p>
+                    }
+                  } @else {
+                    <div class="warehouse-table-scroll bundle-component-scroll" tabindex="0" role="region" aria-label="Selected bundle components">
+                      <table class="warehouse-directory-table bundle-component-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Component</th>
+                            <th scope="col">SKU</th>
+                            <th scope="col">Unit</th>
+                            <th scope="col" class="bundle-quantity-column">Quantity</th>
+                            <th scope="col" class="table-action-column">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody formArrayName="items">
+                          @for (item of componentItems.controls; track item; let index = $index) {
+                            @let variant = item.controls.variant.value;
+                            <tr [formGroupName]="index">
+                              <td>
+                                <div class="product-name-cell">
+                                  <span class="product-name">{{ variant.productName }}</span>
+                                  <span class="product-description">{{ variant.productCode }}</span>
+                                  @if (!variant.isProductActive || !variant.isProductVariantActive || !variant.isUnitOfMeasureActive) {
+                                    <span class="bundle-component-unavailable">
+                                      @if (!variant.isProductActive) { <span>Product inactive</span> }
+                                      @if (!variant.isProductVariantActive) { <span>Variant inactive</span> }
+                                      @if (!variant.isUnitOfMeasureActive) { <span>Unit inactive</span> }
+                                    </span>
+                                  }
+                                </div>
+                              </td>
+                              <td><span class="product-code">{{ variant.sku }}</span></td>
+                              <td>
+                                <div class="product-name-cell">
+                                  <span>{{ variant.unitOfMeasureSymbol }}</span>
+                                  <span class="product-description">{{ variant.unitOfMeasureName }}</span>
+                                </div>
+                              </td>
+                              <td class="bundle-quantity-column">
+                                <div class="form-field bundle-quantity-field">
+                                  <input
+                                    [id]="'bundle-quantity-' + variant.productVariantId"
+                                    type="text"
+                                    inputmode="decimal"
+                                    formControlName="quantity"
+                                    autocomplete="off"
+                                    required
+                                    [readonly]="requiresRefresh()"
+                                    [attr.aria-label]="'Quantity for ' + variant.productName + ', SKU ' + variant.sku + ', in ' + variant.unitOfMeasureName"
+                                    [attr.aria-invalid]="(item.controls.quantity.touched || isSubmitted()) && item.controls.quantity.invalid ? 'true' : null"
+                                    [attr.aria-describedby]="(item.controls.quantity.touched || isSubmitted()) && item.controls.quantity.invalid ? 'bundle-quantity-error-' + variant.productVariantId : null" />
+                                  @if ((item.controls.quantity.touched || isSubmitted()) && item.controls.quantity.invalid) {
+                                    <span class="field-error" [id]="'bundle-quantity-error-' + variant.productVariantId">
+                                      Enter a valid positive quantity, up to four decimal places and within the supported precision.
+                                    </span>
+                                  }
+                                </div>
+                              </td>
+                              <td class="table-action-column">
+                                <button
+                                  type="button"
+                                  class="button button-danger-outline bundle-remove-button"
+                                  (click)="removeComponent(index)"
+                                  [disabled]="isSaving() || requiresRefresh()"
+                                  [attr.aria-label]="'Remove ' + variant.productName + ', SKU ' + variant.sku">
+                                  <span class="material-symbols-rounded" aria-hidden="true">close</span>
+                                  Remove
+                                </button>
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="bundle-component-count" aria-live="polite">
+                      {{ componentItems.length }} {{ componentItems.length === 1 ? 'component' : 'components' }} selected
+                    </div>
+                  }
+                }
+              </section>
+            }
+
+            @if (isCreateOpen()) {
+              <div class="company-auto-code-note">
+                <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                New bundles remain inactive until explicitly activated.
+              </div>
+            }
+
+            <div class="company-create-actions bundle-editor-actions">
+              @if (requiresRefresh()) {
+                <span class="bundle-recovery-state">Refresh required before another submission</span>
+              }
+              <button type="button" class="button button-secondary" (click)="closeEditor()" [disabled]="isSaving()">
+                {{ requiresRefresh() ? 'Close and Refresh' : 'Cancel' }}
+              </button>
+              <button
+                type="submit"
+                class="button button-primary"
+                [disabled]="isSaving() || requiresRefresh() || !selectedBundleVariant() || componentItems.length === 0 || lookupType() === selectionTypes.Bundle">
+                @if (isCreating() || isUpdating()) {
+                  <span class="button-spinner" aria-hidden="true"></span>
+                  {{ isCreating() ? 'Creating...' : 'Saving...' }}
+                } @else {
+                  <span class="material-symbols-rounded" aria-hidden="true">{{ isCreateOpen() ? 'check' : 'save' }}</span>
+                  {{ isCreateOpen() ? 'Create Bundle' : 'Save Changes' }}
+                }
+              </button>
+            </div>
+          </form>
+        </section>
+
+      <!-- =================================================== -->
+      <!-- BUNDLE DIRECTORY -->
+      <!-- =================================================== -->
+
+      } @else if (activeView() === 'directory') {
+        <section class="form-card company-directory" aria-labelledby="bundle-directory-title">
+          <div class="form-card-header">
+            <div>
+              <h2 id="bundle-directory-title">Bundle Directory</h2>
+              <p>{{ companyDisplayName() }}</p>
+            </div>
+            <div class="directory-summary" aria-live="polite">
+              <span class="directory-summary-value">{{ totalCount() }}</span>
+              <span class="directory-summary-label">Matching bundles</span>
+            </div>
+          </div>
+
+          <div class="warehouse-directory-body">
+            <form
+              class="warehouse-directory-toolbar product-search-toolbar bundle-directory-toolbar"
+              role="search"
+              aria-label="Search product bundles"
+              (submit)="$event.preventDefault(); searchBundles()">
+              <div class="product-unified-search">
+                <div class="form-field">
+                  <label for="bundle-search-input">Search Bundles</label>
+                  <div class="product-search-input-wrap">
+                    <span class="material-symbols-rounded product-search-leading-icon" aria-hidden="true">search</span>
+                    <input
+                      #bundleSearch
+                      id="bundle-search-input"
+                      class="product-search-input"
+                      type="search"
+                      [value]="searchTerm()"
+                      (input)="onSearchInput(bundleSearch.value)"
+                      placeholder="Search product name, code or SKU"
+                      autocomplete="off"
+                      spellcheck="false" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="category-filter-fields bundle-filter-fields">
+                <div class="form-field">
+                  <label for="bundle-filter-status">Status</label>
+                  <select
+                    #statusFilter
+                    id="bundle-filter-status"
+                    [value]="selectedIsActive() === null ? 'all' : selectedIsActive() ? 'active' : 'inactive'"
+                    (change)="filterByStatus(statusFilter.value)">
+                    <option value="all">All statuses</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="warehouse-directory-actions bundle-directory-actions">
+                <button type="submit" class="button button-primary" [disabled]="isLoadingBundles()">
+                  <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                  Search
+                </button>
+                <button type="button" class="button button-secondary" (click)="clearFilters()">
+                  <span class="material-symbols-rounded" aria-hidden="true">filter_alt_off</span>
+                  Clear Filters
+                </button>
+              </div>
+            </form>
+
+            @if (isLoadingBundles()) {
+              <div class="bundle-skeleton-state" role="status">
+                <span class="bundle-loading-label">Loading product bundles...</span>
+                <div class="bundle-skeleton-table" aria-hidden="true">
+                  @for (row of [1, 2, 3, 4, 5]; track row) {
+                    <div class="bundle-skeleton-row">
+                      <span class="bundle-skeleton-line"></span>
+                      <span class="bundle-skeleton-line"></span>
+                      <span class="bundle-skeleton-line"></span>
+                    </div>
+                  }
+                </div>
+              </div>
+            } @else if (directoryFailed()) {
+              <div class="company-empty-state">
+                <span class="material-symbols-rounded" aria-hidden="true">sync_problem</span>
+                <h3>Bundle directory unavailable</h3>
+                <button type="button" class="button button-secondary" (click)="refreshDirectory()">
+                  <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+                  Retry
+                </button>
+              </div>
+            } @else if (bundles().length === 0) {
+              <div class="company-empty-state">
+                <span class="material-symbols-rounded" aria-hidden="true">all_inbox</span>
+                <h3>No product bundles found</h3>
+                @if (searchTerm().trim() || selectedIsActive() !== null) {
+                  <p>Try another search or clear your filters.</p>
+                  <button type="button" class="button button-secondary" (click)="clearFilters()">
+                    <span class="material-symbols-rounded" aria-hidden="true">filter_alt_off</span>
+                    Clear Filters
+                  </button>
+                } @else if (canCreate()) {
+                  <p>Create a bundle by selecting a sellable SKU and its components.</p>
+                  <button type="button" class="button button-primary" (click)="openCreateBundle()">
+                    <span class="material-symbols-rounded" aria-hidden="true">add</span>
+                    Add Bundle
+                  </button>
+                }
+              </div>
+            } @else {
+              <div class="warehouse-table-scroll bundle-directory-scroll" tabindex="0" role="region" aria-label="Product bundle directory">
+                <table class="warehouse-directory-table bundle-directory-table">
+                  <thead>
+                    <tr>
+                      <th scope="col" [attr.aria-sort]="sortBy() === 'name' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : null">
+                        <button type="button" class="bundle-sort-button" (click)="sortBundles('name')">
+                          Product
+                          <span class="material-symbols-rounded" aria-hidden="true">{{ sortBy() === 'name' ? (sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more' }}</span>
+                        </button>
+                      </th>
+                      <th scope="col" [attr.aria-sort]="sortBy() === 'code' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : null">
+                        <button type="button" class="bundle-sort-button" (click)="sortBundles('code')">
+                          Product Code
+                          <span class="material-symbols-rounded" aria-hidden="true">{{ sortBy() === 'code' ? (sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more' }}</span>
+                        </button>
+                      </th>
+                      <th scope="col" [attr.aria-sort]="sortBy() === 'sku' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : null">
+                        <button type="button" class="bundle-sort-button" (click)="sortBundles('sku')">
+                          Bundle SKU
+                          <span class="material-symbols-rounded" aria-hidden="true">{{ sortBy() === 'sku' ? (sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more' }}</span>
+                        </button>
+                      </th>
+                      <th scope="col" class="bundle-numeric-column" [attr.aria-sort]="sortBy() === 'sellingprice' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : null">
+                        <button type="button" class="bundle-sort-button" (click)="sortBundles('sellingprice')">
+                          Selling Price
+                          <span class="material-symbols-rounded" aria-hidden="true">{{ sortBy() === 'sellingprice' ? (sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more' }}</span>
+                        </button>
+                      </th>
+                      <th scope="col" class="bundle-numeric-column">Components</th>
+                      <th scope="col">Status</th>
+                      <th scope="col" class="table-action-column">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (bundle of bundles(); track bundle.id) {
+                      <tr>
+                        <td>
+                          <div class="product-name-cell">
+                            <span class="product-name">{{ bundle.productName }}</span>
+                          </div>
+                        </td>
+                        <td><span class="product-code">{{ bundle.productCode }}</span></td>
+                        <td><span class="product-code bundle-sku">{{ bundle.sku }}</span></td>
+                        <td class="bundle-numeric-column">{{ bundle.sellingPrice | number:'1.2-2' }}</td>
+                        <td class="bundle-numeric-column">{{ bundle.componentCount }}</td>
+                        <td>
+                          <span class="status-badge" [class.status-active]="bundle.isActive" [class.status-inactive]="!bundle.isActive">
+                            <span class="status-dot" aria-hidden="true"></span>
+                            {{ bundle.isActive ? 'Active' : 'Inactive' }}
+                          </span>
+                        </td>
+                        <td class="table-action-column">
+                          <button
+                            type="button"
+                            class="category-row-action"
+                            (click)="openBundle(bundle)"
+                            [disabled]="isSaving()"
+                            [attr.aria-label]="'View details for ' + bundle.productName + ', SKU ' + bundle.sku">
+                            View Details
+                            <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            <div class="warehouse-directory-pagination">
+              <div class="warehouse-directory-count" aria-live="polite">
+                @if (totalCount() > 0) {
+                  Showing {{ firstRecord() }}–{{ lastRecord() }} of {{ totalCount() }} bundles
+                } @else {
+                  0 bundles
+                }
+              </div>
+              <div class="warehouse-directory-page-controls" role="group" aria-label="Bundle directory pagination">
+                <label for="bundle-page-size">Rows per page</label>
+                <select #sizeInput id="bundle-page-size" [value]="pageSize()" (change)="changePageSize(sizeInput.value)" [disabled]="isLoadingBundles()">
+                  @for (size of pageSizeOptions; track size) {
+                    <option [value]="size">{{ size }}</option>
+                  }
+                </select>
+                <span class="pagination-page-info">Page {{ pageNumber() }} of {{ totalPages() || 1 }}</span>
+                <button type="button" class="button button-secondary pagination-button" (click)="previousPage()" [disabled]="!hasPreviousPage() || isLoadingBundles() || directoryFailed()">
+                  Previous
+                </button>
+                <button type="button" class="button button-secondary pagination-button" (click)="nextPage()" [disabled]="!hasNextPage() || isLoadingBundles() || directoryFailed()">
+                  Next
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      <!-- =================================================== -->
+      <!-- BUNDLE DETAILS -->
+      <!-- =================================================== -->
+
+      } @else if (activeView() === 'details') {
+        <div class="profile-toolbar">
+          <button type="button" class="back-link" (click)="showDirectory()" [disabled]="isSaving()">
+            <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+            Back to Bundle Directory
+          </button>
+        </div>
+
+        @if (isLoadingBundleDetails()) {
+          <div class="form-card bundle-detail-loading" role="status">
+            <div class="form-card-body bundle-skeleton-state">
+              <span class="bundle-loading-label">Loading bundle details...</span>
+              <div class="bundle-skeleton-table" aria-hidden="true">
+                @for (row of [1, 2, 3]; track row) {
+                  <div class="bundle-skeleton-row">
+                    <span class="bundle-skeleton-line"></span>
+                    <span class="bundle-skeleton-line"></span>
+                    <span class="bundle-skeleton-line"></span>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        } @else if (detailsFailed()) {
+          <div class="state-card">
+            <span class="material-symbols-rounded state-icon" aria-hidden="true">sync_problem</span>
+            <h2>Bundle details unavailable</h2>
+            <button type="button" class="button button-secondary" (click)="refreshBundleDetails()">
+              <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+              Retry
+            </button>
+          </div>
+        } @else if (selectedBundle(); as bundle) {
+
+          <section class="organization-summary" aria-labelledby="bundle-summary-title">
+            <div class="company-avatar" aria-hidden="true">
+              <span class="material-symbols-rounded">all_inbox</span>
+            </div>
+            <div class="company-summary-content">
+              <div class="company-summary-heading">
+                <div>
+                  <h2 id="bundle-summary-title">{{ bundle.productName }}</h2>
+                </div>
+                <span class="status-badge" [class.status-active]="bundle.isActive" [class.status-inactive]="!bundle.isActive">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  {{ bundle.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </div>
+              <div class="company-meta">
+                <span><strong>SKU:</strong> {{ bundle.sku }}</span>
+                <span class="meta-divider" aria-hidden="true"></span>
+                <span><strong>Code:</strong> {{ bundle.productCode }}</span>
+                <span class="meta-divider" aria-hidden="true"></span>
+                <span><strong>Company:</strong> {{ companyDisplayName() }}</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-card product-details-card" aria-labelledby="bundle-info-title">
+            <div class="form-card-header">
+              <div>
+                <h3 id="bundle-info-title">Bundle Information</h3>
+                <p>Associated sellable product variant</p>
+              </div>
+              <div class="category-detail-actions">
+                <button type="button" class="button button-secondary" (click)="refreshBundleDetails()" [disabled]="isSaving()">
+                  <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+                  Refresh
+                </button>
+                @if (!bundle.isActive && canUpdate()) {
+                  <button type="button" class="button button-primary" (click)="openEditBundle()" [disabled]="!canEditSelected()">
+                    <span class="material-symbols-rounded" aria-hidden="true">edit</span>
+                    Edit Bundle
+                  </button>
+                }
+              </div>
+            </div>
+            <div class="form-card-body">
+              <div class="product-readonly-grid bundle-info-grid">
+                <div class="product-readonly-field">
+                  <span>Product Code</span>
+                  <strong>{{ bundle.productCode }}</strong>
+                </div>
+                <div class="product-readonly-field">
+                  <span>Bundle SKU</span>
+                  <strong>{{ bundle.sku }}</strong>
+                </div>
+                <div class="product-readonly-field">
+                  <span>Selling Price</span>
+                  <strong class="bundle-numeric-value">{{ bundle.sellingPrice | number:'1.2-2' }}</strong>
+                </div>
+                <div class="product-readonly-field">
+                  <span>Components</span>
+                  <strong>{{ bundle.componentCount }}</strong>
+                </div>
+                <div class="product-readonly-field">
+                  <span>Product Status</span>
+                  <strong>{{ bundle.isProductActive ? 'Active' : 'Inactive' }}</strong>
+                </div>
+                <div class="product-readonly-field">
+                  <span>Variant Status</span>
+                  <strong>{{ bundle.isProductVariantActive ? 'Active' : 'Inactive' }}</strong>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-card product-variants-preview bundle-components-card" aria-labelledby="bundle-definition-title">
+            <div class="form-card-header">
+              <div>
+                <h3 id="bundle-definition-title">Bundle Components</h3>
+                <p>Component quantities required for one bundle</p>
+              </div>
+              <span class="bundle-component-count">{{ bundle.items.length }} {{ bundle.items.length === 1 ? 'component' : 'components' }}</span>
+            </div>
+            <div class="form-card-body">
+              @if (bundle.items.length === 0) {
+                <div class="company-empty-state">
+                  <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
+                  <h4>No components configured</h4>
+                  @if (!bundle.isActive && canUpdate()) {
+                    <button type="button" class="button button-primary" (click)="openEditBundle()" [disabled]="!canEditSelected()">
+                      <span class="material-symbols-rounded" aria-hidden="true">add</span>
+                      Add Components
+                    </button>
+                  }
+                </div>
+              } @else {
+                <div class="warehouse-table-scroll bundle-component-scroll" tabindex="0" role="region" aria-label="Bundle component details">
+                  <table class="warehouse-directory-table bundle-component-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Component</th>
+                        <th scope="col">SKU</th>
+                        <th scope="col">Unit of Measurement</th>
+                        <th scope="col" class="bundle-numeric-column">Quantity</th>
+                        <th scope="col">Component Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (item of bundle.items; track item.id) {
+                        @let available = item.isProductActive && item.isProductVariantActive && item.isUnitOfMeasureActive;
+                        <tr>
+                          <td>
+                            <div class="product-name-cell">
+                              <span class="product-name">{{ item.productName }}</span>
+                              <span class="product-description">{{ item.productCode }}</span>
+                            </div>
+                          </td>
+                          <td><span class="product-code">{{ item.sku }}</span></td>
+                          <td>
+                            <div class="product-name-cell">
+                              <span>{{ item.unitOfMeasureName }}</span>
+                              <span class="product-description">{{ item.unitOfMeasureSymbol }}</span>
+                            </div>
+                          </td>
+                          <td class="bundle-numeric-column">{{ item.quantity | number:'1.0-4' }}</td>
+                          <td>
+                            <div class="product-name-cell">
+                              <span class="status-badge" [class.status-active]="available" [class.status-inactive]="!available">
+                                <span class="status-dot" aria-hidden="true"></span>
+                                {{ available ? 'Active' : 'Inactive dependency' }}
+                              </span>
+                              @if (!item.isProductActive) {
+                                <span class="product-description">Product inactive</span>
+                              }
+                              @if (!item.isProductVariantActive) {
+                                <span class="product-description">Variant inactive</span>
+                              }
+                              @if (!item.isUnitOfMeasureActive) {
+                                <span class="product-description">Unit inactive</span>
+                              }
+                            </div>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </section>
+
+          <section class="form-card product-status-card" aria-labelledby="bundle-status-title">
+            <div class="form-card-header">
+              <div>
+                <h3 id="bundle-status-title">Bundle Status</h3>
+                <p>Control availability of this bundle definition.</p>
+              </div>
+            </div>
+            <div class="form-card-body">
+              <div class="product-status-layout">
+                <div class="product-status-description">
+                  <span class="status-badge" [class.status-active]="bundle.isActive" [class.status-inactive]="!bundle.isActive">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    {{ bundle.isActive ? 'Active' : 'Inactive' }}
+                  </span>
+                  <p>
+                    @if (bundle.isActive) {
+                      Deactivate the bundle before changing its components.
+                    } @else {
+                      Activate the bundle when its sellable SKU and components are ready.
+                    }
+                  </p>
+                </div>
+                <div class="category-status-actions">
+                  @if (bundle.isActive && canDeactivate()) {
+                    <button type="button" class="button button-danger-outline" (click)="openStatusConfirmation()" [disabled]="!canChangeSelectedStatus()">
+                      <span class="material-symbols-rounded" aria-hidden="true">block</span>
+                      Deactivate
+                    </button>
+                  } @else if (!bundle.isActive && canActivate()) {
+                    <button type="button" class="button button-primary" (click)="openStatusConfirmation()" [disabled]="!canChangeSelectedStatus()">
+                      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+                      Activate
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
+          </section>
+        }
+      }
+    }
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- STATUS CONFIRMATION -->
+  <!-- ===================================================== -->
+
+  @if (pendingStatus(); as pending) {
+    <div class="confirmation-overlay" role="presentation">
+      <section
+        class="confirmation-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        tabindex="-1"
+        aria-labelledby="bundle-confirmation-title"
+        aria-describedby="bundle-confirmation-description"
+        cdkTrapFocus
+        [cdkTrapFocusAutoCapture]="true"
+        (keydown.escape)="cancelStatusConfirmation()">
+        <header class="confirmation-header">
+          <div class="bundle-confirmation-heading">
+            <span class="material-symbols-rounded bundle-confirmation-icon" [class.is-danger]="!pending.isActive" aria-hidden="true">
+              {{ pending.isActive ? 'check_circle' : 'block' }}
+            </span>
+            <h2 id="bundle-confirmation-title">{{ pending.isActive ? 'Activate Product Bundle' : 'Deactivate Product Bundle' }}</h2>
+          </div>
+          <button type="button" class="confirmation-close" aria-label="Close confirmation" (click)="cancelStatusConfirmation()" [disabled]="isChangingStatus()">
+            <span class="material-symbols-rounded" aria-hidden="true">close</span>
+          </button>
+        </header>
+        <div class="confirmation-body">
+          <p id="bundle-confirmation-description">
+            @if (pending.isActive) {
+              Activate this bundle? The sellable SKU and all components must be eligible before activation.
+            } @else {
+              Deactivate this bundle? Its components can be edited while it is inactive.
+            }
+          </p>
+          <div class="confirmation-record-details">
+            <strong>{{ pending.productName }}</strong>
+            <span>SKU: {{ pending.sku }}</span>
+          </div>
+        </div>
+        <footer class="confirmation-actions">
+          <button type="button" cdkFocusInitial class="button button-secondary" (click)="cancelStatusConfirmation()" [disabled]="isChangingStatus()">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="button"
+            [class.button-primary]="pending.isActive"
+            [class.button-danger-outline]="!pending.isActive"
+            (click)="confirmStatusChange()"
+            [disabled]="isChangingStatus()">
+            @if (isChangingStatus()) {
+              <span class="button-spinner" aria-hidden="true"></span>
+              {{ pending.isActive ? 'Activating...' : 'Deactivating...' }}
+            } @else {
+              {{ pending.isActive ? 'Activate Bundle' : 'Deactivate Bundle' }}
+            }
+          </button>
+        </footer>
+      </section>
+    </div>
+  } @else if (pendingDiscard()) {
+
+    <!-- =================================================== -->
+    <!-- UNSAVED CHANGES CONFIRMATION -->
+    <!-- =================================================== -->
+
+    <div class="confirmation-overlay" role="presentation">
+      <section
+        class="confirmation-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        tabindex="-1"
+        aria-labelledby="bundle-discard-title"
+        aria-describedby="bundle-discard-description"
+        cdkTrapFocus
+        [cdkTrapFocusAutoCapture]="true"
+        (keydown.escape)="cancelDiscard()">
+        <header class="confirmation-header">
+          <div class="bundle-confirmation-heading">
+            <span class="material-symbols-rounded bundle-confirmation-icon is-danger" aria-hidden="true">warning</span>
+            <h2 id="bundle-discard-title">{{ requiresRefresh() ? 'Close and Refresh?' : 'Discard Unsaved Changes?' }}</h2>
+          </div>
+          <button type="button" class="confirmation-close" aria-label="Close confirmation" (click)="cancelDiscard()">
+            <span class="material-symbols-rounded" aria-hidden="true">close</span>
+          </button>
+        </header>
+        <div class="confirmation-body">
+          <p id="bundle-discard-description">
+            @if (requiresRefresh()) {
+              Close the current draft and reload the bundle data to verify the operation outcome?
+            } @else {
+              Your unsaved bundle changes will be lost. Do you want to continue?
+            }
+          </p>
+        </div>
+        <footer class="confirmation-actions">
+          <button type="button" cdkFocusInitial class="button button-secondary" (click)="cancelDiscard()">{{ requiresRefresh() ? 'Keep Draft' : 'Keep Editing' }}</button>
+          <button type="button" class="button button-danger-outline" (click)="confirmDiscard()">{{ requiresRefresh() ? 'Close and Refresh' : 'Discard Changes' }}</button>
+        </footer>
+      </section>
+    </div>
+  }
+</section>

@@ -348,6 +348,13 @@ export class Sidebar {
           implemented: true
         },
         {
+          label: 'Product Bundles',
+          icon: 'all_inbox',
+          route: '/settings/catalog/product-bundles',
+          workspaceScope: 'company',
+          implemented: true
+        },
+        {
           label: 'Categories',
           icon: 'category',
           route: '/settings/catalog/product-categories',
@@ -389,7 +396,6 @@ export class Sidebar {
           workspaceScope: 'company',
           implemented: true
         },
-        { label: 'Product Bundles', icon: 'all_inbox' },
         { label: 'Product Price History', icon: 'history' },
         { label: 'Product Import / Export', icon: 'import_export' }
       ]

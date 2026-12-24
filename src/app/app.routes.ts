@@ -195,6 +195,22 @@ export const routes: Routes = [
         title: 'Product Catalog | iPOS'
       },
 
+      // =====================================================
+      // Product Bundles - Company Scope
+      // =====================================================
+      {
+        path: 'settings/catalog/product-bundles',
+        loadComponent: () =>
+          import(
+            './features/settings/catalog/product-bundles/pages/product-bundles/product-bundles'
+          ).then(m => m.ProductBundles),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Product Bundles | iPOS'
+      },
+
       {
         path: 'settings/catalog/barcodes-labels',
         loadComponent: () =>
