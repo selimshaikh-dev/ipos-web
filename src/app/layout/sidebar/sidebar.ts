@@ -355,6 +355,13 @@ export class Sidebar {
           implemented: true
         },
         {
+          label: 'Product Pricing',
+          icon: 'price_change',
+          route: '/settings/catalog/product-pricing',
+          workspaceScope: 'company',
+          implemented: true
+        },
+        {
           label: 'Categories',
           icon: 'category',
           route: '/settings/catalog/product-categories',
@@ -396,7 +403,6 @@ export class Sidebar {
           workspaceScope: 'company',
           implemented: true
         },
-        { label: 'Product Price History', icon: 'history' },
         { label: 'Product Import / Export', icon: 'import_export' }
       ]
     },

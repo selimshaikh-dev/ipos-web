@@ -34,7 +34,11 @@ export interface ProductBundle {
  *
  * Quantity is expressed in the component product's
  * assigned unit of measurement.
+ *
+ * Selling price represents the current catalog price
+ * of the underlying component variant.
  */
+
 export interface ProductBundleItem {
   id: number;
   componentProductVariantId: number;
@@ -42,6 +46,7 @@ export interface ProductBundleItem {
   productCode: string;
   productName: string;
   sku: string;
+  sellingPrice: number;
   unitOfMeasureId: number;
   unitOfMeasureName: string;
   unitOfMeasureSymbol: string;
@@ -147,7 +152,6 @@ export interface EligibleProductBundleVariantListQuery {
   bundleId?: number;
 
   search?: string;
-
   pageNumber?: number;
   pageSize?: number;
 }

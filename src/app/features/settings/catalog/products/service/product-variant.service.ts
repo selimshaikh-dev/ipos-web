@@ -1,4 +1,3 @@
-
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -152,6 +151,8 @@ export class ProductVariantService {
   //
   // Required permission:
   // - product.variant.create
+  // - product.pricing.cost.view and product.pricing.cost.update
+  //   when supplying an initial cost price.
   //
   // Business Rules:
   // - SKU is company-wide unique.
@@ -182,11 +183,13 @@ export class ProductVariantService {
   //
   // Required permission:
   // - product.variant.update
+  // - product.pricing.update for a selling price change
+  // - product.pricing.cost.view and product.pricing.cost.update
+  //   for an explicit cost price change.
   //
-  // Editable properties:
-  // - SKU
-  // - SellingPrice
-  // - CostPrice
+  // Null selling price preserves the current selling price.
+  // updateCostPrice false preserves the current cost.
+  // updateCostPrice true replaces or explicitly clears the cost.
   //
   // Uses RowVersion for optimistic concurrency.
   // =========================================================

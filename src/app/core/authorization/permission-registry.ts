@@ -127,6 +127,18 @@ export const PermissionCodes = {
   },
 
   // =======================================================
+  // Product Pricing Management - Company Scope
+  // =======================================================
+
+  productPricing: {
+    view: 'product.pricing.view',
+    update: 'product.pricing.update',
+    historyView: 'product.pricing.history.view',
+    costView: 'product.pricing.cost.view',
+    costUpdate: 'product.pricing.cost.update'
+  },
+
+  // =======================================================
   // Product Barcode Management - Company Scope
   // =======================================================
 
@@ -302,6 +314,15 @@ export const RoutePermissionRegistry: Readonly<
 
   '/settings/catalog/product-bundles': {
     code: PermissionCodes.productBundles.view,
+    scope: 'company'
+  },
+
+  // =======================================================
+  // Catalog / Product Pricing Management - Company Scope
+  // =======================================================
+
+  '/settings/catalog/product-pricing': {
+    code: PermissionCodes.productPricing.view,
     scope: 'company'
   },
 

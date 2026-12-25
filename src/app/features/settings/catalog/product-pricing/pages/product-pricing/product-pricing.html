@@ -1,0 +1,680 @@
+<section class="company-profile-page product-catalog-page product-pricing-page">
+
+  <div class="page-shell" [attr.inert]="editingProduct() ? '' : null">
+
+    <!-- ===================================================== -->
+    <!-- PAGE HEADER -->
+    <!-- ===================================================== -->
+
+    <header class="page-header">
+      <div class="page-heading">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <span>Settings</span>
+          <span class="breadcrumb-separator" aria-hidden="true">/</span>
+          <span>Catalog</span>
+          <span class="breadcrumb-separator" aria-hidden="true">/</span>
+          <span aria-current="page">Product Pricing</span>
+        </nav>
+        <h1>Product Pricing</h1>
+        <p class="page-description">
+          Manage current selling and cost prices for product SKUs and review recorded price changes.
+        </p>
+      </div>
+      @if (hasCurrentAccess()) {
+        <div class="page-actions">
+          <button type="button" class="button button-secondary" (click)="refresh()" [disabled]="activePage().loading || isSaving()">
+            <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+            Refresh
+          </button>
+        </div>
+      }
+    </header>
+
+    <!-- ===================================================== -->
+    <!-- WORKSPACE / PERMISSION STATE -->
+    <!-- ===================================================== -->
+
+    @if (companyId() === null) {
+      <div class="state-card">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">domain</span>
+        <h2>Select a company</h2>
+        <p>Select a company workspace to manage its product prices.</p>
+      </div>
+    } @else if (permissionStatus() === 'error') {
+      <div class="state-card">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">lock_reset</span>
+        <h2>Company access unavailable</h2>
+        <button type="button" class="button button-secondary" (click)="refreshPermissions()">
+          <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+          Retry
+        </button>
+      </div>
+    } @else if (permissionStatus() === 'ready' && !canView()) {
+      <div class="state-card">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">lock</span>
+        <h2>Access restricted</h2>
+        <p>You do not have permission to view product pricing in the selected company.</p>
+      </div>
+    } @else if (!hasCurrentAccess()) {
+      <div class="state-card" role="status">
+        <span class="button-spinner" aria-hidden="true"></span>
+        <p>Checking company access...</p>
+      </div>
+    } @else {
+
+      <!-- =================================================== -->
+      <!-- PRICING NAVIGATION -->
+      <!-- =================================================== -->
+
+      @if (canViewHistory()) {
+        <nav class="pricing-view-nav" aria-label="Pricing views">
+          <button type="button" class="pricing-view-button" [class.is-active]="activeView() === 'directory'"
+            [attr.aria-current]="activeView() === 'directory' ? 'page' : null" (click)="showView('directory')">
+            <span class="material-symbols-rounded" aria-hidden="true">sell</span>
+            Current Prices
+          </button>
+          <button type="button" class="pricing-view-button" [class.is-active]="activeView() === 'history'"
+            [attr.aria-current]="activeView() === 'history' ? 'page' : null" (click)="showView('history')">
+            <span class="material-symbols-rounded" aria-hidden="true">history</span>
+            Price History
+          </button>
+        </nav>
+      }
+
+      <section class="form-card company-directory" aria-labelledby="pricing-directory-title">
+        <div class="form-card-header">
+          <div>
+            <h2 id="pricing-directory-title">{{ activeView() === 'directory' ? 'Current Prices' : 'Price History' }}</h2>
+            <p>{{ companyDisplayName() }} · {{ activeView() === 'directory' ? 'Company base prices (BDT)' : 'Recorded changes to base prices (BDT)' }}</p>
+          </div>
+          @if (!activePage().loading && !activePage().failed) {
+            <div class="directory-summary" aria-live="polite">
+              <span class="directory-summary-value">{{ activePage().totalCount | number:'1.0-0' }}</span>
+              <span class="directory-summary-label">{{ activeView() === 'directory' ? 'Matching SKUs' : 'Price changes' }}</span>
+            </div>
+          }
+        </div>
+
+        <div class="warehouse-directory-body">
+
+          <!-- ================================================ -->
+          <!-- CURRENT PRICES FILTERS -->
+          <!-- ================================================ -->
+
+          @if (activeView() === 'directory') {
+            <form class="warehouse-directory-toolbar pricing-directory-toolbar"
+              role="search" aria-label="Search product prices" (submit)="$event.preventDefault(); search()">
+
+              <div class="form-field product-unified-search">
+                <label for="pricing-search">Search Products</label>
+                <div class="product-search-input-wrap">
+                  <span class="material-symbols-rounded product-search-leading-icon" aria-hidden="true">search</span>
+                  <input #priceSearch id="pricing-search" type="search" class="product-search-input"
+                    [value]="searchTerm()" (input)="onSearchInput(priceSearch.value)"
+                    maxlength="200" placeholder="Product name, code, SKU or barcode" autocomplete="off" spellcheck="false" />
+                </div>
+              </div>
+
+              <div class="form-field pricing-status-filter">
+                <label for="pricing-status">Status</label>
+                <select #statusFilter id="pricing-status"
+                  [value]="selectedIsActive() === null ? 'all' : selectedIsActive() ? 'active' : 'inactive'"
+                  (change)="filterByStatus(statusFilter.value)">
+                  <option value="all">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+
+              <div class="warehouse-directory-actions">
+                <button type="submit" class="button button-primary">
+                  <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                  Search
+                </button>
+                @if (canViewCategories() || canViewBrands()) {
+                  <button type="button" class="button button-secondary" [class.filter-active]="filtersOpen() || selectedCategory() !== null || selectedBrand() !== null"
+                    aria-controls="pricing-advanced-filters" [attr.aria-expanded]="filtersOpen()" (click)="toggleFilters()">
+                    <span class="material-symbols-rounded" aria-hidden="true">filter_list</span>
+                    Filters
+                  </button>
+                }
+                <button type="button" class="button button-secondary" (click)="clearFilters()">
+                  <span class="material-symbols-rounded" aria-hidden="true">filter_alt_off</span>
+                  Clear Filters
+                </button>
+              </div>
+            </form>
+
+            @if (selectedCategory() || selectedBrand()) {
+              <div class="pricing-selected-filters" aria-label="Applied filters">
+                @if (selectedCategory(); as category) {
+                  <button type="button" class="pricing-filter-chip" (click)="selectLookup('category', '')"
+                    [attr.aria-label]="'Remove category filter: ' + category.name">
+                    Category: {{ category.name }}
+                    <span class="material-symbols-rounded" aria-hidden="true">close</span>
+                  </button>
+                }
+                @if (selectedBrand(); as brand) {
+                  <button type="button" class="pricing-filter-chip" (click)="selectLookup('brand', '')"
+                    [attr.aria-label]="'Remove brand filter: ' + brand.name">
+                    Brand: {{ brand.name }}
+                    <span class="material-symbols-rounded" aria-hidden="true">close</span>
+                  </button>
+                }
+              </div>
+            }
+
+            @if (filtersOpen()) {
+              <div class="pricing-advanced-filters" id="pricing-advanced-filters">
+                @for (type of lookupTypes; track type) {
+                  @if (type === 'category' ? canViewCategories() : canViewBrands()) {
+                    @let lookup = type === 'category' ? categoryLookup() : brandLookup();
+                    @let selected = type === 'category' ? selectedCategory() : selectedBrand();
+                    @let name = type === 'category' ? 'Category' : 'Brand';
+
+                    <section class="pricing-lookup-field" [attr.aria-label]="name + ' filter'">
+                      <form class="pricing-lookup-search form-field" (submit)="$event.preventDefault(); loadLookup(type, 1)">
+                        <label [for]="'pricing-' + type + '-search'">Find {{ name }}</label>
+                        <div class="pricing-lookup-search-row">
+                          <input #lookupInput [id]="'pricing-' + type + '-search'" type="search"
+                            [value]="lookup.search" (input)="onLookupSearch(type, lookupInput.value)"
+                            maxlength="200" [placeholder]="'Search ' + type + ' name'" autocomplete="off" />
+                          <button type="submit" class="button button-secondary" [disabled]="lookup.loading">Search</button>
+                        </div>
+                      </form>
+                      <div class="form-field">
+                        <label [for]="'pricing-' + type + '-select'">{{ name }}</label>
+                        <select #lookupSelect [id]="'pricing-' + type + '-select'"
+                          [value]="selected?.id ?? ''" [disabled]="lookup.loading || lookup.failed"
+                          (change)="selectLookup(type, lookupSelect.value)">
+                          <option value="" [selected]="selected === null">All {{ type === 'category' ? 'categories' : 'brands' }}</option>
+                          @if (selected && !lookupContainsSelection(lookup.items, selected.id)) {
+                            <option [value]="selected.id" [selected]="true">{{ selected.name }} ({{ selected.code }}){{ selected.isActive ? '' : ' — Inactive' }}</option>
+                          }
+                          @for (option of lookup.items; track option.id) {
+                            <option [value]="option.id" [selected]="option.id === selected?.id">{{ option.name }} ({{ option.code }}){{ option.isActive ? '' : ' — Inactive' }}</option>
+                          }
+                        </select>
+                      </div>
+                      <div class="pricing-lookup-footer">
+                        @if (lookup.loading) {
+                          <span role="status"><span class="button-spinner" aria-hidden="true"></span> Loading...</span>
+                        } @else if (lookup.failed) {
+                          <button type="button" class="button button-secondary pagination-button" (click)="loadLookup(type, 1)">Retry</button>
+                        } @else if (!lookup.loaded) {
+                          <span>Search to load options</span>
+                        } @else if (!lookup.items.length) {
+                          <span>No matches found</span>
+                        } @else {
+                          <span>Page {{ lookup.pageNumber }} of {{ lookup.totalPages || 1 }}</span>
+                        }
+                        <div class="pricing-lookup-controls">
+                          <button type="button" class="button button-secondary pagination-button"
+                            [disabled]="lookup.loading || lookup.failed || lookup.pageNumber <= 1"
+                            (click)="loadLookup(type, lookup.pageNumber - 1)" [attr.aria-label]="'Previous ' + type + ' page'">Previous</button>
+                          <button type="button" class="button button-secondary pagination-button"
+                            [disabled]="lookup.loading || lookup.failed || lookup.pageNumber >= lookup.totalPages"
+                            (click)="loadLookup(type, lookup.pageNumber + 1)" [attr.aria-label]="'Next ' + type + ' page'">Next</button>
+                        </div>
+                      </div>
+                    </section>
+                  }
+                }
+              </div>
+            }
+
+          <!-- ================================================ -->
+          <!-- PRICE HISTORY FILTERS -->
+          <!-- ================================================ -->
+
+          } @else {
+            <form class="warehouse-directory-toolbar pricing-history-toolbar"
+              role="search" aria-label="Search price history" (submit)="$event.preventDefault(); search()">
+              <div class="form-field product-unified-search">
+                <label for="history-search">Search Products</label>
+                <div class="product-search-input-wrap">
+                  <span class="material-symbols-rounded product-search-leading-icon" aria-hidden="true">search</span>
+                  <input #historySearch id="history-search" type="search" class="product-search-input"
+                    [value]="historySearchTerm()" (input)="onSearchInput(historySearch.value)"
+                    maxlength="200" placeholder="Product name, code, SKU or barcode" autocomplete="off" spellcheck="false" />
+                </div>
+              </div>
+              <div class="warehouse-directory-actions">
+                <button type="submit" class="button button-primary">
+                  <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                  Search
+                </button>
+                <button type="button" class="button button-secondary" (click)="clearFilters()">
+                  <span class="material-symbols-rounded" aria-hidden="true">filter_alt_off</span>
+                  Clear Filters
+                </button>
+              </div>
+            </form>
+
+            <form class="pricing-date-filters" aria-label="Price history date range" (submit)="$event.preventDefault(); applyDates()">
+              <div class="form-field">
+                <label for="history-from-date">From Date</label>
+                <input #fromInput id="history-from-date" type="date" min="1900-01-01" max="9998-12-31"
+                  [value]="fromDate()" (input)="fromDate.set(fromInput.value); dateError.set('')"
+                  [attr.aria-invalid]="dateError() ? 'true' : null" [attr.aria-describedby]="dateError() ? 'history-date-error' : null" />
+              </div>
+              <div class="form-field">
+                <label for="history-to-date">To Date</label>
+                <input #toInput id="history-to-date" type="date" min="1900-01-01" max="9998-12-31"
+                  [value]="toDate()" (input)="toDate.set(toInput.value); dateError.set('')"
+                  [attr.aria-invalid]="dateError() ? 'true' : null" [attr.aria-describedby]="dateError() ? 'history-date-error' : null" />
+              </div>
+              <button type="submit" class="button button-secondary">
+                <span class="material-symbols-rounded" aria-hidden="true">date_range</span>
+                Apply Dates
+              </button>
+              @if (dateError()) {
+                <p id="history-date-error" class="field-error pricing-date-error" role="alert">{{ dateError() }}</p>
+              }
+            </form>
+            @if (historyProduct() || appliedDateRange()) {
+              <div class="pricing-selected-filters" aria-label="Applied history filters">
+                @if (historyProduct(); as product) {
+                  <button type="button" class="pricing-filter-chip" (click)="clearHistoryProduct()"
+                    [attr.aria-label]="'Remove SKU filter: ' + product.sku">
+                    {{ product.productName }} · {{ product.sku }}
+                    <span class="material-symbols-rounded" aria-hidden="true">close</span>
+                  </button>
+                }
+                @if (appliedDateRange()) {
+                  <span class="pricing-applied-dates">{{ appliedDateRange() }}</span>
+                }
+              </div>
+            }
+          }
+
+          <!-- ================================================ -->
+          <!-- RESULTS -->
+          <!-- ================================================ -->
+
+          @if (activePage().loading) {
+            <div class="pricing-skeleton-state" role="status">
+              <span class="pricing-loading-label">Loading {{ activeView() === 'directory' ? 'product prices' : 'price history' }}...</span>
+              <div class="pricing-skeleton-table" aria-hidden="true">
+                @for (row of [1, 2, 3, 4, 5]; track row) {
+                  <div class="pricing-skeleton-row">
+                    <span class="pricing-skeleton-line"></span>
+                    <span class="pricing-skeleton-line"></span>
+                    <span class="pricing-skeleton-line"></span>
+                  </div>
+                }
+              </div>
+            </div>
+          } @else if (activePage().failed) {
+            <div class="company-empty-state">
+              <span class="material-symbols-rounded" aria-hidden="true">sync_problem</span>
+              <h3>{{ activeView() === 'directory' ? 'Product prices unavailable' : 'Price history unavailable' }}</h3>
+              <button type="button" class="button button-secondary" (click)="refresh()">
+                <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+                Retry
+              </button>
+            </div>
+          } @else if (!activePage().items.length) {
+            <div class="company-empty-state">
+              <span class="material-symbols-rounded" aria-hidden="true">{{ activeView() === 'directory' ? 'inventory_2' : 'history' }}</span>
+              <h3>{{ activeView() === 'directory' ? 'No products found' : 'No price changes found' }}</h3>
+              <p>{{ activeView() === 'directory' ? 'Try another search or clear the filters. Products must have a SKU to appear here.' : 'Recorded price changes appear here. Try another search or date range.' }}</p>
+              <button type="button" class="button button-secondary" (click)="clearFilters()">
+                <span class="material-symbols-rounded" aria-hidden="true">filter_alt_off</span>
+                Clear Filters
+              </button>
+            </div>
+
+          <!-- ================================================ -->
+          <!-- CURRENT PRICES TABLE -->
+          <!-- ================================================ -->
+
+          } @else if (activeView() === 'directory') {
+            <div class="warehouse-table-scroll" tabindex="0" role="region" aria-label="Current product prices">
+              <table class="warehouse-directory-table pricing-directory-table">
+                <thead>
+                  <tr>
+                    <th scope="col" [attr.aria-sort]="sortAria('name')">
+                      <button type="button" class="pricing-sort-button" (click)="sortPrices('name')">
+                        Product <span class="material-symbols-rounded" aria-hidden="true">{{ sortIcon('name') }}</span>
+                      </button>
+                    </th>
+                    <th scope="col" [attr.aria-sort]="sortAria('sku')">
+                      <button type="button" class="pricing-sort-button" (click)="sortPrices('sku')">
+                        SKU <span class="material-symbols-rounded" aria-hidden="true">{{ sortIcon('sku') }}</span>
+                      </button>
+                    </th>
+                    <th scope="col" [attr.aria-sort]="sortAria('category')">
+                      <button type="button" class="pricing-sort-button" (click)="sortPrices('category')">
+                        Category <span class="material-symbols-rounded" aria-hidden="true">{{ sortIcon('category') }}</span>
+                      </button>
+                    </th>
+                    <th scope="col" class="pricing-numeric-column" [attr.aria-sort]="sortAria('sellingprice')">
+                      <button type="button" class="pricing-sort-button" (click)="sortPrices('sellingprice')">
+                        Selling Price <span class="material-symbols-rounded" aria-hidden="true">{{ sortIcon('sellingprice') }}</span>
+                      </button>
+                    </th>
+                    @if (showDirectoryCost()) {
+                      <th scope="col" class="pricing-numeric-column">Cost Price</th>
+                    }
+                    <th scope="col">Status</th>
+                    @if (showUpdateAction() || canViewHistory()) {
+                      <th scope="col" class="table-action-column">Actions</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (product of directory().items; track product.productVariantId) {
+                    <tr>
+                      <td>
+                        <div class="product-name-cell">
+                          <strong class="product-name">{{ product.productName }}</strong>
+                          <span class="product-description">{{ product.productCode }} · {{ product.unitOfMeasureSymbol }}{{ product.isBundle ? ' · Bundle' : '' }}</span>
+                        </div>
+                      </td>
+                      <td><span class="product-code pricing-sku">{{ product.sku }}</span></td>
+                      <td>
+                        <div class="product-name-cell">
+                          <span>{{ product.categoryName }}</span>
+                          @if (product.brandName) {
+                            <span class="product-description">{{ product.brandName }}</span>
+                          }
+                        </div>
+                      </td>
+                      <td class="pricing-numeric-column pricing-selling-price">{{ isPriceWithinDisplayRange(product.sellingPrice) ? (product.sellingPrice | number:'1.2-4') : 'Outside display range' }}</td>
+                      @if (showDirectoryCost()) {
+                        <td class="pricing-numeric-column">
+                          @if (product.costPrice !== null) {
+                            {{ isPriceWithinDisplayRange(product.costPrice) ? (product.costPrice | number:'1.2-4') : 'Outside display range' }}
+                          } @else {
+                            <span class="pricing-muted">Not set</span>
+                          }
+                        </td>
+                      }
+                      <td>
+                        <span class="status-badge" [class.status-active]="product.isActive" [class.status-inactive]="!product.isActive">
+                          <span class="status-dot" aria-hidden="true"></span>{{ product.isActive ? 'Active' : 'Inactive' }}
+                        </span>
+                        @if (!product.isActive) {
+                          <span class="product-description pricing-status-note">{{ !product.isProductActive ? 'Product inactive' : 'SKU inactive' }}</span>
+                        }
+                      </td>
+                      @if (showUpdateAction() || canViewHistory()) {
+                        <td class="table-action-column">
+                          <div class="pricing-row-actions">
+                            @if (canViewHistory()) {
+                              <button type="button" class="button button-secondary pricing-row-button" (click)="openProductHistory(product)"
+                                [attr.aria-label]="'Price history for ' + product.productName + ', SKU ' + product.sku">
+                                <span class="material-symbols-rounded" aria-hidden="true">history</span>
+                                History
+                              </button>
+                            }
+                            @if (showUpdateAction()) {
+                              <button type="button" class="button button-primary pricing-row-button" (click)="openPriceEditor(product)" [disabled]="!product.rowVersion"
+                                [attr.aria-label]="'Update price for ' + product.productName + ', SKU ' + product.sku">
+                                <span class="material-symbols-rounded" aria-hidden="true">edit</span>
+                                Update Price
+                              </button>
+                            }
+                          </div>
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+          <!-- ================================================ -->
+          <!-- PRICE HISTORY TABLE -->
+          <!-- ================================================ -->
+
+          } @else {
+            <div class="warehouse-table-scroll" tabindex="0" role="region" aria-label="Product price history">
+              <table class="warehouse-directory-table pricing-history-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Changed At (Local)</th>
+                    <th scope="col">Product / SKU</th>
+                    <th scope="col">Selling Price</th>
+                    @if (showHistoryCost()) {
+                      <th scope="col">Cost Price</th>
+                    }
+                    <th scope="col">Changed By</th>
+                    <th scope="col">Reason</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (entry of history().items; track entry.id) {
+                    <tr>
+                      <td>
+                        <div class="product-name-cell">
+                          <strong>{{ entry.changedAtUtc | date:'dd MMM yyyy' }}</strong>
+                          <span class="product-description">{{ entry.changedAtUtc | date:'hh:mm a' }}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div class="product-name-cell">
+                          <strong class="product-name">{{ entry.productName }}</strong>
+                          <span class="product-code pricing-sku">{{ entry.sku }}</span>
+                        </div>
+                      </td>
+                      <td>
+                        @if (entry.isSellingPriceChanged) {
+                          <div class="pricing-history-values">
+                            <span class="pricing-old-value">{{ isPriceWithinDisplayRange(entry.previousSellingPrice) ? (entry.previousSellingPrice | number:'1.2-4') : 'Outside display range' }}</span>
+                            <span class="material-symbols-rounded" aria-hidden="true">arrow_right_alt</span>
+                            <strong>{{ isPriceWithinDisplayRange(entry.newSellingPrice) ? (entry.newSellingPrice | number:'1.2-4') : 'Outside display range' }}</strong>
+                          </div>
+                        } @else {
+                          <span class="pricing-muted">Unchanged</span>
+                        }
+                      </td>
+                      @if (showHistoryCost()) {
+                        <td>
+                          @if (entry.isCostPriceChanged) {
+                            <div class="pricing-history-values">
+                              <span class="pricing-old-value">{{ entry.previousCostPrice === null ? 'Not set' : (isPriceWithinDisplayRange(entry.previousCostPrice) ? (entry.previousCostPrice | number:'1.2-4') : 'Outside display range') }}</span>
+                              <span class="material-symbols-rounded" aria-hidden="true">arrow_right_alt</span>
+                              <strong>{{ entry.newCostPrice === null ? 'Not set' : (isPriceWithinDisplayRange(entry.newCostPrice) ? (entry.newCostPrice | number:'1.2-4') : 'Outside display range') }}</strong>
+                            </div>
+                          } @else {
+                            <span class="pricing-muted">Unchanged</span>
+                          }
+                        </td>
+                      }
+                      <td class="pricing-changed-by">{{ entry.changedByName || (entry.changedByUserId ? 'Unavailable' : 'Not recorded') }}</td>
+                      <td class="pricing-reason">{{ entry.reason || '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="pricing-history-note">Product names, SKUs and user names reflect their current records.</p>
+          }
+
+          <!-- ================================================ -->
+          <!-- PAGINATION -->
+          <!-- ================================================ -->
+
+          <div class="warehouse-directory-pagination">
+            <div class="warehouse-directory-count" aria-live="polite">
+              @if (activePage().loading) {
+                Loading results...
+              } @else if (activePage().failed) {
+                Results unavailable
+              } @else if (activePage().totalCount) {
+                Showing {{ firstRecord() }}–{{ lastRecord() }} of {{ activePage().totalCount | number:'1.0-0' }}
+                {{ activeView() === 'directory' ? 'SKUs' : 'changes' }}
+              } @else {
+                0 {{ activeView() === 'directory' ? 'SKUs' : 'changes' }}
+              }
+            </div>
+            <div class="warehouse-directory-page-controls" role="group" aria-label="Pricing result pagination">
+              <label for="pricing-page-size">Rows per page</label>
+              <select #sizeInput id="pricing-page-size" [value]="activePage().pageSize"
+                (change)="changePageSize(sizeInput.value)" [disabled]="activePage().loading">
+                @for (size of pageSizeOptions; track size) {
+                  <option [value]="size" [selected]="activePage().pageSize === size">{{ size }}</option>
+                }
+              </select>
+              <span class="pagination-page-info">Page {{ activePage().pageNumber }} of {{ activePage().loading ? '…' : (activePage().totalPages || 1) }}</span>
+              <button type="button" class="button button-secondary pagination-button" (click)="changePage(-1)"
+                [disabled]="activePage().loading || activePage().failed || activePage().pageNumber <= 1">Previous</button>
+              <button type="button" class="button button-secondary pagination-button" (click)="changePage(1)"
+                [disabled]="activePage().loading || activePage().failed || activePage().pageNumber >= activePage().totalPages">Next</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    }
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- UPDATE PRICE DIALOG -->
+  <!-- ===================================================== -->
+
+  @if (hasCurrentAccess()) {
+    @if (editingProduct(); as product) {
+      <div class="confirmation-overlay">
+        <section class="confirmation-dialog pricing-editor-dialog" role="dialog" aria-modal="true"
+          aria-labelledby="price-editor-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+          (keydown.escape)="$event.preventDefault(); closeEditor()">
+
+          <header class="confirmation-header">
+            <div class="pricing-editor-heading">
+              <span class="pricing-editor-icon material-symbols-rounded" aria-hidden="true">edit</span>
+              <div>
+                <h2 id="price-editor-title">Update Product Price</h2>
+                <p>{{ companyDisplayName() }}</p>
+              </div>
+            </div>
+            <button type="button" class="confirmation-close" aria-label="Close price editor"
+              (click)="closeEditor()" [disabled]="isSaving()">
+              <span class="material-symbols-rounded" aria-hidden="true">close</span>
+            </button>
+          </header>
+
+          <form [formGroup]="priceForm" (ngSubmit)="savePrice()" novalidate>
+            <div class="confirmation-body pricing-editor-body">
+              <div class="pricing-editor-product">
+                <div class="product-name-cell">
+                  <strong class="product-name">{{ product.productName }}</strong>
+                  <span class="product-description">{{ product.productCode }} · {{ product.sku }} · {{ product.unitOfMeasureName }}</span>
+                </div>
+                <span class="status-badge" [class.status-active]="product.isActive" [class.status-inactive]="!product.isActive">
+                  <span class="status-dot" aria-hidden="true"></span>{{ product.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </div>
+
+              <fieldset class="pricing-editor-fields" [disabled]="isSaving() || requiresRefresh()">
+                <legend class="visually-hidden">Price changes</legend>
+                <section class="pricing-editor-section">
+                  <h3>Selling Price (BDT)</h3>
+                  <div class="pricing-editor-price-grid">
+                    <div class="pricing-current-value">
+                      <span>Current Price</span>
+                      <strong>{{ isPriceWithinDisplayRange(product.sellingPrice) ? (product.sellingPrice | number:'1.2-4') : 'Outside display range' }}</strong>
+                    </div>
+                    @if (canEditSellingPrice()) {
+                      <div class="form-field">
+                        <label for="new-selling-price">New Selling Price</label>
+                        <input id="new-selling-price" type="text" inputmode="decimal" maxlength="24" autocomplete="off"
+                          formControlName="sellingPrice" [attr.aria-invalid]="priceInputError('sellingPrice') ? 'true' : null"
+                          [attr.aria-describedby]="priceInputError('sellingPrice') ? 'selling-price-error' : null" />
+                        @if (priceInputError('sellingPrice')) {
+                          <span id="selling-price-error" class="field-error">Enter a non-negative price with up to 4 decimal places (below 100 billion).</span>
+                        }
+                      </div>
+                    } @else {
+                      <div class="pricing-field-help">
+                        {{ canUpdate() ? 'This price exceeds the safe editing range. Contact your administrator.' : 'You do not have permission to change the selling price.' }}
+                      </div>
+                    }
+                  </div>
+                </section>
+
+                @if (showDirectoryCost()) {
+                  <section class="pricing-editor-section">
+                    <h3>Cost Price (BDT)</h3>
+                    <div class="pricing-editor-price-grid">
+                      <div class="pricing-current-value">
+                        <span>Current Cost</span>
+                        <strong>{{ product.costPrice === null ? 'Not set' : (isPriceWithinDisplayRange(product.costPrice) ? (product.costPrice | number:'1.2-4') : 'Outside display range') }}</strong>
+                      </div>
+                      @if (canEditCostPrice()) {
+                        <div class="form-field">
+                          <label for="cost-price-action">Cost Price Action</label>
+                          <select id="cost-price-action" formControlName="costAction">
+                            <option value="keep">Keep current cost</option>
+                            <option value="replace">Set new cost</option>
+                            @if (product.costPrice !== null) {
+                              <option value="clear">Remove current cost</option>
+                            }
+                          </select>
+                          @if (priceForm.controls.costAction.value === 'replace') {
+                            <label for="new-cost-price">New Cost Price</label>
+                            <input id="new-cost-price" type="text" inputmode="decimal" maxlength="24" autocomplete="off" formControlName="costPrice"
+                              [attr.aria-invalid]="priceInputError('costPrice') ? 'true' : null"
+                              [attr.aria-describedby]="priceInputError('costPrice') ? 'cost-price-error' : null" />
+                            @if (priceInputError('costPrice')) {
+                              <span id="cost-price-error" class="field-error">Enter a non-negative price with up to 4 decimal places (below 100 billion).</span>
+                            }
+                          } @else if (priceForm.controls.costAction.value === 'clear') {
+                            <span class="pricing-clear-cost-warning">Saving will remove the currently configured cost price. This is not the same as setting it to zero.</span>
+                          }
+                        </div>
+                      } @else {
+                        <div class="pricing-field-help">
+                          {{ canUpdateCost() ? 'This price exceeds the safe editing range. Contact your administrator.' : 'You do not have permission to change the cost price.' }}
+                        </div>
+                      }
+                    </div>
+                  </section>
+                }
+
+                <div class="form-field">
+                  <label for="price-change-reason">Reason for Change <span class="required">*</span></label>
+                  <textarea id="price-change-reason" rows="3" maxlength="500" formControlName="reason"
+                    placeholder="e.g. Supplier price revision" required
+                    [attr.aria-invalid]="reasonError() ? 'true' : null"
+                    [attr.aria-describedby]="reasonError() ? 'price-reason-error' : 'price-reason-help'"></textarea>
+                  <span class="pricing-field-help" id="price-reason-help">Required for the price audit trail. {{ priceForm.controls.reason.value.length }}/500</span>
+                  @if (reasonError()) {
+                    <span id="price-reason-error" class="field-error">Enter a reason for the price change.</span>
+                  }
+                </div>
+              </fieldset>
+
+              @if (requiresRefresh()) {
+                <div class="pricing-recovery-state" role="status">
+                  <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                  <span>Close this editor and refresh prices before making another change. The latest server price must be reviewed.</span>
+                </div>
+              } @else {
+                <div class="pricing-editor-note">
+                  <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                  <span>Saving updates the company base price for this SKU. Actual price changes are recorded in Price History.</span>
+                </div>
+              }
+            </div>
+
+            <footer class="confirmation-actions">
+              <button type="button" class="button button-secondary" (click)="closeEditor()" [disabled]="isSaving()" cdkFocusInitial>
+                {{ requiresRefresh() ? 'Close & Refresh' : 'Cancel' }}
+              </button>
+              <button type="submit" class="button button-primary"
+                [disabled]="isSaving() || requiresRefresh() || (!canEditSellingPrice() && !canEditCostPrice())">
+                @if (isSaving()) {
+                  <span class="button-spinner" aria-hidden="true"></span> Saving...
+                } @else {
+                  <span class="material-symbols-rounded" aria-hidden="true">save</span> Save Price Changes
+                }
+              </button>
+            </footer>
+          </form>
+        </section>
+      </div>
+    }
+  }
+</section>

@@ -10,7 +10,7 @@ import {
   signal,
   untracked
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormArray,
@@ -24,6 +24,7 @@ import {
 import {
   debounceTime,
   finalize,
+  map,
   Observable,
   Subject,
   Subscription
@@ -90,6 +91,7 @@ interface BundleComponentSummary {
   productCode: string;
   productName: string;
   sku: string;
+  sellingPrice: number;
   unitOfMeasureId: number;
   unitOfMeasureName: string;
   unitOfMeasureSymbol: string;
@@ -102,6 +104,18 @@ type BundleItemForm = FormGroup<{
   variant: FormControl<BundleComponentSummary>;
   quantity: FormControl<string>;
 }>;
+
+interface BundlePriceSummary {
+  componentsTotal: number;
+  bundleSellingPrice: number;
+  difference: number;
+  savingsPercentage: number | null;
+}
+
+interface BundlePriceItem {
+  sellingPrice: number;
+  quantity: string | number;
+}
 
 interface BundleStatusConfirmation {
   bundleId: number;
@@ -152,6 +166,91 @@ function bundleQuantityValidator(control: AbstractControl): ValidationErrors | n
   return typeof value === 'string' && parseBundleQuantity(value) !== null
     ? null
     : { bundleQuantity: true };
+}
+
+// =========================================================
+// Bundle Price Comparison
+//
+// Compare current catalog selling prices only. Round each
+// extended component amount to two decimal places before
+// summing, using integer arithmetic to avoid floating-point
+// rounding errors. These values are display-only and do not
+// change the product price, tax, stock or save request.
+// =========================================================
+
+function getLineTotalMinorUnits(
+  sellingPrice: number,
+  quantity: string | number
+): bigint | null {
+  if (!Number.isFinite(sellingPrice) || sellingPrice < 0) {
+    return null;
+  }
+
+  const parsedQuantity = parseBundleQuantity(String(quantity));
+  if (parsedQuantity === null) {
+    return null;
+  }
+
+  const priceText = String(sellingPrice);
+
+  if (!/^\d+(?:\.\d+)?$/.test(priceText)) {
+    return null;
+  }
+
+  const [whole = '0', fraction = ''] = priceText.split('.');
+  const priceUnits = BigInt(whole + fraction);
+  const quantityUnits = BigInt(Math.round(parsedQuantity * 10000));
+
+  const denominator = 10n ** BigInt(fraction.length) * 10000n;
+  const numerator = priceUnits * quantityUnits * 100n;
+
+  // Round positive amounts half up to the nearest minor unit.
+  const minorUnits = (numerator + denominator / 2n) / denominator;
+
+  return minorUnits <= BigInt(Number.MAX_SAFE_INTEGER)
+    ? minorUnits
+    : null;
+}
+
+function calculateBundlePriceSummary(
+  sellingPrice: number,
+  items: readonly BundlePriceItem[]
+): BundlePriceSummary | null {
+  if (!items.length) {
+    return null;
+  }
+
+  const bundleMinorUnits = getLineTotalMinorUnits(sellingPrice, 1);
+  if (bundleMinorUnits === null) {
+    return null;
+  }
+
+  let componentsMinorUnits = 0n;
+
+  for (const item of items) {
+    const amount = getLineTotalMinorUnits(item.sellingPrice, item.quantity);
+
+    if (amount === null) {
+      return null;
+    }
+
+    componentsMinorUnits += amount;
+
+    if (componentsMinorUnits > BigInt(Number.MAX_SAFE_INTEGER)) {
+      return null;
+    }
+  }
+
+  const differenceMinorUnits = componentsMinorUnits - bundleMinorUnits;
+
+  return {
+    componentsTotal: Number(componentsMinorUnits) / 100,
+    bundleSellingPrice: Number(bundleMinorUnits) / 100,
+    difference: Number(differenceMinorUnits) / 100,
+    savingsPercentage: componentsMinorUnits > 0n && differenceMinorUnits > 0n
+      ? Number(differenceMinorUnits) / Number(componentsMinorUnits) * 100
+      : null
+  };
 }
 
 @Component({
@@ -252,6 +351,14 @@ export class ProductBundles {
   readonly isLoadingBundleDetails = signal(false);
   readonly detailsFailed = signal(false);
 
+  readonly detailsPriceSummary = computed(() => {
+    const bundle = this.selectedBundle();
+
+    return bundle
+      ? calculateBundlePriceSummary(bundle.sellingPrice, bundle.items)
+      : null;
+  });
+
   // =========================================================
   // Create and Edit State
   //
@@ -269,6 +376,29 @@ export class ProductBundles {
     items: new FormArray<BundleItemForm>([], Validators.required)
   });
   readonly componentItems = this.bundleForm.controls.items;
+
+  private readonly draftComponentValues = toSignal(
+    this.componentItems.valueChanges.pipe(
+      map(() => this.componentItems.getRawValue())
+    ),
+    { initialValue: this.componentItems.getRawValue() }
+  );
+
+  readonly editorPriceSummary = computed(() => {
+    const variant = this.selectedBundleVariant();
+
+    if (!variant) {
+      return null;
+    }
+
+    const items = this.draftComponentValues().map(item => ({
+      sellingPrice: item.variant.sellingPrice,
+      quantity: item.quantity
+    }));
+
+    return calculateBundlePriceSummary(variant.sellingPrice, items);
+  });
+
   readonly isSubmitted = signal(false);
   readonly requiresRefresh = signal(false);
 
@@ -632,6 +762,7 @@ export class ProductBundles {
         productCode: item.productCode,
         productName: item.productName,
         sku: item.sku,
+        sellingPrice: item.sellingPrice,
         unitOfMeasureId: item.unitOfMeasureId,
         unitOfMeasureName: item.unitOfMeasureName,
         unitOfMeasureSymbol: item.unitOfMeasureSymbol,
@@ -686,12 +817,12 @@ export class ProductBundles {
     if (type === ProductBundleVariantSelectionType.Bundle) {
       if (!this.isCreateOpen()) return;
       if (this.componentItems.length > 0) {
-        this.notificationService.warning('Remove the selected components before changing the bundle SKU.');
+        this.notificationService.warning('Remove the selected component products before changing the bundle product.');
         return;
       }
     } else if (type === ProductBundleVariantSelectionType.Component) {
       if (!this.selectedBundleVariant()) {
-        this.notificationService.info('Select the bundle SKU before adding components.');
+        this.notificationService.info('Select the bundle product before adding component products.');
         return;
       }
     } else {
@@ -824,7 +955,7 @@ export class ProductBundles {
 
     if (selected.productVariantId === this.selectedBundleVariant()?.productVariantId ||
         this.isComponentSelected(selected.productVariantId)) {
-      this.notificationService.info('This variant is already selected or is the bundle SKU.');
+      this.notificationService.info('This product variant is already selected or is the bundle product.');
       return;
     }
 
@@ -839,6 +970,7 @@ export class ProductBundles {
       productCode: selected.productCode,
       productName: selected.productName,
       sku: selected.sku,
+      sellingPrice: selected.sellingPrice,
       unitOfMeasureId: selected.unitOfMeasureId,
       unitOfMeasureName: selected.unitOfMeasureName,
       unitOfMeasureSymbol: selected.unitOfMeasureSymbol,
@@ -857,6 +989,15 @@ export class ProductBundles {
 
     this.componentItems.removeAt(index);
     this.bundleForm.markAsDirty();
+  }
+
+  componentLineTotal(
+    sellingPrice: number,
+    quantity: string | number
+  ): number | null {
+    const minorUnits = getLineTotalMinorUnits(sellingPrice, quantity);
+
+    return minorUnits === null ? null : Number(minorUnits) / 100;
   }
 
   private createItemForm(variant: BundleComponentSummary, quantity: string): BundleItemForm {
@@ -882,7 +1023,7 @@ export class ProductBundles {
     this.bundleForm.markAllAsTouched();
 
     if (!variant || !this.isValidId(variant.productVariantId)) {
-      this.notificationService.warning('Select the sellable bundle SKU.');
+      this.notificationService.warning('Select the product that will be sold as the bundle.');
       return;
     }
 

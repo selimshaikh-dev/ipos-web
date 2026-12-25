@@ -18,7 +18,7 @@
 
         <h1>Product Bundles</h1>
         <p class="page-description">
-          Manage sellable bundle SKUs and their component quantities within your company catalog.
+          Combine products into a single sellable package and manage the quantities included in each bundle.
         </p>
       </div>
 
@@ -107,17 +107,17 @@
 
           <form class="form-card-body company-create-form bundle-editor-form" [formGroup]="bundleForm" (ngSubmit)="saveBundle()" novalidate>
 
-            <!-- Associated sellable SKU -->
+            <!-- Bundle product selection -->
 
             <section class="bundle-editor-section" aria-labelledby="bundle-sku-title">
               <div class="bundle-section-header">
                 <div>
-                  <h3 id="bundle-sku-title">Bundle SKU <span class="required">*</span></h3>
+                  <h3 id="bundle-sku-title">1. Bundle Product <span class="required">*</span></h3>
                   <p>
                     @if (isCreateOpen()) {
-                      Choose the existing product variant that will represent this bundle at the point of sale.
+                      Select the product customers will buy as one complete bundle.
                     } @else {
-                      The associated sellable SKU cannot be changed.
+                      The bundle product and its SKU cannot be changed after creation.
                     }
                   </p>
                 </div>
@@ -128,7 +128,7 @@
                     (click)="openVariantLookup(selectionTypes.Bundle)"
                     [disabled]="isSaving() || requiresRefresh() || componentItems.length > 0">
                     <span class="material-symbols-rounded" aria-hidden="true">swap_horiz</span>
-                    Change SKU
+                    Change Product
                   </button>
                 }
               </div>
@@ -145,19 +145,19 @@
                     </div>
                   </div>
                   <div class="bundle-selected-price">
-                    <span>Selling Price</span>
+                    <span>Bundle Selling Price</span>
                     <strong>{{ variant.sellingPrice | number:'1.2-2' }}</strong>
                   </div>
                 </div>
 
                 @if (isCreateOpen() && componentItems.length > 0) {
-                  <p class="bundle-field-help">Remove all components before changing the bundle SKU.</p>
+                  <p class="bundle-field-help">Remove all component products before changing the bundle product.</p>
                 }
               } @else {
                 <div class="bundle-selection-empty">
                   <div class="bundle-variant-identity">
                     <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
-                    <span>No bundle SKU selected</span>
+                    <span>No bundle product selected</span>
                   </div>
                   @if (lookupType() !== selectionTypes.Bundle) {
                     <button
@@ -166,12 +166,18 @@
                       (click)="openVariantLookup(selectionTypes.Bundle)"
                       [disabled]="isSaving() || requiresRefresh()">
                       <span class="material-symbols-rounded" aria-hidden="true">search</span>
-                      Select SKU
+                      Select Product
                     </button>
                   }
                 </div>
+                @if (isCreateOpen()) {
+                  <p class="bundle-field-help">
+                    Use a dedicated combo product, such as Tea &amp; Biscuit Combo Pack.
+                    If it does not exist, create it with a variant and selling price in Product Catalog first.
+                  </p>
+                }
                 @if (isSubmitted()) {
-                  <p class="field-error">Select a sellable bundle SKU.</p>
+                  <p class="field-error">Select the product that will be sold as the bundle.</p>
                 }
               }
             </section>
@@ -191,8 +197,8 @@
                 @if (showBundleComponents) {
                   <div class="bundle-section-header">
                     <div>
-                      <h3 id="bundle-components-title">Bundle Components <span class="required">*</span></h3>
-                      <p>Set the quantity of each component required for one bundle.</p>
+                      <h3 id="bundle-components-title">2. Component Products <span class="required">*</span></h3>
+                      <p>Add the individual products included in the bundle and enter the quantity of each.</p>
                     </div>
                     <button
                       type="button"
@@ -200,7 +206,7 @@
                       (click)="openVariantLookup(selectionTypes.Component)"
                       [disabled]="!selectedBundleVariant() || isSaving() || requiresRefresh() || lookupType() === selectionTypes.Component">
                       <span class="material-symbols-rounded" aria-hidden="true">add</span>
-                      Add Components
+                      Add Products
                     </button>
                   </div>
                 }
@@ -214,21 +220,21 @@
                     <div class="bundle-lookup-header">
                       <div>
                         <h3 id="bundle-lookup-title">
-                          {{ lookupType() === selectionTypes.Bundle ? 'Select Bundle SKU' : 'Select Components' }}
+                          {{ lookupType() === selectionTypes.Bundle ? 'Select Bundle Product' : 'Select Component Products' }}
                         </h3>
                         <p>
-                          {{ lookupType() === selectionTypes.Bundle ? 'Choose one eligible sellable variant.' : 'Add eligible variants to the component list.' }}
+                          {{ lookupType() === selectionTypes.Bundle ? 'Choose the SKU that will represent the complete package.' : 'Add products to the package, then select Done.' }}
                         </p>
                       </div>
                       <button type="button" class="button button-secondary" (click)="closeVariantLookup()" [disabled]="isSaving()">
-                        <span class="material-symbols-rounded" aria-hidden="true">close</span>
-                        Close
+                        <span class="material-symbols-rounded" aria-hidden="true">{{ lookupType() === selectionTypes.Component ? 'check' : 'close' }}</span>
+                        {{ lookupType() === selectionTypes.Component ? 'Done' : 'Close' }}
                       </button>
                     </div>
 
                     <div class="bundle-lookup-toolbar" role="search" aria-label="Eligible product variants">
                       <div class="form-field">
-                        <label for="bundle-lookup-search">Search variants</label>
+                        <label for="bundle-lookup-search">Search products</label>
                         <div class="product-search-input-wrap">
                           <span class="material-symbols-rounded product-search-leading-icon" aria-hidden="true">search</span>
                           <input
@@ -280,7 +286,7 @@
                     } @else if (eligibleVariants().length === 0) {
                       <div class="company-empty-state bundle-lookup-empty">
                         <span class="material-symbols-rounded" aria-hidden="true">search_off</span>
-                        <h4>No eligible variants found</h4>
+                        <h4>No eligible products found</h4>
                         <p>Try another product name, code or SKU.</p>
                       </div>
                     } @else {
@@ -290,11 +296,10 @@
                             <tr>
                               <th scope="col">Product</th>
                               <th scope="col">SKU</th>
-                              @if (lookupType() === selectionTypes.Bundle) {
-                                <th scope="col" class="bundle-numeric-column">Selling Price</th>
-                              } @else {
+                              @if (lookupType() === selectionTypes.Component) {
                                 <th scope="col">Unit</th>
                               }
+                              <th scope="col" class="bundle-numeric-column">Selling Price</th>
                               <th scope="col" class="table-action-column">Action</th>
                             </tr>
                           </thead>
@@ -320,9 +325,8 @@
                                       }
                                     </div>
                                   </td>
-                                } @else {
-                                  <td class="bundle-numeric-column">{{ variant.sellingPrice | number:'1.2-2' }}</td>
                                 }
+                                <td class="bundle-numeric-column">{{ variant.sellingPrice | number:'1.2-2' }}</td>
                                 <td class="table-action-column">
                                   @if (isSelected) {
                                     <span class="bundle-selected-label">
@@ -351,6 +355,11 @@
                     <div class="warehouse-directory-pagination bundle-lookup-pagination">
                       <div class="warehouse-directory-count" aria-live="polite">
                         {{ lookupTotalCount() }} {{ lookupTotalCount() === 1 ? 'variant' : 'variants' }}
+                        @if (lookupType() === selectionTypes.Component) {
+                          <span class="bundle-lookup-selection-count">
+                            · {{ componentItems.length }} selected for this bundle
+                          </span>
+                        }
                       </div>
                       <div class="warehouse-directory-page-controls" role="group" aria-label="Variant result pagination">
                         <span class="pagination-page-info">Page {{ lookupPageNumber() }} of {{ lookupTotalPages() || 1 }}</span>
@@ -378,27 +387,31 @@
                     <div class="bundle-selection-empty bundle-components-empty">
                       <div class="bundle-variant-identity">
                         <span class="material-symbols-rounded" aria-hidden="true">playlist_add</span>
-                        <span>No components added</span>
+                        <span>No component products added</span>
                       </div>
                     </div>
                     @if (isSubmitted()) {
-                      <p class="field-error">Add at least one component.</p>
+                      <p class="field-error">Add at least one component product.</p>
                     }
                   } @else {
                     <div class="warehouse-table-scroll bundle-component-scroll" tabindex="0" role="region" aria-label="Selected bundle components">
                       <table class="warehouse-directory-table bundle-component-table">
                         <thead>
                           <tr>
-                            <th scope="col">Component</th>
+                            <th scope="col">Component Product</th>
                             <th scope="col">SKU</th>
                             <th scope="col">Unit</th>
+                            <th scope="col" class="bundle-numeric-column">Unit Price</th>
                             <th scope="col" class="bundle-quantity-column">Quantity</th>
+                            <th scope="col" class="bundle-numeric-column">Line Total</th>
                             <th scope="col" class="table-action-column">Action</th>
                           </tr>
                         </thead>
                         <tbody formArrayName="items">
                           @for (item of componentItems.controls; track item; let index = $index) {
                             @let variant = item.controls.variant.value;
+                            @let unitPrice = componentLineTotal(variant.sellingPrice, 1);
+                            @let lineTotal = componentLineTotal(variant.sellingPrice, item.controls.quantity.value);
                             <tr [formGroupName]="index">
                               <td>
                                 <div class="product-name-cell">
@@ -420,6 +433,13 @@
                                   <span class="product-description">{{ variant.unitOfMeasureName }}</span>
                                 </div>
                               </td>
+                              <td class="bundle-numeric-column">
+                                @if (unitPrice !== null) {
+                                  {{ unitPrice | number:'1.2-2' }}
+                                } @else {
+                                  <span aria-label="Unit price unavailable">—</span>
+                                }
+                              </td>
                               <td class="bundle-quantity-column">
                                 <div class="form-field bundle-quantity-field">
                                   <input
@@ -435,10 +455,17 @@
                                     [attr.aria-describedby]="(item.controls.quantity.touched || isSubmitted()) && item.controls.quantity.invalid ? 'bundle-quantity-error-' + variant.productVariantId : null" />
                                   @if ((item.controls.quantity.touched || isSubmitted()) && item.controls.quantity.invalid) {
                                     <span class="field-error" [id]="'bundle-quantity-error-' + variant.productVariantId">
-                                      Enter a valid positive quantity, up to four decimal places and within the supported precision.
+                                      Enter a positive quantity within the supported range, with up to four decimal places.
                                     </span>
                                   }
                                 </div>
+                              </td>
+                              <td class="bundle-numeric-column bundle-line-total">
+                                @if (lineTotal !== null) {
+                                  {{ lineTotal | number:'1.2-2' }}
+                                } @else {
+                                  <span aria-label="Line total unavailable">—</span>
+                                }
                               </td>
                               <td class="table-action-column">
                                 <button
@@ -464,10 +491,64 @@
               </section>
             }
 
+            @if (showBundleComponents && componentItems.length > 0) {
+              <section class="bundle-editor-section bundle-price-panel" aria-labelledby="bundle-editor-price-title">
+                <div class="bundle-section-header">
+                  <div>
+                    <h3 id="bundle-editor-price-title">3. Review &amp; Pricing</h3>
+                    <p>Compare the bundle price with the total value of its component products.</p>
+                  </div>
+                </div>
+                @if (editorPriceSummary(); as pricing) {
+                  <dl class="bundle-price-grid" aria-live="polite" aria-atomic="true">
+                    <div class="bundle-price-metric">
+                      <dt>Individual Product Total</dt>
+                      <dd>{{ pricing.componentsTotal | number:'1.2-2' }}</dd>
+                    </div>
+                    <div class="bundle-price-metric bundle-price-primary">
+                      <dt>Bundle Selling Price</dt>
+                      <dd>{{ pricing.bundleSellingPrice | number:'1.2-2' }}</dd>
+                    </div>
+                    <div
+                      class="bundle-price-metric"
+                      [class.bundle-price-saving]="pricing.difference > 0"
+                      [class.bundle-price-higher]="pricing.difference < 0">
+                      @if (pricing.difference > 0) {
+                        <dt>Customer Savings</dt>
+                        <dd>
+                          {{ pricing.difference | number:'1.2-2' }}
+                          @if (pricing.savingsPercentage !== null) {
+                            <span class="bundle-price-caption">{{ pricing.savingsPercentage | number:'1.0-2' }}% less than individual prices</span>
+                          }
+                        </dd>
+                      } @else if (pricing.difference < 0) {
+                        <dt>Above Individual Total</dt>
+                        <dd>
+                          {{ -pricing.difference | number:'1.2-2' }}
+                          <span class="bundle-price-caption">Bundle costs more than buying separately</span>
+                        </dd>
+                      } @else {
+                        <dt>Price Difference</dt>
+                        <dd>
+                          {{ pricing.difference | number:'1.2-2' }}
+                          <span class="bundle-price-caption">Same price as buying separately</span>
+                        </dd>
+                      }
+                    </div>
+                  </dl>
+                } @else {
+                  <p class="bundle-price-unavailable" role="status">Price comparison will be available when all component prices and quantities are valid.</p>
+                }
+                <p class="bundle-field-help bundle-price-note">
+                  Comparison for one bundle based on current catalog selling prices, before transaction-specific discounts and taxes.
+                </p>
+              </section>
+            }
+
             @if (isCreateOpen()) {
               <div class="company-auto-code-note">
                 <span class="material-symbols-rounded" aria-hidden="true">info</span>
-                New bundles remain inactive until explicitly activated.
+                New bundles are saved as inactive. Activate the bundle after reviewing its configuration.
               </div>
             }
 
@@ -596,7 +677,7 @@
                     Clear Filters
                   </button>
                 } @else if (canCreate()) {
-                  <p>Create a bundle by selecting a sellable SKU and its components.</p>
+                  <p>Create a combo package by choosing a bundle product and the individual products included in it.</p>
                   <button type="button" class="button button-primary" (click)="openCreateBundle()">
                     <span class="material-symbols-rounded" aria-hidden="true">add</span>
                     Add Bundle
@@ -685,7 +766,7 @@
                 <label for="bundle-page-size">Rows per page</label>
                 <select #sizeInput id="bundle-page-size" [value]="pageSize()" (change)="changePageSize(sizeInput.value)" [disabled]="isLoadingBundles()">
                   @for (size of pageSizeOptions; track size) {
-                    <option [value]="size">{{ size }}</option>
+                    <option [value]="size" [selected]="pageSize() === size">{{ size }}</option>
                   }
                 </select>
                 <span class="pagination-page-info">Page {{ pageNumber() }} of {{ totalPages() || 1 }}</span>
@@ -766,7 +847,7 @@
             <div class="form-card-header">
               <div>
                 <h3 id="bundle-info-title">Bundle Information</h3>
-                <p>Associated sellable product variant</p>
+                <p>The product customers buy as a complete bundle</p>
               </div>
               <div class="category-detail-actions">
                 <button type="button" class="button button-secondary" (click)="refreshBundleDetails()" [disabled]="isSaving()">
@@ -814,8 +895,8 @@
           <section class="form-card product-variants-preview bundle-components-card" aria-labelledby="bundle-definition-title">
             <div class="form-card-header">
               <div>
-                <h3 id="bundle-definition-title">Bundle Components</h3>
-                <p>Component quantities required for one bundle</p>
+                <h3 id="bundle-definition-title">Component Products</h3>
+                <p>Products and quantities included in one complete bundle</p>
               </div>
               <span class="bundle-component-count">{{ bundle.items.length }} {{ bundle.items.length === 1 ? 'component' : 'components' }}</span>
             </div>
@@ -827,7 +908,7 @@
                   @if (!bundle.isActive && canUpdate()) {
                     <button type="button" class="button button-primary" (click)="openEditBundle()" [disabled]="!canEditSelected()">
                       <span class="material-symbols-rounded" aria-hidden="true">add</span>
-                      Add Components
+                      Add Products
                     </button>
                   }
                 </div>
@@ -836,16 +917,20 @@
                   <table class="warehouse-directory-table bundle-component-table">
                     <thead>
                       <tr>
-                        <th scope="col">Component</th>
+                        <th scope="col">Component Product</th>
                         <th scope="col">SKU</th>
                         <th scope="col">Unit of Measurement</th>
+                        <th scope="col" class="bundle-numeric-column">Unit Price</th>
                         <th scope="col" class="bundle-numeric-column">Quantity</th>
+                        <th scope="col" class="bundle-numeric-column">Line Total</th>
                         <th scope="col">Component Status</th>
                       </tr>
                     </thead>
                     <tbody>
                       @for (item of bundle.items; track item.id) {
                         @let available = item.isProductActive && item.isProductVariantActive && item.isUnitOfMeasureActive;
+                        @let unitPrice = componentLineTotal(item.sellingPrice, 1);
+                        @let lineTotal = componentLineTotal(item.sellingPrice, item.quantity);
                         <tr>
                           <td>
                             <div class="product-name-cell">
@@ -860,7 +945,21 @@
                               <span class="product-description">{{ item.unitOfMeasureSymbol }}</span>
                             </div>
                           </td>
+                          <td class="bundle-numeric-column">
+                            @if (unitPrice !== null) {
+                              {{ unitPrice | number:'1.2-2' }}
+                            } @else {
+                              <span aria-label="Unit price unavailable">—</span>
+                            }
+                          </td>
                           <td class="bundle-numeric-column">{{ item.quantity | number:'1.0-4' }}</td>
+                          <td class="bundle-numeric-column bundle-line-total">
+                            @if (lineTotal !== null) {
+                              {{ lineTotal | number:'1.2-2' }}
+                            } @else {
+                              <span aria-label="Line total unavailable">—</span>
+                            }
+                          </td>
                           <td>
                             <div class="product-name-cell">
                               <span class="status-badge" [class.status-active]="available" [class.status-inactive]="!available">
@@ -883,6 +982,58 @@
                     </tbody>
                   </table>
                 </div>
+
+                <section class="bundle-price-panel bundle-details-pricing" aria-labelledby="bundle-details-price-title">
+                  <div class="bundle-section-header">
+                    <div>
+                      <h4 id="bundle-details-price-title">Price Summary</h4>
+                      <p>Compare the bundle price with the total value of its component products.</p>
+                    </div>
+                  </div>
+                  @if (detailsPriceSummary(); as pricing) {
+                    <dl class="bundle-price-grid" aria-live="polite" aria-atomic="true">
+                      <div class="bundle-price-metric">
+                        <dt>Individual Product Total</dt>
+                        <dd>{{ pricing.componentsTotal | number:'1.2-2' }}</dd>
+                      </div>
+                      <div class="bundle-price-metric bundle-price-primary">
+                        <dt>Bundle Selling Price</dt>
+                        <dd>{{ pricing.bundleSellingPrice | number:'1.2-2' }}</dd>
+                      </div>
+                      <div
+                        class="bundle-price-metric"
+                        [class.bundle-price-saving]="pricing.difference > 0"
+                        [class.bundle-price-higher]="pricing.difference < 0">
+                        @if (pricing.difference > 0) {
+                          <dt>Customer Savings</dt>
+                          <dd>
+                            {{ pricing.difference | number:'1.2-2' }}
+                            @if (pricing.savingsPercentage !== null) {
+                              <span class="bundle-price-caption">{{ pricing.savingsPercentage | number:'1.0-2' }}% less than individual prices</span>
+                            }
+                          </dd>
+                        } @else if (pricing.difference < 0) {
+                          <dt>Above Individual Total</dt>
+                          <dd>
+                            {{ -pricing.difference | number:'1.2-2' }}
+                            <span class="bundle-price-caption">Bundle costs more than buying separately</span>
+                          </dd>
+                        } @else {
+                          <dt>Price Difference</dt>
+                          <dd>
+                            {{ pricing.difference | number:'1.2-2' }}
+                            <span class="bundle-price-caption">Same price as buying separately</span>
+                          </dd>
+                        }
+                      </div>
+                    </dl>
+                  } @else {
+                    <p class="bundle-price-unavailable" role="status">Current price comparison is unavailable. Refresh the bundle details to try again.</p>
+                  }
+                  <p class="bundle-field-help bundle-price-note">
+                    Comparison for one bundle based on current catalog selling prices, before transaction-specific discounts and taxes.
+                  </p>
+                </section>
               }
             </div>
           </section>
@@ -905,7 +1056,7 @@
                     @if (bundle.isActive) {
                       Deactivate the bundle before changing its components.
                     } @else {
-                      Activate the bundle when its sellable SKU and components are ready.
+                      Activate the bundle when the bundle product and its component products are ready.
                     }
                   </p>
                 </div>
@@ -960,7 +1111,7 @@
         <div class="confirmation-body">
           <p id="bundle-confirmation-description">
             @if (pending.isActive) {
-              Activate this bundle? The sellable SKU and all components must be eligible before activation.
+              Activate this bundle? The bundle product and all component products must be eligible before activation.
             } @else {
               Deactivate this bundle? Its components can be edited while it is inactive.
             }

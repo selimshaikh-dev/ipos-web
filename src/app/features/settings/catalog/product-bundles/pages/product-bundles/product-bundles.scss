@@ -747,11 +747,22 @@
 }
 
 .bundle-component-table {
-  min-width: 740px;
+  min-width: 960px;
+
+  td.bundle-line-total {
+    font-weight: 750;
+  }
 }
 
 .bundle-lookup-table {
-  min-width: 580px;
+  min-width: 660px;
+}
+
+.bundle-component-table,
+.bundle-lookup-table {
+  .bundle-numeric-column {
+    min-width: 92px;
+  }
 }
 
 .bundle-component-scroll {
@@ -1024,7 +1035,8 @@ th[aria-sort] .bundle-sort-button {
 
   > div { min-width: 0; }
 
-  h3 {
+  h3,
+  h4 {
     margin: 0 0 4px;
     color: var(--catalog-text);
     font-size: 15px;
@@ -1180,6 +1192,105 @@ th[aria-sort] .bundle-sort-button {
   margin-right: auto;
 }
 
+/* ============================================================
+   Bundle pricing comparison
+   ============================================================ */
+
+.bundle-price-panel {
+  min-width: 0;
+}
+
+.bundle-details-pricing {
+  margin-top: 22px;
+}
+
+.bundle-price-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+}
+
+.bundle-price-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--catalog-border);
+  border-radius: var(--catalog-radius-md);
+  background: var(--catalog-surface-soft);
+
+  > dt {
+    color: var(--catalog-text-secondary);
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.5;
+  }
+
+  > dd {
+    margin: 0;
+    color: var(--catalog-text);
+    font-size: clamp(18px, 1.6vw, 23px);
+    font-weight: 750;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+}
+
+.bundle-price-primary {
+  border-color: #dbeafe;
+  background: var(--catalog-primary-soft);
+
+  > dt,
+  > dd {
+    color: var(--catalog-primary-dark);
+  }
+}
+
+.bundle-price-saving {
+  border-color: var(--catalog-success-border);
+  background: var(--catalog-success-soft);
+
+  > dt,
+  > dd {
+    color: var(--catalog-success);
+  }
+}
+
+.bundle-price-higher {
+  // A higher bundle price is permitted; this is not a validation error.
+  > dd {
+    color: var(--catalog-text);
+  }
+}
+
+.bundle-price-caption {
+  display: block;
+  margin-top: 6px;
+  color: var(--catalog-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.bundle-price-note {
+  margin-top: 12px;
+}
+
+.bundle-price-unavailable {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--catalog-border);
+  border-radius: var(--catalog-radius-sm);
+  background: var(--catalog-surface-soft);
+  color: var(--catalog-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .company-auto-code-note {
   display: flex;
   align-items: flex-start;
@@ -1280,6 +1391,12 @@ th[aria-sort] .bundle-sort-button {
   .warehouse-directory-page-controls {
     gap: 8px;
   }
+}
+
+.bundle-lookup-selection-count {
+  color: var(--catalog-primary-dark);
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 
 .bundle-selected-label {
@@ -1641,8 +1758,13 @@ th[aria-sort] .bundle-sort-button {
     padding: 18px 20px;
   }
 
-  .product-readonly-grid {
+  .product-readonly-grid,
+  .bundle-price-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bundle-price-grid > :last-child {
+    grid-column: 1 / -1;
   }
 
   .bundle-directory-toolbar {
@@ -1727,6 +1849,18 @@ th[aria-sort] .bundle-sort-button {
   }
 
   .bundle-selected-price { align-items: flex-start; }
+
+  .bundle-price-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .bundle-price-metric {
+    gap: 7px;
+    padding: 13px;
+  }
+
+  .bundle-details-pricing { margin-top: 18px; }
   .bundle-skeleton-state { padding: 16px; }
   .bundle-skeleton-row { gap: 10px; padding-inline: 12px; }
   .bundle-lookup-toolbar { flex-wrap: wrap; padding: 13px; }
@@ -1823,7 +1957,9 @@ th[aria-sort] .bundle-sort-button {
 @media (forced-colors: active) {
   .status-badge,
   .button,
-  .product-code {
+  .product-code,
+  .bundle-price-metric,
+  .bundle-price-unavailable {
     border-color: CanvasText;
   }
 

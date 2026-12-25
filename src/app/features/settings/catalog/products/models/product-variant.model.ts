@@ -1,4 +1,3 @@
-
 // Company-scoped Product Variant / SKU contracts.
 // A variant belongs to a product and may contain
 // attribute selections and barcode mappings.
@@ -9,6 +8,8 @@ export interface ProductVariant {
   productId: number;
   sku: string;
   sellingPrice: number;
+  // Null may mean not configured or masked by the backend.
+  // Cost visibility depends on product.pricing.cost.view.
   costPrice: number | null;
   isActive: boolean;
 
@@ -70,8 +71,15 @@ export interface CreateProductVariantRequest {
 
 export interface UpdateProductVariantRequest {
   sku: string;
-  sellingPrice: number;
+
+  // Null preserves the current selling price.
+  sellingPrice: number | null;
+
+  // False preserves the stored cost, even when it is not visible.
+  // True with a numeric cost replaces it; true with null clears it.
+  updateCostPrice: boolean;
   costPrice: number | null;
+
   rowVersion: string;
 }
 

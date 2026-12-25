@@ -6,8 +6,10 @@ import {
   Input,
   ViewChild,
   computed,
+  effect,
   inject,
-  signal
+  signal,
+  untracked
 } from '@angular/core';
 
 import { HttpErrorResponse } from '@angular/common/http';
@@ -51,6 +53,43 @@ import {
 } from '../../../../../../core/notifications/notification.service';
 
 import { DesktopScannerService } from '../../../../../../core/scanner/desktop-scanner.service';
+import { AuthService } from '../../../../../../core/auth/services/auth.service';
+import {
+  WorkspaceContextService
+} from '../../../../../../core/workspace/services/workspace-context.service';
+
+type SkuCostPriceAction = 'keep' | 'replace' | 'clear';
+
+// Match the Product Pricing editor's decimal validation. Keep the
+// original input text until submission to avoid silently rounding.
+function parseSkuPrice(value: string): number | null {
+  const text = value.trim();
+
+  if (!/^\d+(?:\.\d{1,4})?$/.test(text)) {
+    return null;
+  }
+
+  const [whole = '', fraction = ''] = text.split('.');
+  const integerPart = whole.replace(/^0+(?=\d)/, '');
+  const decimalPart = fraction.replace(/0+$/, '');
+  const normalized = decimalPart
+    ? `${integerPart}.${decimalPart}`
+    : integerPart;
+
+  const amount = Number(normalized);
+
+  if (
+    !Number.isFinite(amount) ||
+    amount < 0 ||
+    amount >= 100000000000 ||
+    !Number.isSafeInteger(Math.round(amount * 10000)) ||
+    String(amount) !== normalized
+  ) {
+    return null;
+  }
+
+  return amount;
+}
 
 @Component({
   selector: 'app-product-sku-barcode-manager',
@@ -78,7 +117,7 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
           </p>
         </div>
 
-        @if (hasContext() && canViewVariants()) {
+        @if (hasContextAccess() && canViewVariants()) {
           <button
             type="button"
             class="btn secondary"
@@ -94,6 +133,17 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
 
         <div class="empty-state">
           Select a company and product to manage SKUs.
+        </div>
+
+      } @else if (!hasContextAccess()) {
+
+        <div class="empty-state" role="status">
+          @if (permissionStatus() === 'error') {
+            Company access is unavailable.
+            <button type="button" class="btn secondary small" (click)="refreshPermissions()">Retry</button>
+          } @else {
+            Checking company access...
+          }
         </div>
 
       } @else if (!canViewVariants()) {
@@ -133,7 +183,7 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
 
         <!-- SKU CREATE / EDIT -->
 
-        @if (variantEditorOpen()) {
+        @if (variantEditorOpen() && (editingVariant() ? canUpdateVariant() : canCreateVariant())) {
 
           <section class="editor-panel">
 
@@ -159,7 +209,7 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
               [formGroup]="variantForm"
               (ngSubmit)="saveVariant()">
 
-              <div class="form-grid">
+              <fieldset class="form-grid" [disabled]="saving()">
 
                 <div class="field">
 
@@ -169,6 +219,8 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
                       id="ipos-sku-code"
                       type="text"
                       formControlName="sku"
+                      [attr.aria-invalid]="skuError() ? 'true' : null"
+                      [attr.aria-describedby]="skuError() ? 'ipos-sku-error' : null"
                       placeholder="TEA-MASALA-200G"
                       maxlength="100"
                       autocomplete="off">
@@ -198,6 +250,8 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
                         id="ipos-sku-code"
                         type="text"
                         formControlName="sku"
+                        [attr.aria-invalid]="skuError() ? 'true' : null"
+                        [attr.aria-describedby]="skuError() ? 'ipos-sku-error' : null"
                         placeholder="TEA-MASALA-200G"
                         maxlength="100"
                         autocomplete="off">
@@ -206,44 +260,142 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
                     }
                   }
 
-                </div>
-
-                <div class="field">
-
-                  <label for="ipos-sku-price">
-                    Selling Price (BDT) *
-                  </label>
-
-                  <input
-                    id="ipos-sku-price"
-                    type="number"
-                    formControlName="sellingPrice"
-                    min="0"
-                    step="0.01">
+                  @if (skuError(); as error) {
+                    <span id="ipos-sku-error" class="field-error">{{ error }}</span>
+                  }
 
                 </div>
 
                 <div class="field">
 
-                  <label for="ipos-sku-cost">
-                    Cost Price (BDT)
-                  </label>
+                  @if (canEditSellingPrice()) {
 
-                  <input
-                    id="ipos-sku-cost"
-                    type="number"
-                    formControlName="costPrice"
-                    min="0"
-                    step="0.01"
-                    placeholder="Optional">
+                    <label for="ipos-sku-price">
+                      Selling Price (BDT){{ editingVariant() ? '' : ' *' }}
+                    </label>
+                    <input
+                      id="ipos-sku-price"
+                      type="text"
+                      inputmode="decimal"
+                      formControlName="sellingPrice"
+                      maxlength="24"
+                      autocomplete="off"
+                      [attr.aria-invalid]="priceError('sellingPrice') ? 'true' : null"
+                      [attr.aria-describedby]="priceError('sellingPrice') ? 'ipos-selling-price-error' : null">
+                    @if (priceError('sellingPrice'); as error) {
+                      <span id="ipos-selling-price-error" class="field-error">{{ error }}</span>
+                    }
+
+                  } @else {
+
+                    @if (editingVariant(); as variant) {
+
+                      <label for="ipos-sku-selling-readonly">Selling Price (BDT)</label>
+                      <input
+                        id="ipos-sku-selling-readonly"
+                        type="text"
+                        readonly
+                        [value]="money(variant.sellingPrice)">
+                      <span class="field-hint">
+                        {{ canUpdateSellingPrice()
+                          ? 'This price is outside the safe editing range.'
+                          : 'You have read-only access to the selling price.' }}
+                      </span>
+
+                    }
+
+                  }
 
                 </div>
 
-              </div>
+                @if (canViewCostPrice() && (editingVariant() || canEditCostPrice())) {
+
+                  <div class="field">
+
+                    @if (editingVariant(); as variant) {
+
+                      <label for="ipos-sku-current-cost">Current Cost Price (BDT)</label>
+                      <input
+                        id="ipos-sku-current-cost"
+                        type="text"
+                        readonly
+                        [value]="variant.costPrice === null ? 'Not set' : money(variant.costPrice)">
+
+                      @if (canEditCostPrice()) {
+
+                        <label for="ipos-sku-cost-action">Cost Price Action</label>
+                        <select
+                          #costAction
+                          id="ipos-sku-cost-action"
+                          [value]="costPriceAction()"
+                          (change)="selectCostPriceAction(costAction.value)">
+                          <option value="keep">Keep current cost</option>
+                          <option value="replace">Set new cost</option>
+                          @if (variant.costPrice !== null) {
+                            <option value="clear">Remove current cost</option>
+                          }
+                        </select>
+
+                        @if (costPriceAction() === 'replace') {
+
+                          <label for="ipos-sku-cost">New Cost Price (BDT) *</label>
+                          <input
+                            id="ipos-sku-cost"
+                            type="text"
+                            inputmode="decimal"
+                            formControlName="costPrice"
+                            maxlength="24"
+                            autocomplete="off"
+                            [attr.aria-invalid]="priceError('costPrice') ? 'true' : null"
+                            [attr.aria-describedby]="priceError('costPrice') ? 'ipos-cost-price-error' : null">
+
+                        } @else if (costPriceAction() === 'clear') {
+
+                          <span class="cost-clear-notice">
+                            Saving will remove the configured cost price, not set it to zero.
+                          </span>
+
+                        }
+
+                      } @else {
+
+                        <span class="field-hint">
+                          {{ canUpdateCostPrice()
+                            ? 'This price is outside the safe editing range.'
+                            : 'You have read-only access to the cost price.' }}
+                        </span>
+
+                      }
+
+                    } @else {
+
+                      <label for="ipos-sku-cost">Cost Price (BDT)</label>
+                      <input
+                        id="ipos-sku-cost"
+                        type="text"
+                        inputmode="decimal"
+                        formControlName="costPrice"
+                        maxlength="24"
+                        placeholder="Optional"
+                        autocomplete="off"
+                        [attr.aria-invalid]="priceError('costPrice') ? 'true' : null"
+                        [attr.aria-describedby]="priceError('costPrice') ? 'ipos-cost-price-error' : null">
+
+                    }
+
+                    @if (priceError('costPrice'); as error) {
+                      <span id="ipos-cost-price-error" class="field-error">{{ error }}</span>
+                    }
+
+                  </div>
+
+                }
+
+              </fieldset>
 
               <p class="field-hint">
                 Manual SKUs must be unique within the company.
-                Prices must be zero or greater.
+                Prices must be non-negative and may contain up to four decimal places.
               </p>
 
               <div class="form-actions">
@@ -334,7 +486,9 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
                 <tr>
                   <th>SKU</th>
                   <th>Selling Price</th>
-                  <th>Cost Price</th>
+                  @if (canViewCostPrice()) {
+                    <th>Cost Price</th>
+                  }
                   <th>Status</th>
                   <th class="actions-column">Actions</th>
                 </tr>
@@ -359,11 +513,13 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
                       {{ money(variant.sellingPrice) }}
                     </td>
 
-                    <td>
-                      {{ variant.costPrice === null
-                        ? 'ΓÇö'
-                        : money(variant.costPrice) }}
-                    </td>
+                    @if (canViewCostPrice()) {
+                      <td>
+                        {{ variant.costPrice === null
+                          ? 'Not set'
+                          : money(variant.costPrice) }}
+                      </td>
+                    }
 
                     <td>
 
@@ -487,7 +643,7 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
         <div class="pagination">
 
           <span>
-            {{ variantTotal() }} SKU(s) ┬╖
+            {{ variantTotal() }} SKU(s) ·
             Page {{ variantPage() }}
             of {{ variantPages() }}
           </span>
@@ -520,7 +676,7 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
 
     <!-- BARCODE WORKSPACE MODAL -->
 
-    @if (barcodeModalOpen() && selectedVariant(); as variant) {
+    @if (hasContextAccess() && canViewVariants() && canViewBarcodes() && barcodeModalOpen() && selectedVariant(); as variant) {
 
       <div
         class="modal-backdrop"
@@ -647,17 +803,20 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
 
                 </div>
 
-                <div class="metric">
+                @if (canViewCostPrice()) {
 
-                  <span>Cost Price</span>
+                  <div class="metric">
 
-                  <strong>
-                    {{ variant.costPrice === null
-                      ? 'ΓÇö'
-                      : money(variant.costPrice) }}
-                  </strong>
+                    <span>Cost Price</span>
+                    <strong>
+                      {{ variant.costPrice === null
+                        ? 'Not set'
+                        : money(variant.costPrice) }}
+                    </strong>
 
-                </div>
+                  </div>
+
+                }
 
                 <div class="metric">
 
@@ -1099,7 +1258,7 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
               <div class="pagination">
 
                 <span>
-                  {{ barcodeTotal() }} Barcode(s) ┬╖
+                  {{ barcodeTotal() }} Barcode(s) ·
                   Page {{ barcodePage() }}
                   of {{ barcodePages() }}
                 </span>
@@ -1330,6 +1489,35 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 13px;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .form-grid .field input[readonly] {
+      background: #f4f6f9;
+      color: #475467;
+    }
+
+    .form-grid .field input[aria-invalid="true"] {
+      border-color: #dc2626;
+    }
+
+    .form-grid .field .field-error {
+      color: #b42318;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .cost-clear-notice {
+      padding: 8px 10px;
+      color: #9a3412;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 7px;
+      font-size: 11px;
+      line-height: 1.5;
     }
 
     .field {
@@ -1346,6 +1534,7 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
     }
 
     .field input,
+    .field select,
     .search-row > input {
       width: 100%;
       min-width: 0;
@@ -1360,6 +1549,7 @@ import { DesktopScannerService } from '../../../../../../core/scanner/desktop-sc
     }
 
     .field input:focus,
+    .field select:focus,
     .search-row > input:focus {
       border-color: #2563eb;
     }
@@ -1979,6 +2169,9 @@ export class ProductSkuBarcodeManager {
   private readonly permissionService =
     inject(EffectivePermissionService);
 
+  private readonly auth = inject(AuthService);
+  private readonly workspaceContext = inject(WorkspaceContextService);
+
   private readonly notificationService =
     inject(NotificationService);
 
@@ -2013,6 +2206,8 @@ export class ProductSkuBarcodeManager {
 
   private currentCompanyId: number | null = null;
   private currentProductId: number | null = null;
+  private readonly contextCompanyId = signal<number | null>(null);
+  private readonly appliedAccessSignature = signal<string | null>(null);
 
   private contextVersion = 0;
   private variantRequestVersion = 0;
@@ -2063,6 +2258,8 @@ export class ProductSkuBarcodeManager {
   readonly barcodeEntryMode = signal<'scan' | 'generate' | 'manual'>('scan');
   readonly barcodeValidationAttempted = signal(false);
   readonly skuEntryMode = signal<'auto' | 'manual'>('auto');
+  readonly costPriceAction = signal<SkuCostPriceAction>('keep');
+  readonly variantValidationAttempted = signal(false);
 
   readonly skuFilter = signal('');
   readonly barcodeFilter = signal('');
@@ -2150,6 +2347,82 @@ export class ProductSkuBarcodeManager {
     )
   );
 
+  readonly permissionStatus = this.permissionService.companyStatus;
+
+  readonly canViewCostPrice = computed(() =>
+    this.permissionService.hasCompanyPermission(
+      PermissionCodes.productPricing.costView
+    )
+  );
+
+  readonly canUpdateCostPrice = computed(() =>
+    this.canViewCostPrice() &&
+    this.permissionService.hasCompanyPermission(
+      PermissionCodes.productPricing.costUpdate
+    )
+  );
+
+  readonly canUpdateSellingPrice = computed(() =>
+    this.permissionService.hasCompanyPermission(
+      PermissionCodes.productPricing.update
+    )
+  );
+
+  private readonly accessSignature = computed(() =>
+    JSON.stringify([
+      this.contextCompanyId(),
+      this.workspaceContext.companyId(),
+      this.workspaceContext.isInitialized(),
+      this.auth.isAuthenticated(),
+      this.auth.sessionGenerationSignal(),
+      this.permissionStatus(),
+      this.canViewVariants(),
+      this.canCreateVariant(),
+      this.canOverrideSku(),
+      this.canUpdateVariant(),
+      this.canActivateVariant(),
+      this.canDeactivateVariant(),
+      this.canViewBarcodes(),
+      this.canCreateBarcode(),
+      this.canSetPrimaryBarcode(),
+      this.canActivateBarcode(),
+      this.canDeactivateBarcode(),
+      this.canViewCostPrice(),
+      this.canUpdateCostPrice(),
+      this.canUpdateSellingPrice()
+    ])
+  );
+
+  readonly hasContextAccess = computed(() =>
+    this.hasContext() &&
+    this.workspaceContext.isInitialized() &&
+    this.workspaceContext.companyId() === this.contextCompanyId() &&
+    this.auth.isAuthenticated() &&
+    this.permissionStatus() === 'ready' &&
+    this.appliedAccessSignature() === this.accessSignature()
+  );
+
+  readonly canEditSellingPrice = computed(() => {
+    const editing = this.editingVariant();
+
+    if (!editing) {
+      return this.canCreateVariant();
+    }
+
+    return this.canUpdateVariant() &&
+      this.canUpdateSellingPrice() &&
+      this.isPriceWithinRange(editing.sellingPrice);
+  });
+
+  readonly canEditCostPrice = computed(() => {
+    const editing = this.editingVariant();
+
+    return this.canUpdateCostPrice() &&
+      (editing ? this.canUpdateVariant() : this.canCreateVariant()) &&
+      (!editing || editing.costPrice === null ||
+        this.isPriceWithinRange(editing.costPrice));
+  });
+
   // ========================================================
   // FORMS
   // ========================================================
@@ -2160,14 +2433,9 @@ export class ProductSkuBarcodeManager {
       Validators.maxLength(100)
     ]),
 
-    sellingPrice: this.fb.nonNullable.control(0, [
-      Validators.required,
-      Validators.min(0)
-    ]),
+    sellingPrice: this.fb.nonNullable.control('0'),
 
-    costPrice: this.fb.control<number | null>(null, [
-      Validators.min(0)
-    ])
+    costPrice: this.fb.nonNullable.control('')
 
   });
 
@@ -2188,6 +2456,18 @@ export class ProductSkuBarcodeManager {
   // ========================================================
 
   constructor() {
+
+    // A change in company access or session invalidates previously
+    // loaded prices, including sensitive costs and open SKU drafts.
+    effect(() => {
+      const signature = this.accessSignature();
+
+      untracked(() => {
+        if (signature !== this.appliedAccessSignature()) {
+          this.resetContext();
+        }
+      });
+    });
 
     this.destroyRef.onDestroy(() => {
       this.stopMobileScanner();
@@ -2239,17 +2519,26 @@ export class ProductSkuBarcodeManager {
       return;
     }
 
+    this.currentCompanyId = companyId;
+    this.currentProductId = productId;
+    this.contextCompanyId.set(companyId);
+
+    this.resetContext();
+
+  }
+
+  private resetContext(): void {
+
+    // Invalidate the old scope before canceling requests or clearing data.
+    this.appliedAccessSignature.set(null);
     this.cancelRequests();
 
     this.stopMobileScanner();
     ++this.contextVersion;
 
-    this.currentCompanyId = companyId;
-    this.currentProductId = productId;
-
     this.hasContext.set(
-      this.isValidId(companyId) &&
-      this.isValidId(productId)
+      this.isValidId(this.currentCompanyId) &&
+      this.isValidId(this.currentProductId)
     );
 
     this.variants.set([]);
@@ -2264,11 +2553,7 @@ export class ProductSkuBarcodeManager {
 
     this.restoreModalFocus();
 
-    this.variantForm.reset({
-      sku: '',
-      sellingPrice: 0,
-      costPrice: null
-    });
+    this.resetVariantForm();
 
     this.barcodeValidationAttempted.set(false);
 
@@ -2295,13 +2580,43 @@ export class ProductSkuBarcodeManager {
     this.loadingBarcodes.set(false);
     this.saving.set(false);
 
-    if (
-      this.hasContext() &&
-      this.canViewVariants()
-    ) {
+    this.appliedAccessSignature.set(this.accessSignature());
+
+    if (this.hasContextAccess() && this.canViewVariants()) {
       this.loadVariants();
     }
 
+  }
+
+  refreshPermissions(): void {
+    this.permissionService.refresh();
+  }
+
+  private resetVariantForm(): void {
+    this.costPriceAction.set('keep');
+    this.variantValidationAttempted.set(false);
+    this.variantForm.reset({
+      sku: '',
+      sellingPrice: '0',
+      costPrice: ''
+    });
+  }
+
+  private isCurrentContext(context: number): boolean {
+    return context === this.contextVersion &&
+      this.hasContextAccess() && this.canViewVariants();
+  }
+
+  private variantBelongsToContext(variant: ProductVariant): boolean {
+    return variant.companyId === this.currentCompanyId &&
+      variant.productId === this.currentProductId &&
+      this.isValidId(variant.id);
+  }
+
+  private maskVariantCost(variant: ProductVariant): ProductVariant {
+    return this.canViewCostPrice()
+      ? variant
+      : { ...variant, costPrice: null };
   }
 
   private cancelRequests(): void {
@@ -2338,7 +2653,8 @@ export class ProductSkuBarcodeManager {
   refresh(): void {
 
     if (
-      !this.hasContext() ||
+      !this.hasContextAccess() ||
+      !this.canViewVariants() ||
       this.busy()
     ) {
       return;
@@ -2372,9 +2688,10 @@ export class ProductSkuBarcodeManager {
     const productId = this.currentProductId;
 
     if (
+      !this.hasContextAccess() ||
+      !this.canViewVariants() ||
       !this.isValidId(companyId) ||
-      !this.isValidId(productId) ||
-      !this.canViewVariants()
+      !this.isValidId(productId)
     ) {
       return;
     }
@@ -2408,13 +2725,25 @@ export class ProductSkuBarcodeManager {
         next: (result: ProductVariantPagedResult) => {
 
           if (
-            context !== this.contextVersion ||
+            !this.isCurrentContext(context) ||
             version !== this.variantRequestVersion
           ) {
             return;
           }
 
-          this.variants.set(result.items);
+          if (result.items.some(item => !this.variantBelongsToContext(item))) {
+            this.variants.set([]);
+            this.variantTotal.set(0);
+            this.variantPages.set(1);
+            this.loadingVariants.set(false);
+            this.closeBarcodeModal();
+            this.cancelVariantEditor();
+            this.notifyError('Unable to verify the returned SKUs.', 'Unable to Load SKUs');
+            return;
+          }
+
+          const items = result.items.map(item => this.maskVariantCost(item));
+          this.variants.set(items);
           this.variantTotal.set(result.totalCount);
 
           this.variantPages.set(
@@ -2427,7 +2756,7 @@ export class ProductSkuBarcodeManager {
 
           if (selected) {
 
-            const updated = result.items.find(
+            const updated = items.find(
               item => item.id === selected.id
             );
 
@@ -2444,13 +2773,21 @@ export class ProductSkuBarcodeManager {
         error: (error: HttpErrorResponse) => {
 
           if (
-            context !== this.contextVersion ||
+            !this.isCurrentContext(context) ||
             version !== this.variantRequestVersion
           ) {
             return;
           }
 
           this.loadingVariants.set(false);
+
+          if (error.status === 401 || error.status === 403) {
+            this.variants.set([]);
+            this.variantTotal.set(0);
+            this.variantPages.set(1);
+            this.cancelVariantEditor();
+            this.closeBarcodeModal();
+          }
 
           this.notifyError(
             this.errorMessage(error),
@@ -2551,7 +2888,8 @@ export class ProductSkuBarcodeManager {
 
     if (
       !this.canCreateVariant() ||
-      !this.hasContext() ||
+      !this.hasContextAccess() ||
+      !this.canViewVariants() ||
       this.busy()
     ) {
       return;
@@ -2560,11 +2898,7 @@ export class ProductSkuBarcodeManager {
     this.editingVariant.set(null);
     this.skuEntryMode.set('auto');
 
-    this.variantForm.reset({
-      sku: '',
-      sellingPrice: 0,
-      costPrice: null
-    });
+    this.resetVariantForm();
 
     this.variantEditorOpen.set(true);
 
@@ -2573,19 +2907,27 @@ export class ProductSkuBarcodeManager {
   startEditVariant(variant: ProductVariant): void {
 
     if (
+      !this.hasContextAccess() ||
+      !this.canViewVariants() ||
       !this.canUpdateVariant() ||
+      !this.variantBelongsToContext(variant) ||
+      !variant.rowVersion ||
       this.busy()
     ) {
       return;
     }
 
-    this.editingVariant.set(variant);
+    this.editingVariant.set(this.maskVariantCost(variant));
     this.skuEntryMode.set('auto');
+    this.costPriceAction.set('keep');
+    this.variantValidationAttempted.set(false);
 
     this.variantForm.reset({
       sku: variant.sku,
-      sellingPrice: variant.sellingPrice,
-      costPrice: variant.costPrice
+      sellingPrice: this.isPriceWithinRange(variant.sellingPrice)
+        ? String(variant.sellingPrice)
+        : '',
+      costPrice: ''
     });
 
     this.variantEditorOpen.set(true);
@@ -2602,11 +2944,81 @@ export class ProductSkuBarcodeManager {
     this.editingVariant.set(null);
     this.skuEntryMode.set('auto');
 
-    this.variantForm.reset({
-      sku: '',
-      sellingPrice: 0,
-      costPrice: null
-    });
+    this.resetVariantForm();
+
+  }
+
+  selectCostPriceAction(value: string): void {
+
+    const editing = this.editingVariant();
+
+    if (
+      !editing || !this.hasContextAccess() ||
+      !this.canEditCostPrice() || this.saving() ||
+      (value !== 'keep' && value !== 'replace' && value !== 'clear') ||
+      (value === 'clear' && editing.costPrice === null)
+    ) {
+      return;
+    }
+
+    this.costPriceAction.set(value);
+    this.variantForm.controls.costPrice.reset(
+      value === 'replace' && editing.costPrice !== null
+        ? String(editing.costPrice)
+        : ''
+    );
+
+  }
+
+  skuError(): string | null {
+
+    const control = this.variantForm.controls.sku;
+
+    if (!this.variantValidationAttempted() && !control.touched) {
+      return null;
+    }
+
+    const requiresSku = !!this.editingVariant() ||
+      this.skuEntryMode() === 'manual';
+
+    if (requiresSku && !control.value.trim()) {
+      return 'Enter a SKU.';
+    }
+
+    if (control.value.trim().length > 100) {
+      return 'SKU cannot exceed 100 characters.';
+    }
+
+    return null;
+
+  }
+
+  priceError(field: 'sellingPrice' | 'costPrice'): string | null {
+
+    const control = this.variantForm.controls[field];
+
+    if (!this.variantValidationAttempted() && !control.touched) {
+      return null;
+    }
+
+    if (field === 'sellingPrice' && !this.canEditSellingPrice()) {
+      return null;
+    }
+
+    if (field === 'costPrice') {
+      if (!this.canEditCostPrice() ||
+          (this.editingVariant() && this.costPriceAction() !== 'replace')) {
+        return null;
+      }
+
+      if (!this.editingVariant() && !control.value.trim()) {
+        return null;
+      }
+    }
+
+    return parseSkuPrice(control.value) === null
+      ? 'Enter a valid non-negative price with up to four decimal places (below 100 billion).'
+      : null;
 
   }
 
@@ -2616,8 +3028,11 @@ export class ProductSkuBarcodeManager {
     const productId = this.currentProductId;
 
     if (
+      !this.hasContextAccess() ||
+      !this.canViewVariants() ||
       !this.isValidId(companyId) ||
       !this.isValidId(productId) ||
+      !this.variantEditorOpen() ||
       this.busy()
     ) {
       return;
@@ -2627,7 +3042,9 @@ export class ProductSkuBarcodeManager {
 
     if (
       editing
-        ? !this.canUpdateVariant()
+        ? !this.canUpdateVariant() ||
+          !this.variantBelongsToContext(editing) ||
+          !editing.rowVersion
         : !this.canCreateVariant()
     ) {
       return;
@@ -2643,79 +3060,93 @@ export class ProductSkuBarcodeManager {
       return;
     }
 
-    if (this.variantForm.invalid) {
+    this.variantValidationAttempted.set(true);
+    this.variantForm.markAllAsTouched();
 
-      this.variantForm.markAllAsTouched();
-
-      this.notifyError(
-        'Enter valid SKU and pricing information.',
-        'Validation Failed'
-      );
-
+    if (
+      this.skuError() ||
+      this.priceError('sellingPrice') ||
+      this.priceError('costPrice')
+    ) {
       return;
     }
 
     const value = this.variantForm.getRawValue();
-
     const sku = value.sku.trim();
-    const requiresSku = !!editing || manualSku;
-    const sellingPrice = Number(value.sellingPrice);
 
-    const rawCost = value.costPrice;
+    const parsedSellingPrice = this.canEditSellingPrice()
+      ? parseSkuPrice(value.sellingPrice)
+      : null;
 
-    const costPrice =
-      rawCost === null ||
-      rawCost === undefined ||
-      String(rawCost).trim() === ''
-        ? null
-        : Number(rawCost);
+    const parsedCostPrice = this.canEditCostPrice() &&
+      (!editing || this.costPriceAction() === 'replace')
+      ? parseSkuPrice(value.costPrice)
+      : null;
 
-    if (
-      (requiresSku && !sku) ||
-      !Number.isFinite(sellingPrice) ||
-      sellingPrice < 0 ||
-      (
-        costPrice !== null &&
-        (
-          !Number.isFinite(costPrice) ||
-          costPrice < 0
-        )
-      )
-    ) {
+    let request$: Observable<ProductVariant>;
 
-      this.notifyError(
-        'Please provide a valid SKU when required and valid prices.',
-        'Validation Failed'
+    if (editing) {
+
+      // An omitted selling-price change preserves the actual stored
+      // value, including values outside JavaScript's exact numeric range.
+      const sellingPrice =
+        parsedSellingPrice !== null &&
+        parsedSellingPrice !== editing.sellingPrice
+          ? parsedSellingPrice
+          : null;
+
+      // Explicit intent is essential. Neither a masked null nor a
+      // blank form field can remove a stored cost price.
+      const costPriceChanged = this.canEditCostPrice() && (
+        (this.costPriceAction() === 'replace' &&
+         parsedCostPrice !== null &&
+         parsedCostPrice !== editing.costPrice) ||
+        (this.costPriceAction() === 'clear' && editing.costPrice !== null)
       );
 
-      return;
+      if (
+        sku.toUpperCase() === editing.sku &&
+        sellingPrice === null &&
+        !costPriceChanged
+      ) {
+        this.notificationService.info('No SKU or price changes were made.', {
+          title: 'No Changes'
+        });
+        return;
+      }
+
+      request$ = this.variantService.updateVariant(
+        companyId,
+        productId,
+        editing.id,
+        {
+          sku,
+          sellingPrice,
+          updateCostPrice: costPriceChanged,
+          costPrice: costPriceChanged ? parsedCostPrice : null,
+          rowVersion: editing.rowVersion
+        }
+      );
+
+    } else {
+
+      if (parsedSellingPrice === null) {
+        return;
+      }
+
+      request$ = this.variantService.createVariant(
+        companyId,
+        productId,
+        {
+          sku: manualSku ? sku : null,
+          sellingPrice: parsedSellingPrice,
+          costPrice: parsedCostPrice,
+          attributes: [],
+          barcodes: []
+        }
+      );
+
     }
-
-    const request$: Observable<ProductVariant> = editing
-
-      ? this.variantService.updateVariant(
-          companyId,
-          productId,
-          editing.id,
-          {
-            sku,
-            sellingPrice,
-            costPrice,
-            rowVersion: editing.rowVersion
-          }
-        )
-
-      : this.variantService.createVariant(
-          companyId,
-          productId,
-          {
-            sku: manualSku ? sku : null,
-            sellingPrice,
-            costPrice,
-            attributes: [],
-            barcodes: []
-          }
-        );
 
     const context = this.contextVersion;
 
@@ -2723,17 +3154,29 @@ export class ProductSkuBarcodeManager {
 
     this.mutationSubscription = request$.subscribe({
 
-      next: () => {
+      next: updated => {
 
-        if (context !== this.contextVersion) {
+        if (!this.isCurrentContext(context)) {
           return;
         }
 
         this.saving.set(false);
 
-        this.variantEditorOpen.set(false);
-        this.editingVariant.set(null);
-        this.skuEntryMode.set('auto');
+        if (
+          !this.variantBelongsToContext(updated) ||
+          (editing && updated.id !== editing.id) ||
+          !updated.rowVersion
+        ) {
+          this.cancelVariantEditor();
+          this.loadVariants();
+          this.notifyError(
+            'The server response could not be verified. Refresh the SKU list before retrying.',
+            'Unable to Verify SKU'
+          );
+          return;
+        }
+
+        this.cancelVariantEditor();
 
         this.notifySuccess(
           editing
@@ -2748,7 +3191,7 @@ export class ProductSkuBarcodeManager {
 
       error: (error: HttpErrorResponse) => {
 
-        if (context !== this.contextVersion) {
+        if (!this.isCurrentContext(context)) {
           return;
         }
 
@@ -2760,6 +3203,21 @@ export class ProductSkuBarcodeManager {
             ? 'SKU Update Failed'
             : 'SKU Creation Failed'
         );
+
+        // If the outcome is unknown, or the record/access has changed,
+        // reload before allowing another update. Do not retry a write.
+        if (
+          error.status === 0 ||
+          error.status === 401 ||
+          error.status === 403 ||
+          error.status === 404 ||
+          error.status === 412 ||
+          error.status >= 500 ||
+          (editing && error.status === 409)
+        ) {
+          this.cancelVariantEditor();
+          this.loadVariants();
+        }
 
       }
 
@@ -2780,9 +3238,13 @@ export class ProductSkuBarcodeManager {
     const productId = this.currentProductId;
 
     if (
+      !this.hasContextAccess() ||
+      !this.canViewVariants() ||
       !this.isValidId(companyId) ||
       !this.isValidId(productId) ||
       this.busy() ||
+      !this.variantBelongsToContext(variant) ||
+      !variant.rowVersion ||
       variant.isActive === isActive ||
       !(
         isActive
@@ -2811,16 +3273,22 @@ export class ProductSkuBarcodeManager {
 
         next: updated => {
 
-          if (context !== this.contextVersion) {
+          if (!this.isCurrentContext(context)) {
             return;
           }
 
           this.saving.set(false);
 
+          if (!this.variantBelongsToContext(updated) || updated.id !== variant.id) {
+            this.loadVariants();
+            this.notifyError('Unable to verify the updated SKU.', 'SKU Status Update Failed');
+            return;
+          }
+
           if (
             this.selectedVariant()?.id === updated.id
           ) {
-            this.selectedVariant.set(updated);
+            this.selectedVariant.set(this.maskVariantCost(updated));
           }
 
           this.notifySuccess(
@@ -2836,7 +3304,7 @@ export class ProductSkuBarcodeManager {
 
         error: (error: HttpErrorResponse) => {
 
-          if (context !== this.contextVersion) {
+          if (!this.isCurrentContext(context)) {
             return;
           }
 
@@ -2869,7 +3337,9 @@ export class ProductSkuBarcodeManager {
     const companyId = this.currentCompanyId;
     const productId = this.currentProductId;
     const variant = this.selectedVariant();
-    if (!this.isValidId(companyId) || !this.isValidId(productId) ||
+    if (!this.hasContextAccess() || !this.canViewVariants() ||
+        !this.canViewBarcodes() ||
+        !this.isValidId(companyId) || !this.isValidId(productId) ||
         !variant?.isActive || !this.canCreateBarcode() ||
         !this.barcodeModalOpen() || this.barcodeEntryMode() !== 'scan' ||
         this.busy() || this.mobileScannerBusy()) return false;
@@ -2879,7 +3349,8 @@ export class ProductSkuBarcodeManager {
     try {
       await this.desktopScanner.openTarget(companyId, productId, variant.id, barcode => {
         const control = this.barcodeForm.controls.barcode;
-        if (version !== this.scannerVersion || !this.barcodeModalOpen() ||
+        if (version !== this.scannerVersion || !this.hasContextAccess() ||
+            !this.canViewVariants() || !this.canViewBarcodes() || !this.barcodeModalOpen() ||
             this.currentCompanyId !== companyId || this.currentProductId !== productId ||
             this.selectedVariant()?.id !== variant.id || !this.selectedVariant()?.isActive ||
             this.barcodeEntryMode() !== 'scan' || !this.canCreateBarcode() ||
@@ -2969,14 +3440,16 @@ export class ProductSkuBarcodeManager {
   openBarcodeModal(variant: ProductVariant): void {
 
     if (
-      !this.hasContext() ||
+      !this.hasContextAccess() ||
+      !this.canViewVariants() ||
       !this.canViewBarcodes() ||
+      !this.variantBelongsToContext(variant) ||
       this.busy()
     ) {
       return;
     }
 
-    this.selectedVariant.set(variant);
+    this.selectedVariant.set(this.maskVariantCost(variant));
 
     this.barcodeFilter.set('');
     this.includeInactiveBarcodes.set(false);
@@ -3199,6 +3672,8 @@ export class ProductSkuBarcodeManager {
     const variant = this.selectedVariant();
 
     if (
+      !this.hasContextAccess() ||
+      !this.canViewVariants() ||
       !this.isValidId(companyId) ||
       !this.isValidId(productId) ||
       !variant ||
@@ -3243,7 +3718,7 @@ export class ProductSkuBarcodeManager {
         next: (result: ProductBarcodePagedResult) => {
 
           if (
-            context !== this.contextVersion ||
+            !this.isCurrentContext(context) ||
             version !== this.barcodeRequestVersion ||
             this.selectedVariant()?.id !== variantId ||
             !this.barcodeModalOpen()
@@ -3278,7 +3753,7 @@ export class ProductSkuBarcodeManager {
         error: (error: HttpErrorResponse) => {
 
           if (
-            context !== this.contextVersion ||
+            !this.isCurrentContext(context) ||
             version !== this.barcodeRequestVersion
           ) {
             return;
@@ -3373,6 +3848,8 @@ export class ProductSkuBarcodeManager {
     const variant = this.selectedVariant();
 
     if (
+      !this.hasContextAccess() ||
+      !this.canViewVariants() ||
       !this.isValidId(companyId) ||
       !this.isValidId(productId) ||
       !variant ||
@@ -3429,7 +3906,7 @@ export class ProductSkuBarcodeManager {
         next: (created: ProductBarcode) => {
 
           if (
-            context !== this.contextVersion ||
+            !this.isCurrentContext(context) ||
             this.selectedVariant()?.id !== variantId
           ) {
             return;
@@ -3461,7 +3938,7 @@ export class ProductSkuBarcodeManager {
 
         error: (error: HttpErrorResponse) => {
 
-          if (context !== this.contextVersion) {
+          if (!this.isCurrentContext(context)) {
             return;
           }
 
@@ -3491,6 +3968,8 @@ export class ProductSkuBarcodeManager {
     const variant = this.selectedVariant();
 
     if (
+      !this.hasContextAccess() ||
+      !this.canViewVariants() ||
       !this.isValidId(companyId) ||
       !this.isValidId(productId) ||
       !variant ||
@@ -3522,7 +4001,7 @@ export class ProductSkuBarcodeManager {
         next: () => {
 
           if (
-            context !== this.contextVersion ||
+            !this.isCurrentContext(context) ||
             this.selectedVariant()?.id !== variantId
           ) {
             return;
@@ -3541,7 +4020,7 @@ export class ProductSkuBarcodeManager {
 
         error: (error: HttpErrorResponse) => {
 
-          if (context !== this.contextVersion) {
+          if (!this.isCurrentContext(context)) {
             return;
           }
 
@@ -3572,6 +4051,8 @@ export class ProductSkuBarcodeManager {
     const variant = this.selectedVariant();
 
     if (
+      !this.hasContextAccess() ||
+      !this.canViewVariants() ||
       !this.isValidId(companyId) ||
       !this.isValidId(productId) ||
       !variant ||
@@ -3618,7 +4099,7 @@ export class ProductSkuBarcodeManager {
       next: () => {
 
         if (
-          context !== this.contextVersion ||
+          !this.isCurrentContext(context) ||
           this.selectedVariant()?.id !== variantId
         ) {
           return;
@@ -3639,7 +4120,7 @@ export class ProductSkuBarcodeManager {
 
       error: (error: HttpErrorResponse) => {
 
-        if (context !== this.contextVersion) {
+        if (!this.isCurrentContext(context)) {
           return;
         }
 
@@ -3660,13 +4141,21 @@ export class ProductSkuBarcodeManager {
   // MONEY FORMAT
   // ========================================================
 
+  private isPriceWithinRange(value: number): boolean {
+    return parseSkuPrice(String(value)) !== null;
+  }
+
   money(value: number): string {
+
+    if (!this.isPriceWithinRange(value)) {
+      return 'Outside display range';
+    }
 
     return new Intl.NumberFormat('en-BD', {
       style: 'currency',
       currency: 'BDT',
       minimumFractionDigits: 2,
-      maximumFractionDigits: 2
+      maximumFractionDigits: 4
     }).format(value);
 
   }
