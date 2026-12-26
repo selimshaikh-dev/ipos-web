@@ -139,6 +139,27 @@ export const PermissionCodes = {
   },
 
   // =======================================================
+  // Product Import / Export Management - Company Scope
+  // =======================================================
+
+  productImportExport: {
+    view: 'product.importexport.view',
+    import: 'product.importexport.import',
+    confirm: 'product.importexport.confirm',
+    cancel: 'product.importexport.cancel',
+    export: 'product.importexport.export'
+  },
+
+  // =======================================================
+  // Branch Product Availability Management - Company Scope
+  // =======================================================
+
+  branchProductAvailability: {
+    view: 'product.branchavailability.view',
+    update: 'product.branchavailability.update'
+  },
+
+  // =======================================================
   // Product Barcode Management - Company Scope
   // =======================================================
 
@@ -155,6 +176,15 @@ export const PermissionCodes = {
     view: 'product.label.view',
     print: 'product.label.print',
     export: 'product.label.export'
+  },
+
+  // Supplier Group Management - Company Scope
+  supplierGroups: {
+    view: 'supplier.group.view',
+    create: 'supplier.group.create',
+    update: 'supplier.group.update',
+    activate: 'supplier.group.activate',
+    deactivate: 'supplier.group.deactivate'
   },
 
   // User Management
@@ -326,6 +356,24 @@ export const RoutePermissionRegistry: Readonly<
     scope: 'company'
   },
 
+  // =======================================================
+  // Catalog / Product Import / Export Management - Company Scope
+  // =======================================================
+
+  '/settings/catalog/product-import-export': {
+    code: PermissionCodes.productImportExport.view,
+    scope: 'company'
+  },
+
+  // =======================================================
+  // Catalog / Branch Product Availability - Company Scope
+  // =======================================================
+
+  '/settings/catalog/branch-product-availability': {
+    code: PermissionCodes.branchProductAvailability.view,
+    scope: 'company'
+  },
+
   // Catalog / Barcodes & Labels - Company Scope
   '/settings/catalog/barcodes-labels': {
     code: PermissionCodes.productLabels.view,
@@ -340,6 +388,12 @@ export const RoutePermissionRegistry: Readonly<
 
   '/settings/catalog/barcode-bulk-printing': {
     code: PermissionCodes.productLabels.view,
+    scope: 'company'
+  },
+
+  // Suppliers / Supplier Groups - Company Scope
+  '/settings/suppliers/supplier-groups': {
+    code: PermissionCodes.supplierGroups.view,
     scope: 'company'
   },
 

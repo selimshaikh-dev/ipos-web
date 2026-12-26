@@ -227,6 +227,38 @@ export const routes: Routes = [
         title: 'Product Pricing | iPOS'
       },
 
+      // =====================================================
+      // Product Import / Export - Company Scope
+      // =====================================================
+      {
+        path: 'settings/catalog/product-import-export',
+        loadComponent: () =>
+          import(
+            './features/settings/catalog/product-import-export/pages/product-import-export/product-import-export'
+          ).then(m => m.ProductImportExport),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Product Import / Export | iPOS'
+      },
+
+      // =====================================================
+      // Branch Product Availability - Company Scope
+      // =====================================================
+      {
+        path: 'settings/catalog/branch-product-availability',
+        loadComponent: () =>
+          import(
+            './features/settings/catalog/branch-product-availability/pages/branch-product-availability/branch-product-availability'
+          ).then(m => m.BranchProductAvailability),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Branch Product Availability | iPOS'
+      },
+
       {
         path: 'settings/catalog/barcodes-labels',
         loadComponent: () =>
@@ -256,6 +288,21 @@ export const routes: Routes = [
         title: 'Barcode Bulk Printing | iPOS'
       },
 
+      // =====================================================
+      // Supplier Groups - Company Scope
+      // =====================================================
+      {
+        path: 'settings/suppliers/supplier-groups',
+        loadComponent: () =>
+          import(
+            './features/settings/suppliers/supplier-groups/pages/supplier-groups/supplier-groups'
+          ).then(m => m.SupplierGroups),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Supplier Groups | iPOS'
+      },
       {
         path: 'settings/users-access-control/user-management',
         loadComponent: () =>

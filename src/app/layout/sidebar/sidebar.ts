@@ -403,7 +403,20 @@ export class Sidebar {
           workspaceScope: 'company',
           implemented: true
         },
-        { label: 'Product Import / Export', icon: 'import_export' }
+        {
+          label: 'Product Import / Export',
+          icon: 'import_export',
+          route: '/settings/catalog/product-import-export',
+          workspaceScope: 'company',
+          implemented: true
+        },
+        {
+          label: 'Branch Product Availability',
+          icon: 'storefront',
+          route: '/settings/catalog/branch-product-availability',
+          workspaceScope: 'company',
+          implemented: true
+        }
       ]
     },
 
@@ -428,11 +441,20 @@ export class Sidebar {
       label: 'Suppliers',
       icon: 'local_shipping',
       children: [
-        { label: 'Supplier Directory', icon: 'contacts' },
-        { label: 'Supplier Groups', icon: 'groups' },
-        { label: 'Supplier Ledger', icon: 'menu_book' },
-        { label: 'Outstanding Payables', icon: 'pending_actions' },
-        { label: 'Supplier Statements', icon: 'description' }
+        { label: 'Supplier Directory', icon: 'contacts', workspaceScope: 'company' },
+        {
+          label: 'Supplier Groups',
+          icon: 'groups',
+          route: '/settings/suppliers/supplier-groups',
+          workspaceScope: 'company',
+          implemented: true
+        },
+        { label: 'Supplier Approvals', icon: 'fact_check', workspaceScope: 'company' },
+        { label: 'Supplier Products & Prices', icon: 'inventory_2', workspaceScope: 'company' },
+        { label: 'Supplier Ledger', icon: 'menu_book', workspaceScope: 'company' },
+        { label: 'Outstanding Payables', icon: 'pending_actions', workspaceScope: 'company' },
+        { label: 'Supplier Statements', icon: 'description', workspaceScope: 'company' },
+        { label: 'Supplier Performance', icon: 'analytics', workspaceScope: 'company' }
       ]
     },
 

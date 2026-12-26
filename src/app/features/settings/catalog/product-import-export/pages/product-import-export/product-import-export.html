@@ -1,0 +1,607 @@
+<section class="company-profile-page product-catalog-page product-import-export-page">
+  <div class="page-shell" [attr.inert]="dialog() ? '' : null">
+
+    <!-- Page header -->
+    <header class="page-header">
+      <div class="page-heading">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <span>Settings</span>
+          <span class="breadcrumb-separator" aria-hidden="true">/</span>
+          <span>Catalog</span>
+          <span class="breadcrumb-separator" aria-hidden="true">/</span>
+          <span aria-current="page">Product Import / Export</span>
+        </nav>
+        <h1>Product Import / Export</h1>
+        <p class="page-description">Add and update products from Excel, review import results, and export your product catalog.</p>
+      </div>
+      @if (hasCurrentAccess()) {
+        <div class="page-actions">
+          @if (activeView() === 'history') {
+            <button type="button" class="button button-secondary" (click)="refresh()"
+              [disabled]="isSaving() || detailLoading() || batches().loading">
+              <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+              Refresh
+            </button>
+          }
+          @if (canImport()) {
+            <button type="button" class="button button-secondary" (click)="downloadTemplate()" [disabled]="isDownloading()">
+              <span class="material-symbols-rounded" aria-hidden="true">download</span>
+              Download Template
+            </button>
+            <button type="button" class="button button-primary" (click)="openUpload()" [disabled]="isSaving() || isDownloading()">
+              <span class="material-symbols-rounded" aria-hidden="true">upload_file</span>
+              New Import
+            </button>
+          }
+        </div>
+      }
+    </header>
+
+    <!-- Workspace and permission state -->
+    @if (companyId() === null) {
+      <div class="state-card">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">domain</span>
+        <h2>Select a company</h2>
+        <p>Select a company workspace to manage its product imports and exports.</p>
+      </div>
+    } @else if (permissionStatus() === 'error') {
+      <div class="state-card">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">lock_reset</span>
+        <h2>Company access unavailable</h2>
+        <button type="button" class="button button-secondary" (click)="refreshPermissions()">Retry</button>
+      </div>
+    } @else if (permissionStatus() === 'ready' && !canView()) {
+      <div class="state-card">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">lock</span>
+        <h2>Access restricted</h2>
+        <p>You do not have permission to view product imports and exports in this company.</p>
+      </div>
+    } @else if (!hasCurrentAccess()) {
+      <div class="state-card" role="status">
+        <span class="button-spinner" aria-hidden="true"></span>
+        <p>Checking company access...</p>
+      </div>
+    } @else {
+      @if (canExport()) {
+        <nav class="import-view-nav" aria-label="Product import and export views">
+          <button type="button" class="import-view-button" [class.is-active]="activeView() === 'history'"
+            [attr.aria-current]="activeView() === 'history' ? 'page' : null"
+            [disabled]="isSaving() || isDownloading()" (click)="showView('history')">
+            <span class="material-symbols-rounded" aria-hidden="true">history</span> Import History
+          </button>
+          <button type="button" class="import-view-button" [class.is-active]="activeView() === 'export'"
+            [attr.aria-current]="activeView() === 'export' ? 'page' : null"
+            [disabled]="isSaving() || isDownloading()" (click)="showView('export')">
+            <span class="material-symbols-rounded" aria-hidden="true">file_download</span> Export Products
+          </button>
+        </nav>
+      }
+
+      @if (activeView() === 'history') {
+        @if (selectedBatch(); as batch) {
+          <!-- Import detail and row preview -->
+          <div class="import-detail-top">
+            <button type="button" class="button button-secondary" (click)="closeBatch()" [disabled]="isSaving()">
+              <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Import History
+            </button>
+          </div>
+
+          <section class="form-card import-batch-card" aria-labelledby="batch-details-title">
+            <div class="form-card-header">
+              <div class="import-batch-heading">
+                <h2 id="batch-details-title">{{ batch.originalFileName }}</h2>
+                <p>{{ modeLabel(batch.importMode) }} · {{ batch.uploadedAtUtc | date:'dd MMM yyyy, hh:mm a' }}</p>
+              </div>
+              <span class="status-badge" [attr.data-tone]="statusTone(batchStatus(batch.status))">
+                <span class="status-dot" aria-hidden="true"></span>{{ batchLabel(batch.status) }}
+              </span>
+            </div>
+            <div class="import-batch-body">
+              @if (detailLoading()) {
+                <p class="import-inline-state" role="status"><span class="button-spinner" aria-hidden="true"></span> Refreshing batch details...</p>
+              }
+              @if (detailFailed()) {
+                <div class="import-notice import-notice-warning" role="alert">
+                  <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                  <span>Latest import details are unavailable. Refresh before making changes.</span>
+                  <button type="button" class="button button-secondary" (click)="loadDetails()" [disabled]="detailLoading()">Retry</button>
+                </div>
+              }
+
+              <div class="import-summary-grid" aria-label="Import row summary">
+                <div class="import-summary-item">
+                  <span>Total rows</span><strong>{{ batch.totalRows | number:'1.0-0' }}</strong>
+                </div>
+                <div class="import-summary-item" data-tone="success">
+                  <span>Ready</span><strong>{{ batch.validRows | number:'1.0-0' }}</strong>
+                </div>
+                <div class="import-summary-item" data-tone="warning">
+                  <span>Needs review</span><strong>{{ batch.requiresReviewRows | number:'1.0-0' }}</strong>
+                </div>
+                <div class="import-summary-item" data-tone="danger">
+                  <span>Needs correction</span><strong>{{ batch.invalidRows | number:'1.0-0' }}</strong>
+                </div>
+              </div>
+
+              @if (isProcessing() || batchStatus(batch.status) === 'Completed' ||
+                  batchStatus(batch.status) === 'PartiallyCompleted' || batchStatus(batch.status) === 'Failed') {
+                <div class="import-progress-panel">
+                  <div class="import-progress-heading">
+                    <strong>Import progress</strong><span>{{ progress() }}%</span>
+                  </div>
+                  <progress class="import-progress" [value]="progress()" max="100" aria-label="Import progress"></progress>
+                  <div class="import-progress-counts">
+                    <span class="import-success-text">{{ batch.succeededRows | number:'1.0-0' }} imported</span>
+                    <span class="import-danger-text">{{ batch.failedRows | number:'1.0-0' }} failed</span>
+                    <span>{{ batch.skippedRows | number:'1.0-0' }} skipped</span>
+                  </div>
+                  @if (isProcessing()) {
+                    <p class="import-field-help">Your file is being processed in the background. You may return to import history and check progress later.</p>
+                  }
+                </div>
+              }
+
+              @if (batchStatus(batch.status) === 'Uploaded') {
+                <div class="import-notice">
+                  <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                  <span>Validate the file first to check products, prices and possible duplicate entries. No products are changed during validation.</span>
+                </div>
+              } @else if (batch.requiresReviewRows > 0 && batchStatus(batch.status) === 'ReadyForConfirmation') {
+                <div class="import-notice import-notice-warning">
+                  <span class="material-symbols-rounded" aria-hidden="true">fact_check</span>
+                  <span>Review the ambiguous rows before confirming this import. Find the correct product by name, or exclude the row.</span>
+                </div>
+              } @else if (batchStatus(batch.status) === 'ValidationFailed') {
+                <div class="import-notice import-notice-warning">
+                  <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                  <span>Review the validation report, correct the original Excel file and upload it as a new import if needed.</span>
+                </div>
+              }
+
+              @if (batchDetails(); as details) {
+                <div class="import-batch-meta">
+                  <span>File size: <strong>{{ fileSize(details.fileSizeInBytes) }}</strong></span>
+                  @if (details.validationCompletedAtUtc) {
+                    <span>Validated: <strong>{{ details.validationCompletedAtUtc | date:'dd MMM yyyy, hh:mm a' }}</strong></span>
+                  }
+                  @if (details.completedAtUtc) {
+                    <span>Finished: <strong>{{ details.completedAtUtc | date:'dd MMM yyyy, hh:mm a' }}</strong></span>
+                  }
+                </div>
+              }
+
+              <div class="import-batch-actions">
+                @if (canValidateBatch() && batchStatus(batch.status) !== 'ReadyForConfirmation') {
+                  <button type="button" class="button button-secondary" (click)="validate()"
+                    [disabled]="isSaving() || detailLoading() || detailFailed()">
+                    <span class="material-symbols-rounded" aria-hidden="true">fact_check</span>
+                    {{ batchStatus(batch.status) === 'Uploaded' ? 'Validate File' : 'Validate Again' }}
+                  </button>
+                }
+                @if (canConfirmBatch()) {
+                  <button type="button" class="button button-primary" (click)="openConfirm()"
+                    [disabled]="isSaving() || detailLoading() || detailFailed()">
+                    <span class="material-symbols-rounded" aria-hidden="true">playlist_add_check</span> Confirm Import
+                  </button>
+                }
+                @if (canCancelBatch()) {
+                  <button type="button" class="button button-secondary import-danger-button" (click)="openCancel()"
+                    [disabled]="isSaving() || detailLoading() || detailFailed()">
+                    <span class="material-symbols-rounded" aria-hidden="true">cancel</span> Cancel Import
+                  </button>
+                }
+                @if (canExportErrors() && (batch.invalidRows + batch.requiresReviewRows + batch.failedRows + batch.skippedRows > 0)) {
+                  <button type="button" class="button button-secondary" (click)="downloadErrors()" [disabled]="isDownloading()">
+                    <span class="material-symbols-rounded" aria-hidden="true">download</span> Download Error Report
+                  </button>
+                }
+                @if (isSaving()) {
+                  <span class="import-inline-state" role="status"><span class="button-spinner" aria-hidden="true"></span> Working...</span>
+                }
+              </div>
+            </div>
+          </section>
+
+          @if (canViewCatalog()) {
+            <section class="form-card company-directory" aria-labelledby="import-rows-title">
+              <div class="form-card-header">
+                <div><h2 id="import-rows-title">Product Preview</h2><p>Review products and validation messages before importing.</p></div>
+                @if (!rows().loading && !rows().failed) {
+                  <div class="directory-summary"><span class="directory-summary-value">{{ rows().totalCount | number:'1.0-0' }}</span><span class="directory-summary-label">Matching rows</span></div>
+                }
+              </div>
+              <div class="warehouse-directory-body">
+                <div class="warehouse-directory-toolbar import-row-toolbar">
+                  <div class="form-field">
+                    <label for="import-row-status">Row Status</label>
+                    <select #rowStatusSelect id="import-row-status" [value]="rowFilter() ?? ''" (change)="setRowFilter(rowStatusSelect.value)">
+                      <option value="" [selected]="rowFilter() === null">All rows</option>
+                      @for (option of rowStatusOptions; track option.value) {
+                        <option [value]="option.value" [selected]="rowFilter() === option.value">{{ option.label }}</option>
+                      }
+                    </select>
+                  </div>
+                  @if (batch.requiresReviewRows > 0) {
+                    <button type="button" class="button button-secondary" (click)="setRowFilter('RequiresReview')">
+                      <span class="material-symbols-rounded" aria-hidden="true">fact_check</span> Needs Review ({{ batch.requiresReviewRows | number:'1.0-0' }})
+                    </button>
+                  }
+                </div>
+
+                @if (rows().loading) {
+                  <div class="import-skeleton-state" role="status">
+                    <span class="visually-hidden">Loading product preview...</span>
+                    @for (item of [1, 2, 3, 4, 5]; track item) {
+                      <div class="import-skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                    }
+                  </div>
+                } @else if (rows().failed) {
+                  <div class="company-empty-state">
+                    <span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+                    <h3>Product preview unavailable</h3><p>Unable to retrieve the import rows.</p>
+                    <button type="button" class="button button-secondary" (click)="loadRows(1)">Retry</button>
+                  </div>
+                } @else if (!rows().items.length) {
+                  <div class="company-empty-state">
+                    <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
+                    <h3>{{ rowFilter() ? 'No matching rows' : 'No rows to display' }}</h3>
+                    <p>{{ rowFilter() ? 'Choose another status to see other products.' : 'Validate the uploaded file to preview its products.' }}</p>
+                    @if (rowFilter()) { <button type="button" class="button button-secondary" (click)="setRowFilter('')">Show all rows</button> }
+                  </div>
+                } @else {
+                  <div class="warehouse-table-scroll import-table-wrap" tabindex="0" role="region" aria-label="Scrollable product preview table">
+                    <table class="warehouse-directory-table import-row-table">
+                      <thead><tr>
+                        <th scope="col">Excel Row</th><th scope="col">Product Name</th><th scope="col">Matched Product</th>
+                        <th scope="col">Status</th><th scope="col">Validation Message</th><th scope="col">Action</th>
+                      </tr></thead>
+                      <tbody>
+                        @for (row of rows().items; track row.id) {
+                          <tr>
+                            <td>{{ row.rowNumber | number:'1.0-0' }}</td>
+                            <td><div class="product-name-cell"><strong class="product-name">{{ row.sourceProductName || 'Unnamed product' }}</strong></div></td>
+                            <td><div class="product-name-cell">
+                              <strong>{{ row.matchedProductName || '—' }}</strong>
+                              @if (row.matchedSku) { <span class="product-code">{{ row.matchedSku }}</span> }
+                            </div></td>
+                            <td><span class="status-badge" [attr.data-tone]="statusTone(rowStatus(row.status))"><span class="status-dot" aria-hidden="true"></span>{{ rowLabel(row.status) }}</span></td>
+                            <td class="import-message-cell">{{ row.errorMessage || '—' }}</td>
+                            <td>
+                              @if (canReviewRow(row)) {
+                                <button type="button" class="button button-secondary import-table-action" (click)="openResolution(row)"
+                                  [disabled]="detailFailed()" [attr.aria-label]="'Review ' + (row.sourceProductName || 'Excel row ' + row.rowNumber)">
+                                  {{ rowStatus(row.status) === 'RequiresReview' ? 'Review' : 'Exclude' }}
+                                </button>
+                              } @else { <span class="import-muted">—</span> }
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+
+                <div class="warehouse-directory-pagination">
+                  <div class="warehouse-directory-count" aria-live="polite">
+                    @if (rows().loading) { Loading rows... }
+                    @else if (rows().failed) { Results unavailable }
+                    @else { Showing {{ pageStart(rows()) }}–{{ pageEnd(rows()) }} of {{ rows().totalCount | number:'1.0-0' }} rows }
+                  </div>
+                  <div class="warehouse-directory-page-controls" role="group" aria-label="Import row pagination">
+                    <label for="import-row-size">Rows per page</label>
+                    <select #rowSize id="import-row-size" [value]="rows().pageSize" (change)="setRowPageSize(rowSize.value)" [disabled]="rows().loading">
+                      @for (size of pageSizeOptions; track size) { <option [value]="size" [selected]="size === rows().pageSize">{{ size }}</option> }
+                    </select>
+                    <span class="pagination-page-info">Page {{ rows().pageNumber }} of {{ rows().totalPages || 1 }}</span>
+                    <button type="button" class="button button-secondary pagination-button" (click)="loadRows(rows().pageNumber - 1)" [disabled]="rows().loading || rows().failed || rows().pageNumber <= 1">Previous</button>
+                    <button type="button" class="button button-secondary pagination-button" (click)="loadRows(rows().pageNumber + 1)" [disabled]="rows().loading || rows().failed || rows().pageNumber >= rows().totalPages">Next</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          } @else {
+            <div class="state-card"><span class="material-symbols-rounded state-icon" aria-hidden="true">lock</span><h2>Product preview restricted</h2><p>Product and variant view permissions are required to see these rows.</p></div>
+          }
+        } @else {
+          <!-- Import history -->
+          <section class="form-card company-directory" aria-labelledby="import-history-title">
+            <div class="form-card-header">
+              <div><h2 id="import-history-title">Import History</h2><p>{{ companyDisplayName() }} · Track uploaded files and import results.</p></div>
+              @if (!batches().loading && !batches().failed) {
+                <div class="directory-summary"><span class="directory-summary-value">{{ batches().totalCount | number:'1.0-0' }}</span><span class="directory-summary-label">Import batches</span></div>
+              }
+            </div>
+            <div class="warehouse-directory-body">
+              <form class="warehouse-directory-toolbar import-history-toolbar" role="search" aria-label="Search import history" (submit)="$event.preventDefault(); loadBatches(1)">
+                <div class="form-field product-unified-search">
+                  <label for="import-file-search">Search Files</label>
+                  <div class="product-search-input-wrap">
+                    <span class="material-symbols-rounded product-search-leading-icon" aria-hidden="true">search</span>
+                    <input #batchSearchInput id="import-file-search" type="search" class="product-search-input" [value]="batchSearch()" (input)="onBatchSearch(batchSearchInput.value)" maxlength="200" placeholder="Search by Excel file name" autocomplete="off" />
+                  </div>
+                </div>
+                <div class="form-field">
+                  <label for="import-batch-status">Status</label>
+                  <select #batchStatusSelect id="import-batch-status" [value]="batchFilter() ?? ''" (change)="setBatchFilter(batchStatusSelect.value)">
+                    <option value="" [selected]="batchFilter() === null">All statuses</option>
+                    @for (option of batchStatusOptions; track option.value) { <option [value]="option.value" [selected]="batchFilter() === option.value">{{ option.label }}</option> }
+                  </select>
+                </div>
+                <div class="warehouse-directory-actions">
+                  <button type="submit" class="button button-primary"><span class="material-symbols-rounded" aria-hidden="true">search</span> Search</button>
+                  <button type="button" class="button button-secondary" (click)="clearBatchFilters()"><span class="material-symbols-rounded" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+                </div>
+              </form>
+
+              @if (batches().loading) {
+                <div class="import-skeleton-state" role="status">
+                  <span class="visually-hidden">Loading import history...</span>
+                  @for (item of [1, 2, 3, 4, 5]; track item) {
+                    <div class="import-skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                  }
+                </div>
+              } @else if (batches().failed) {
+                <div class="company-empty-state">
+                  <span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+                  <h3>Import history unavailable</h3><p>Unable to retrieve the import history.</p>
+                  <button type="button" class="button button-secondary" (click)="loadBatches(1)">Retry</button>
+                </div>
+              } @else if (!batches().items.length) {
+                <div class="company-empty-state">
+                  <span class="material-symbols-rounded" aria-hidden="true">description</span>
+                  <h3>{{ batchSearch() || batchFilter() ? 'No matching imports' : 'No import history yet' }}</h3>
+                  <p>{{ batchSearch() || batchFilter() ? 'Try another file name or status.' : 'Upload an Excel file to add or update products.' }}</p>
+                  @if (batchSearch() || batchFilter()) {
+                    <button type="button" class="button button-secondary" (click)="clearBatchFilters()">Clear Filters</button>
+                  } @else if (canImport()) {
+                    <button type="button" class="button button-primary" (click)="openUpload()"><span class="material-symbols-rounded" aria-hidden="true">upload_file</span> New Import</button>
+                  }
+                </div>
+              } @else {
+                <div class="warehouse-table-scroll import-table-wrap" tabindex="0" role="region" aria-label="Scrollable import history table">
+                  <table class="warehouse-directory-table import-history-table">
+                    <thead><tr>
+                      <th scope="col">File Name</th><th scope="col">Uploaded</th><th scope="col">Import Mode</th>
+                      <th scope="col" class="import-number-cell">Total Rows</th><th scope="col" class="import-number-cell">Imported</th>
+                      <th scope="col">Status</th><th scope="col">Action</th>
+                    </tr></thead>
+                    <tbody>
+                      @for (batch of batches().items; track batch.id) {
+                        <tr>
+                          <td><div class="import-file-cell"><span class="material-symbols-rounded" aria-hidden="true">description</span><div class="product-name-cell"><strong class="product-name">{{ batch.originalFileName }}</strong></div></div></td>
+                          <td><div class="product-name-cell"><strong>{{ batch.uploadedAtUtc | date:'dd MMM yyyy' }}</strong><span class="product-description">{{ batch.uploadedAtUtc | date:'hh:mm a' }}</span></div></td>
+                          <td>{{ modeLabel(batch.importMode) }}</td>
+                          <td class="import-number-cell">{{ batch.totalRows | number:'1.0-0' }}</td>
+                          <td class="import-number-cell">{{ batch.succeededRows | number:'1.0-0' }}</td>
+                          <td><span class="status-badge" [attr.data-tone]="statusTone(batchStatus(batch.status))"><span class="status-dot" aria-hidden="true"></span>{{ batchLabel(batch.status) }}</span></td>
+                          <td><button type="button" class="button button-secondary import-table-action" (click)="openBatch(batch)" [attr.aria-label]="'View import ' + batch.originalFileName">View Details <span class="material-symbols-rounded" aria-hidden="true">chevron_right</span></button></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+
+              <div class="warehouse-directory-pagination">
+                <div class="warehouse-directory-count" aria-live="polite">
+                  @if (batches().loading) { Loading results... }
+                  @else if (batches().failed) { Results unavailable }
+                  @else { Showing {{ pageStart(batches()) }}–{{ pageEnd(batches()) }} of {{ batches().totalCount | number:'1.0-0' }} imports }
+                </div>
+                <div class="warehouse-directory-page-controls" role="group" aria-label="Import history pagination">
+                  <label for="import-batch-size">Rows per page</label>
+                  <select #batchSize id="import-batch-size" [value]="batches().pageSize" (change)="setBatchPageSize(batchSize.value)" [disabled]="batches().loading">
+                    @for (size of pageSizeOptions; track size) { <option [value]="size" [selected]="size === batches().pageSize">{{ size }}</option> }
+                  </select>
+                  <span class="pagination-page-info">Page {{ batches().pageNumber }} of {{ batches().totalPages || 1 }}</span>
+                  <button type="button" class="button button-secondary pagination-button" (click)="loadBatches(batches().pageNumber - 1)" [disabled]="batches().loading || batches().failed || batches().pageNumber <= 1">Previous</button>
+                  <button type="button" class="button button-secondary pagination-button" (click)="loadBatches(batches().pageNumber + 1)" [disabled]="batches().loading || batches().failed || batches().pageNumber >= batches().totalPages">Next</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        }
+      } @else if (canExport()) {
+        <!-- Product export -->
+        <section class="form-card import-export-card" aria-labelledby="export-products-title">
+          <div class="form-card-header">
+            <div><h2 id="export-products-title">Export Products</h2><p>{{ companyDisplayName() }} · Download your authorized product catalog in Excel format.</p></div>
+          </div>
+          <div class="import-export-body">
+            <div class="import-export-format">
+              <span class="material-symbols-rounded import-export-icon" aria-hidden="true">table_view</span>
+              <div><strong>Excel Workbook (.xlsx)</strong><p>Product names, master data, attributes, selling prices, codes and barcodes.</p></div>
+            </div>
+            @if (canViewCost()) {
+              <label class="import-check-field">
+                <input #costExport type="checkbox" [checked]="includeCostPrice()" (change)="changeCostPriceExport(costExport.checked)" [disabled]="isDownloading()" />
+                <span><strong>Include cost prices</strong><small>Only select this option if the export requires confidential cost information.</small></span>
+              </label>
+            }
+            <p class="import-field-help">Large catalogs are exported in separate files of up to {{ exportPageSize | number:'1.0-0' }} product variants to keep downloads manageable.</p>
+            <div class="import-export-actions">
+              <button type="button" class="button button-primary" (click)="exportProducts()" [disabled]="isDownloading() || exportCursor() === null">
+                @if (isDownloading()) { <span class="button-spinner" aria-hidden="true"></span> Preparing Excel... }
+                @else { <span class="material-symbols-rounded" aria-hidden="true">download</span> {{ exportFiles() ? 'Download Next File' : 'Download Products' }} }
+              </button>
+              @if (exportFiles() > 0) {
+                <button type="button" class="button button-secondary" (click)="resetExport()" [disabled]="isDownloading()">Start New Export</button>
+              }
+            </div>
+            @if (exportFiles() > 0) {
+              <div class="import-notice" role="status">
+                <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+                <span>{{ exportFiles() }} {{ exportFiles() === 1 ? 'file' : 'files' }} downloaded. {{ exportCursor() === null ? 'No further export file was reported.' : 'More products are available. Download the next file to continue.' }}</span>
+              </div>
+            }
+          </div>
+        </section>
+      }
+    }
+  </div>
+
+  <!-- Import dialogs -->
+  @if (hasCurrentAccess() && dialog()) {
+    <div class="confirmation-overlay">
+      <section class="confirmation-dialog import-dialog" [class.import-review-dialog]="dialog() === 'resolve'"
+        role="dialog" aria-modal="true" aria-labelledby="import-dialog-title"
+        cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="$event.preventDefault(); closeDialog()">
+        <header class="confirmation-header">
+          <div class="import-dialog-heading">
+            <span class="material-symbols-rounded import-dialog-icon" aria-hidden="true">{{ dialog() === 'upload' ? 'upload_file' : dialog() === 'confirm' ? 'playlist_add_check' : dialog() === 'cancel' ? 'cancel' : 'fact_check' }}</span>
+            <div>
+              <h2 id="import-dialog-title">{{ dialog() === 'upload' ? 'New Product Import' : dialog() === 'confirm' ? 'Confirm Product Import' : dialog() === 'cancel' ? 'Cancel Import' : 'Review Product' }}</h2>
+              <p>{{ companyDisplayName() }}</p>
+            </div>
+          </div>
+          <button type="button" class="confirmation-close" aria-label="Close dialog" (click)="closeDialog()" [disabled]="isSaving()"><span class="material-symbols-rounded" aria-hidden="true">close</span></button>
+        </header>
+        <form (submit)="$event.preventDefault(); dialog() === 'upload' ? upload() : dialog() === 'confirm' ? confirm() : dialog() === 'cancel' ? cancelBatch() : saveResolution()" novalidate>
+          <div class="confirmation-body import-dialog-body">
+            @if (dialog() === 'upload') {
+              <fieldset class="import-dialog-fields" [disabled]="isSaving()">
+                <legend class="visually-hidden">Upload Excel file</legend>
+                <div class="form-field">
+                  <label for="import-mode">Import Mode</label>
+                  <select #modeInput id="import-mode" [value]="uploadMode()" (change)="setImportMode(modeInput.value)">
+                    @for (mode of importModes; track mode.value) { <option [value]="mode.value" [selected]="uploadMode() === mode.value">{{ mode.label }}</option> }
+                  </select>
+                  @for (mode of importModes; track mode.value) {
+                    @if (mode.value === uploadMode()) { <span class="import-field-help">{{ mode.description }}</span> }
+                  }
+                </div>
+                <div class="import-file-drop" (dragover)="onFileDragOver($event)" (drop)="onFileDrop($event)">
+                  <span class="material-symbols-rounded import-drop-icon" aria-hidden="true">cloud_upload</span>
+                  <strong>Choose or drop your Excel file</strong>
+                  <span class="import-field-help">.xlsx files only · Maximum 25 MB · Up to 50,000 populated rows</span>
+                  <label for="import-excel-file" class="button button-secondary import-file-button">Choose Excel File</label>
+                  <input id="import-excel-file" type="file" class="import-file-input" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="chooseFile($event)" />
+                </div>
+                @if (selectedFile(); as file) {
+                  <div class="import-selected-file">
+                    <span class="material-symbols-rounded" aria-hidden="true">description</span>
+                    <div class="product-name-cell"><strong>{{ file.name }}</strong><span class="product-description">{{ fileSize(file.size) }}</span></div>
+                    <button type="button" class="button button-secondary" (click)="setFile(null)" aria-label="Remove selected file">Remove</button>
+                  </div>
+                }
+                <button type="button" class="button button-secondary import-template-link" (click)="downloadTemplate()" [disabled]="isDownloading()">
+                  <span class="material-symbols-rounded" aria-hidden="true">download</span> Download Blank Template
+                </button>
+              </fieldset>
+            } @else if (dialog() === 'confirm') {
+              @if (selectedBatch(); as batch) {
+                <p class="import-dialog-text">Confirm importing <strong>{{ batch.validRows | number:'1.0-0' }} ready rows</strong> from {{ batch.originalFileName }}.</p>
+                <div class="import-notice"><span class="material-symbols-rounded" aria-hidden="true">info</span><span>Products and prices will be created or updated according to the selected import mode. Processing runs in the background.</span></div>
+                @if (batch.invalidRows > 0) {
+                  <label class="import-check-field import-check-warning">
+                    <input #acceptInvalid type="checkbox" [checked]="acceptInvalidRows()" (change)="acceptInvalidRows.set(acceptInvalid.checked)" [disabled]="isSaving()" />
+                    <span><strong>Skip {{ batch.invalidRows | number:'1.0-0' }} rows that need correction</strong><small>Only the rows marked ready will be imported.</small></span>
+                  </label>
+                }
+              }
+            } @else if (dialog() === 'cancel') {
+              @if (selectedBatch(); as batch) {
+                <p class="import-dialog-text">Cancel the import of <strong>{{ batch.originalFileName }}</strong>?</p>
+                <p class="import-field-help">The batch will be marked cancelled. To import this file later, create a new import.</p>
+              }
+            } @else {
+              @if (reviewingRow(); as row) {
+              <div class="import-row-context">
+                <div class="product-name-cell"><strong class="product-name">{{ row.sourceProductName || 'Unnamed product' }}</strong><span class="product-description">Excel row {{ row.rowNumber }}</span></div>
+                <span class="status-badge" [attr.data-tone]="statusTone(rowStatus(row.status))">{{ rowLabel(row.status) }}</span>
+              </div>
+              @if (row.errorMessage) { <div class="import-notice import-notice-warning"><span class="material-symbols-rounded" aria-hidden="true">info</span><span>{{ row.errorMessage }}</span></div> }
+              <fieldset class="import-dialog-fields" [disabled]="isSaving()">
+                <legend class="visually-hidden">Review decision</legend>
+                <div class="form-field">
+                  <label for="review-action">What would you like to do?</label>
+                  <select #reviewActionInput id="review-action" [value]="reviewAction()" (change)="reviewActionInput.value === 'match' ? setReviewAction('match') : reviewActionInput.value === 'create' ? setReviewAction('create') : setReviewAction('exclude')">
+                    @if (rowStatus(row.status) === 'RequiresReview') {
+                      <option value="match" [selected]="reviewAction() === 'match'">Match an existing product</option>
+                      @if (canChooseNewProduct()) { <option value="create" [selected]="reviewAction() === 'create'">Create a new product</option> }
+                    }
+                    <option value="exclude" [selected]="reviewAction() === 'exclude'">Exclude this row</option>
+                  </select>
+                </div>
+                @if (reviewAction() === 'match') {
+                  <div class="import-lookup-section">
+                    <div class="form-field">
+                      <label for="import-product-lookup">Find Product</label>
+                      <div class="product-search-input-wrap">
+                        <span class="material-symbols-rounded product-search-leading-icon" aria-hidden="true">search</span>
+                        <input #productLookupInput id="import-product-lookup" type="search" class="product-search-input" [value]="productSearch()" (input)="onProductSearch(productLookupInput.value)" maxlength="200" placeholder="Search by product name" autocomplete="off" />
+                      </div>
+                    </div>
+                    @if (productLookup().loading) { <p class="import-inline-state" role="status"><span class="button-spinner" aria-hidden="true"></span> Searching products...</p> }
+                    @else if (productLookup().failed) { <button type="button" class="button button-secondary" (click)="loadProducts(1)">Retry Product Search</button> }
+                    @else if (!productLookup().items.length) { <p class="import-field-help">No matching products. Try a shorter product name.</p> }
+                    @else {
+                      <div class="import-lookup-results" aria-label="Product search results">
+                        @for (product of productLookup().items; track product.id) {
+                          <button type="button" class="import-lookup-option" [class.is-selected]="selectedProduct()?.id === product.id" [attr.aria-pressed]="selectedProduct()?.id === product.id" (click)="chooseProduct(product)">
+                            <span class="product-name-cell"><strong>{{ product.name }}</strong><span class="product-description">{{ product.description || product.code }}</span></span>
+                            <span class="material-symbols-rounded" aria-hidden="true">{{ selectedProduct()?.id === product.id ? 'check_circle' : 'radio_button_unchecked' }}</span>
+                          </button>
+                        }
+                      </div>
+                      <div class="import-lookup-pagination"><span>Page {{ productLookup().pageNumber }} of {{ productLookup().totalPages || 1 }}</span>
+                        <button type="button" class="button button-secondary pagination-button" (click)="loadProducts(productLookup().pageNumber - 1)" [disabled]="productLookup().pageNumber <= 1">Previous</button>
+                        <button type="button" class="button button-secondary pagination-button" (click)="loadProducts(productLookup().pageNumber + 1)" [disabled]="productLookup().pageNumber >= productLookup().totalPages">Next</button>
+                      </div>
+                    }
+                    @if (selectedProduct(); as product) {
+                      <div class="import-selected-product"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span><strong>Selected: {{ product.name }}</strong><span class="product-description">{{ product.code }}</span></div>
+                      <div class="form-field">
+                        <label for="import-variant-lookup">Choose Variant (if needed)</label>
+                        <input #variantLookupInput id="import-variant-lookup" type="search" [value]="variantSearch()" (input)="onVariantSearch(variantLookupInput.value)" maxlength="100" placeholder="Search SKU if known" autocomplete="off" />
+                      </div>
+                      <button type="button" class="import-lookup-option" [class.is-selected]="selectedVariant() === null" [attr.aria-pressed]="selectedVariant() === null" (click)="chooseVariant(null)">
+                        <span class="product-name-cell"><strong>Match using Excel details</strong><span class="product-description">Use the file's attributes, barcode or SKU to match a variant automatically.</span></span>
+                        <span class="material-symbols-rounded" aria-hidden="true">{{ selectedVariant() === null ? 'check_circle' : 'radio_button_unchecked' }}</span>
+                      </button>
+                      @if (variantLookup().loading) { <p class="import-inline-state" role="status"><span class="button-spinner" aria-hidden="true"></span> Loading variants...</p> }
+                      @else if (variantLookup().failed) { <button type="button" class="button button-secondary" (click)="loadVariants(1)">Retry Variant Search</button> }
+                      @else if (variantLookup().items.length) {
+                        <div class="import-lookup-results" aria-label="Product variants">
+                          @for (variant of variantLookup().items; track variant.id) {
+                            <button type="button" class="import-lookup-option" [class.is-selected]="selectedVariant()?.id === variant.id" [attr.aria-pressed]="selectedVariant()?.id === variant.id" (click)="chooseVariant(variant)">
+                              <span class="product-name-cell"><strong>{{ variant.sku }}</strong><span class="product-description">Selling price: {{ variant.sellingPrice | number:'1.2-4' }} BDT</span></span>
+                              <span class="material-symbols-rounded" aria-hidden="true">{{ selectedVariant()?.id === variant.id ? 'check_circle' : 'radio_button_unchecked' }}</span>
+                            </button>
+                          }
+                        </div>
+                        <div class="import-lookup-pagination"><span>Page {{ variantLookup().pageNumber }} of {{ variantLookup().totalPages || 1 }}</span>
+                          <button type="button" class="button button-secondary pagination-button" (click)="loadVariants(variantLookup().pageNumber - 1)" [disabled]="variantLookup().pageNumber <= 1">Previous</button>
+                          <button type="button" class="button button-secondary pagination-button" (click)="loadVariants(variantLookup().pageNumber + 1)" [disabled]="variantLookup().pageNumber >= variantLookup().totalPages">Next</button>
+                        </div>
+                      } @else { <p class="import-field-help">No active variants found for this search.</p> }
+                    }
+                  </div>
+                } @else if (reviewAction() === 'create') {
+                  <div class="import-notice"><span class="material-symbols-rounded" aria-hidden="true">info</span><span>The system will validate the Excel row as a new product and prevent duplicate identifiers.</span></div>
+                } @else {
+                  <div class="import-notice import-notice-warning"><span class="material-symbols-rounded" aria-hidden="true">info</span><span>This row will not be imported. The reason will be recorded for review.</span></div>
+                }
+                <div class="form-field">
+                  <label for="import-review-reason">Reason <span class="required">*</span></label>
+                  <textarea #reasonInput id="import-review-reason" rows="3" maxlength="500" [value]="reviewReason()" (input)="reviewReason.set(reasonInput.value)" placeholder="Briefly explain your decision" required></textarea>
+                  <span class="import-field-help">{{ reviewReason().length }}/500 characters</span>
+                </div>
+              </fieldset>
+              }
+            }
+            @if (dialogError()) { <div class="import-notice import-notice-warning" role="alert"><span class="material-symbols-rounded" aria-hidden="true">error_outline</span><span>{{ dialogError() }}</span></div> }
+          </div>
+          <footer class="confirmation-actions">
+            <button type="button" class="button button-secondary" (click)="closeDialog()" [disabled]="isSaving()" cdkFocusInitial>{{ dialog() === 'cancel' ? 'Keep Import' : 'Close' }}</button>
+            <button type="submit" class="button button-primary" [class.import-destructive-submit]="dialog() === 'cancel'"
+              [disabled]="isSaving() || (dialog() === 'upload' && !selectedFile()) || (dialog() === 'confirm' && (!canConfirmBatch() || ((selectedBatch()?.invalidRows ?? 0) > 0 && !acceptInvalidRows()))) || (dialog() === 'cancel' && !canCancelBatch()) || (dialog() === 'resolve' && !canSaveResolution())">
+              @if (isSaving()) { <span class="button-spinner" aria-hidden="true"></span> Working... }
+              @else { {{ dialog() === 'upload' ? 'Upload File' : dialog() === 'confirm' ? 'Confirm Import' : dialog() === 'cancel' ? 'Cancel Import' : 'Save Review' }} }
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+</section>

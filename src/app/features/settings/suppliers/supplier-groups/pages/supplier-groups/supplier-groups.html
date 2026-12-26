@@ -1,0 +1,737 @@
+<section class="company-profile-page warehouse-management-page product-categories-page supplier-groups-page">
+
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="page-heading">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Settings</span>
+        <span class="breadcrumb-separator">/</span>
+        <span>Suppliers</span>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">Supplier Groups</span>
+      </nav>
+
+      <h1>Supplier Groups</h1>
+      <p>
+        Organize suppliers into groups for easier purchasing and reporting.
+      </p>
+    </div>
+
+    <div class="page-actions page-header-actions">
+      <button
+        type="button"
+        class="button button-secondary"
+        (click)="refreshDirectory()"
+        [disabled]="!canView() || isLoadingGroups() || companyId() === null"
+      >
+        <span class="material-symbols-rounded" aria-hidden="true">
+          refresh
+        </span>
+        Refresh
+      </button>
+
+      @if (canCreate()) {
+        <button
+          type="button"
+          class="button button-primary company-add-button"
+          (click)="openCreateGroup()"
+          [disabled]="isCreating() || isUpdating() || isChangingStatus() || companyId() === null"
+        >
+          <span
+            class="material-symbols-rounded company-add-icon"
+            aria-hidden="true"
+          >
+            add
+          </span>
+          <span class="company-add-label">New Supplier Group</span>
+        </button>
+      }
+    </div>
+  </header>
+
+  <!-- Workspace / Authorization States -->
+  @if (companyId() === null) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">
+        business
+      </span>
+      <div>
+        <h2>Company selection required</h2>
+        <p>Select a company to manage its supplier groups.</p>
+      </div>
+    </div>
+  } @else if (!canView()) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">
+        lock
+      </span>
+      <div>
+        <h2>Groups unavailable</h2>
+        <p>
+          You do not have permission to view supplier groups.
+        </p>
+      </div>
+    </div>
+  } @else {
+
+    <!-- Directory / Details Navigation -->
+    <nav class="company-view-switch" aria-label="Group views">
+      <button
+        type="button"
+        [class.is-active]="activeView() === 'directory'"
+        [attr.aria-current]="activeView() === 'directory' ? 'page' : null"
+        (click)="showDirectory()"
+      >
+        <span class="material-symbols-rounded" aria-hidden="true">
+          view_list
+        </span>
+        Directory
+      </button>
+
+      <button
+        type="button"
+        [class.is-active]="activeView() === 'details'"
+        [disabled]="selectedGroup() === null || isCreating() || isUpdating() || isChangingStatus()"
+        [attr.aria-current]="activeView() === 'details' ? 'page' : null"
+        (click)="showDetails()"
+      >
+        <span class="material-symbols-rounded" aria-hidden="true">
+          groups
+        </span>
+        Details
+      </button>
+    </nav>
+
+    @if (activeView() === 'directory') {
+
+      <!-- Group Directory -->
+      <section
+        class="form-card company-directory"
+        aria-labelledby="group-directory-heading"
+      >
+        <div class="form-card-header">
+          <div>
+            <h2 id="group-directory-heading">Supplier groups</h2>
+            <p>
+              Organize and maintain supplier groups for the selected company.
+            </p>
+          </div>
+        </div>
+
+        <!-- Create group -->
+        @if (isCreateOpen()) {
+          <div class="company-create-panel">
+            <form
+              class="company-create-form"
+              [formGroup]="createForm"
+              (ngSubmit)="createGroup()"
+            >
+              <div class="company-create-heading">
+                <div>
+                  <h3>New supplier group</h3>
+                  <p>
+                    Enter a name for the group.
+                  </p>
+                </div>
+
+              </div>
+
+              @if (createError()) {
+                <div class="alert alert-error" role="alert">
+                  <span class="alert-icon">!</span>
+                  <div class="alert-content">
+                    {{ createError() }}
+                  </div>
+                </div>
+              }
+
+              <div class="company-auto-code-note">
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true"
+                >
+                  info
+                </span>
+                <span>
+                  <strong>Automatic group code</strong>
+                  <small>
+                    A unique code will be assigned when you save.
+                  </small>
+                </span>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="group-create-name">
+                    Group name <span class="required">*</span>
+                  </label>
+
+                  <input
+                    id="group-create-name"
+                    type="text"
+                    maxlength="200"
+                    formControlName="name"
+                    autocomplete="off"
+                    placeholder="e.g. Local Distributor"
+                    [attr.aria-invalid]="createForm.controls.name.invalid && createForm.controls.name.touched"
+                  />
+
+                  @if (
+                    createForm.controls.name.invalid &&
+                    createForm.controls.name.touched
+                  ) {
+                    <span class="field-error">
+                      Enter a group name (maximum 200 characters).
+                    </span>
+                  }
+                </div>
+              </div>
+
+              <div class="company-create-actions">
+                <button
+                  type="button"
+                  class="button button-secondary"
+                  (click)="cancelCreateGroup()"
+                  [disabled]="isCreating()"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  class="button button-primary"
+                  [disabled]="isCreating() || createForm.invalid"
+                >
+                  @if (isCreating()) {
+                    <span
+                      class="button-spinner"
+                      aria-hidden="true"
+                    ></span>
+                  }
+                  Create group
+                </button>
+              </div>
+            </form>
+          </div>
+        }
+
+        <div class="warehouse-directory-body">
+
+          <!-- Search and Filters -->
+          <div class="warehouse-directory-toolbar">
+            <form
+              class="category-search-fields"
+              (submit)="$event.preventDefault(); searchGroups(codeSearch.value, nameSearch.value)"
+            >
+              <div class="form-field">
+                <label for="group-search-name">Group name</label>
+                <input
+                  #nameSearch
+                  id="group-search-name"
+                  type="search"
+                  [value]="searchName()"
+                  placeholder="Search by group name"
+                />
+              </div>
+
+              <div class="form-field">
+                <label for="group-search-code">Group code</label>
+                <input
+                  #codeSearch
+                  id="group-search-code"
+                  type="search"
+                  [value]="searchCode()"
+                  placeholder="Search by code"
+                />
+              </div>
+
+              <button
+                class="button button-primary"
+                type="submit"
+                [disabled]="isLoadingGroups()"
+              >
+                <span
+                  class="material-symbols-rounded"
+                  aria-hidden="true"
+                >
+                  search
+                </span>
+                Search
+              </button>
+            </form>
+
+            <div class="category-filter-fields">
+              <div class="form-field">
+                <label for="group-filter-status">Status</label>
+                <select
+                  #statusFilter
+                  id="group-filter-status"
+                  [value]="selectedIsActive() === null ? 'all' : (selectedIsActive() ? 'true' : 'false')"
+                  (change)="filterByStatus(statusFilter.value === 'all' ? null : statusFilter.value === 'true')"
+                >
+                  <option value="all">All statuses</option>
+                  <option value="true">Active</option>
+                  <option value="false">Inactive</option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label for="group-sort">Sort by</label>
+                <select
+                  #sortField
+                  id="group-sort"
+                  [value]="sortBy()"
+                  (change)="changeSorting(sortField.value, sortDirection())"
+                >
+                  <option value="name">Name</option>
+                  <option value="code">Code</option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label for="group-sort-direction">Direction</label>
+                <select
+                  #sortOrder
+                  id="group-sort-direction"
+                  [value]="sortDirection()"
+                  (change)="changeSorting(sortBy(), sortOrder.value === 'desc' ? 'desc' : 'asc')"
+                >
+                  <option value="asc">Ascending</option>
+                  <option value="desc">Descending</option>
+                </select>
+              </div>
+
+              <div class="warehouse-directory-actions">
+                <button
+                  type="button"
+                  class="button button-secondary"
+                  (click)="clearFilters(); codeSearch.value = ''; nameSearch.value = ''"
+                >
+                  Clear filters
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Directory Error -->
+          @if (directoryError()) {
+            <div class="alert alert-error" role="alert">
+              <span class="alert-icon">!</span>
+              <div class="alert-content">
+                <strong>Unable to load groups</strong>
+                {{ directoryError() }}
+                <button type="button" class="button button-secondary group-retry" (click)="loadGroups()">Retry</button>
+              </div>
+            </div>
+          }
+
+          <!-- Directory Results -->
+          @if (isLoadingGroups()) {
+            <div class="group-skeleton" role="status" aria-label="Loading supplier groups">
+              <span class="group-visually-hidden">Loading supplier groups</span>
+              @for (row of [1, 2, 3, 4, 5]; track row) {
+                <div class="group-skeleton-row" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+              }
+            </div>
+          } @else if (!directoryError() && groups().length === 0) {
+            <div class="company-empty-state">
+              <span
+                class="material-symbols-rounded"
+                aria-hidden="true"
+              >
+                groups
+              </span>
+              <strong>{{ searchName() || searchCode() || selectedIsActive() !== null ? 'No matching groups' : 'No supplier groups yet' }}</strong>
+              @if (searchName() || searchCode() || selectedIsActive() !== null) {
+                <p>Try a different search or clear the filters.</p>
+                <button type="button" class="button button-secondary" (click)="clearFilters()">Clear filters</button>
+              } @else {
+                <p>Create a group to organize your suppliers.</p>
+                @if (canCreate() && !isCreateOpen()) {
+                  <button type="button" class="button button-primary" (click)="openCreateGroup()">New Supplier Group</button>
+                }
+              }
+            </div>
+          } @else if (!directoryError()) {
+            <div class="warehouse-table-scroll">
+              <table class="warehouse-directory-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Group name</th>
+                    <th scope="col">Code</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  @for (group of groups(); track group.id) {
+                    <tr>
+                      <td>
+                        <strong>{{ group.name }}</strong>
+                      </td>
+
+                      <td class="group-code-cell">{{ group.code }}</td>
+
+                      <td>
+                        <span
+                          class="status-badge"
+                          [class.status-active]="group.isActive"
+                          [class.status-inactive]="!group.isActive"
+                        >
+                          <span class="status-dot"></span>
+                          {{ group.isActive ? 'Active' : 'Inactive' }}
+                        </span>
+                      </td>
+
+                      <td>
+                        <button
+                          type="button"
+                          class="button button-secondary category-row-action"
+                          (click)="viewGroup(group.id)"
+                          [disabled]="isCreating() || isUpdating() || isChangingStatus()"
+                        >
+                          View details
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          <!-- Pagination -->
+          <div class="warehouse-directory-pagination">
+            <div class="warehouse-directory-count">
+              {{ totalCount() }}
+              {{ totalCount() === 1 ? 'group' : 'groups' }}
+            </div>
+
+            <div class="warehouse-directory-page-controls">
+              <label for="group-page-size">Rows per page</label>
+
+              <select
+                #pageSizeSelect
+                id="group-page-size"
+                [value]="pageSize()"
+                (change)="changePageSize(+pageSizeSelect.value)"
+              >
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+
+              <span>
+                Page {{ pageNumber() }} of {{ totalPages() || 1 }}
+              </span>
+
+              <button
+                type="button"
+                class="button button-secondary"
+                (click)="previousPage()"
+                [disabled]="!hasPreviousPage() || isLoadingGroups()"
+              >
+                Previous
+              </button>
+
+              <button
+                type="button"
+                class="button button-secondary"
+                (click)="nextPage()"
+                [disabled]="!hasNextPage() || isLoadingGroups()"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    } @else {
+
+      <!-- Details Toolbar -->
+      <div class="profile-toolbar">
+        <button
+          type="button"
+          class="back-link"
+          (click)="showDirectory()"
+        >
+          <span
+            class="material-symbols-rounded"
+            aria-hidden="true"
+          >
+            arrow_back
+          </span>
+          Back to directory
+        </button>
+
+      </div>
+
+      <!-- Details Loading -->
+      @if (isLoadingGroupDetails()) {
+        <div class="state-card" role="status">
+          <span
+            class="button-spinner"
+            aria-hidden="true"
+          ></span>
+          <div>
+            <h2>Loading group</h2>
+            <p>Retrieving the latest group information.</p>
+          </div>
+        </div>
+      }
+
+      <!-- Details Error -->
+      @if (groupDetailsError()) {
+        <div class="alert alert-error" role="alert">
+          <span class="alert-icon">!</span>
+          <div class="alert-content">
+            {{ groupDetailsError() }}
+            <button type="button" class="button button-secondary group-retry" (click)="refreshGroupDetails()">Retry</button>
+          </div>
+        </div>
+      }
+
+      @if (selectedGroup(); as group) {
+
+        <!-- Group Summary -->
+        <section class="organization-summary">
+          <div class="company-avatar">
+            <span
+              class="material-symbols-rounded"
+              aria-hidden="true"
+            >
+              groups
+            </span>
+          </div>
+
+          <div class="company-summary-content">
+            <div class="company-summary-heading">
+              <h2>{{ group.name }}</h2>
+
+              <span
+                class="status-badge"
+                [class.status-active]="group.isActive"
+                [class.status-inactive]="!group.isActive"
+              >
+                <span class="status-dot"></span>
+                {{ group.isActive ? 'Active' : 'Inactive' }}
+              </span>
+            </div>
+
+            <div class="company-meta">
+              <span>
+                Code: <strong>{{ group.code }}</strong>
+              </span>
+
+            </div>
+          </div>
+        </section>
+
+        <!-- Group Details Card -->
+        <section
+          class="form-card"
+          aria-labelledby="group-details-heading"
+        >
+          <div class="form-card-header">
+            <div>
+              <h2 id="group-details-heading">Group details</h2>
+              <p>
+                Manage group name and availability.
+              </p>
+            </div>
+
+            <div class="category-detail-actions">
+              <button
+                type="button"
+                class="button button-secondary"
+                (click)="refreshGroupDetails()"
+                [disabled]="isUpdating() || isChangingStatus() || isLoadingGroupDetails()"
+              >
+                Refresh
+              </button>
+
+              @if (!isEditOpen() && group.isActive && canDeactivate()) {
+                <button type="button" class="button button-secondary group-status-action"
+                  (click)="openStatusConfirmation(false, statusDialog)"
+                  [disabled]="isChangingStatus() || isUpdating() || isLoadingGroupDetails()">
+                  @if (isChangingStatus()) {
+                    <span class="button-spinner" aria-hidden="true"></span>
+                  }
+                  Deactivate
+                </button>
+              }
+
+              @if (!isEditOpen() && !group.isActive && canActivate()) {
+                <button type="button" class="button button-primary group-status-action"
+                  (click)="openStatusConfirmation(true, statusDialog)"
+                  [disabled]="isChangingStatus() || isUpdating() || isLoadingGroupDetails()">
+                  @if (isChangingStatus()) {
+                    <span class="button-spinner" aria-hidden="true"></span>
+                  }
+                  Activate
+                </button>
+              }
+
+              @if (canUpdate() && !isEditOpen()) {
+                <button
+                  type="button"
+                  class="button button-primary"
+                  (click)="openEditGroup()"
+                  [disabled]="isUpdating() || isChangingStatus() || isLoadingGroupDetails()"
+                >
+                  Edit group
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="form-card-body">
+
+            @if (statusError()) {
+              <div class="alert alert-error" role="alert">
+                <span class="alert-icon">!</span>
+                <div class="alert-content">{{ statusError() }}</div>
+              </div>
+            }
+
+            @if (isEditOpen()) {
+
+              <!-- Edit Form -->
+              <form
+                [formGroup]="editForm"
+                (ngSubmit)="updateGroup()"
+              >
+                @if (updateError()) {
+                  <div class="alert alert-error" role="alert">
+                    <span class="alert-icon">!</span>
+                    <div class="alert-content">
+                      {{ updateError() }}
+                    </div>
+                  </div>
+                }
+
+                <div class="form-grid">
+                  <div class="form-field">
+                    <label for="group-edit-name">
+                      Group name
+                      <span class="required">*</span>
+                    </label>
+
+                    <input
+                      id="group-edit-name"
+                      type="text"
+                      maxlength="200"
+                      formControlName="name"
+                      autocomplete="off"
+                      [attr.aria-invalid]="editForm.controls.name.invalid && editForm.controls.name.touched"
+                    />
+
+                    @if (
+                      editForm.controls.name.invalid &&
+                      editForm.controls.name.touched
+                    ) {
+                      <span class="field-error">
+                        Enter a group name (maximum 200 characters).
+                      </span>
+                    }
+                  </div>
+                </div>
+
+                <div class="company-create-actions">
+                  <button
+                    type="button"
+                    class="button button-secondary"
+                    (click)="closeEditGroup()"
+                    [disabled]="isUpdating()"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    class="button button-primary"
+                    [disabled]="isUpdating() || editForm.invalid"
+                  >
+                    @if (isUpdating()) {
+                      <span
+                        class="button-spinner"
+                        aria-hidden="true"
+                      ></span>
+                    }
+                    Save changes
+                  </button>
+                </div>
+              </form>
+
+            } @else {
+
+              <!-- Readonly Details -->
+              <div class="form-grid">
+                <div class="form-field">
+                  <label>Group code</label>
+                  <div class="warehouse-readonly-value">
+                    {{ group.code }}
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label>Group name</label>
+                  <div class="warehouse-readonly-value">
+                    {{ group.name }}
+                  </div>
+                </div>
+
+                <div class="form-field">
+                  <label>Status</label>
+                  <div class="warehouse-readonly-value">
+                    {{ group.isActive ? 'Active' : 'Inactive' }}
+                  </div>
+                </div>
+
+
+              </div>
+
+            }
+          </div>
+        </section>
+
+        <dialog #statusDialog class="group-confirmation-dialog"
+          aria-labelledby="group-confirm-title" aria-describedby="group-confirm-description"
+          (close)="pendingStatus.set(null)">
+          <header class="group-confirmation-header">
+            <span class="group-confirmation-icon material-symbols-rounded" aria-hidden="true">
+              {{ pendingStatus()?.isActive ? 'check_circle' : 'block' }}
+            </span>
+            <h2 id="group-confirm-title">{{ pendingStatus()?.isActive ? 'Activate supplier group' : 'Deactivate supplier group' }}</h2>
+          </header>
+          <div class="group-confirmation-body">
+            <p id="group-confirm-description">
+              {{ pendingStatus()?.isActive ? 'Activate' : 'Deactivate' }} <strong>{{ group.name }}</strong>?
+            </p>
+            @if (pendingStatus()?.isActive) {
+              <p>This group will be available when assigning groups to suppliers.</p>
+            } @else {
+              <p>New suppliers will not be able to use this group. Existing supplier information will remain unchanged.</p>
+            }
+          </div>
+          <footer class="group-confirmation-actions">
+            <button type="button" class="button button-secondary" autofocus
+              (click)="closeStatusConfirmation(statusDialog)">Cancel</button>
+            <button type="button" class="button button-primary"
+              [class.group-button-danger]="!pendingStatus()?.isActive"
+              [disabled]="pendingStatus() === null"
+              (click)="confirmStatusChange(statusDialog)">
+              {{ pendingStatus()?.isActive ? 'Activate' : 'Deactivate' }}
+            </button>
+          </footer>
+        </dialog>
+      }
+    }
+  }
+</section>

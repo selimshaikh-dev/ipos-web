@@ -1,0 +1,475 @@
+<section class="company-profile-page product-catalog-page branch-product-availability-page">
+  <div class="page-shell" [attr.inert]="confirmation() ? '' : null">
+
+    <header class="page-header">
+      <div class="page-heading">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <span>Settings</span>
+          <span class="breadcrumb-separator" aria-hidden="true">/</span>
+          <span>Catalog</span>
+          <span class="breadcrumb-separator" aria-hidden="true">/</span>
+          <span aria-current="page">Branch Product Availability</span>
+        </nav>
+        <h1>Branch Product Availability</h1>
+        <p class="page-description">
+          Choose which products are available for sale at each branch.
+        </p>
+      </div>
+      @if (hasCurrentAccess() && canViewBranches()) {
+        <div class="page-actions">
+          <button type="button" class="button button-secondary" (click)="refresh()"
+            [disabled]="branchesLoading() || directory().loading || interactionLocked()">
+            <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+            Refresh
+          </button>
+        </div>
+      }
+    </header>
+
+    @if (companyId() === null) {
+      <div class="state-card">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">domain</span>
+        <h2>Select a company</h2>
+        <p>Select a company workspace to manage its branch products.</p>
+      </div>
+    } @else if (permissionStatus() === 'error') {
+      <div class="state-card">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">lock_reset</span>
+        <h2>Company access unavailable</h2>
+        <button type="button" class="button button-secondary" (click)="refreshPermissions()">Retry</button>
+      </div>
+    } @else if (permissionStatus() === 'ready' && (!canView() || !canViewBranches())) {
+      <div class="state-card">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">lock</span>
+        <h2>Access restricted</h2>
+        <p>You need permission to view branch product availability and branches.</p>
+      </div>
+    } @else if (!hasCurrentAccess()) {
+      <div class="state-card" role="status">
+        <span class="button-spinner" aria-hidden="true"></span>
+        <p>Checking company access...</p>
+      </div>
+    } @else {
+
+      <section class="form-card company-directory" aria-labelledby="availability-directory-title">
+        <div class="form-card-header">
+          <div>
+            <h2 id="availability-directory-title">Branch Products</h2>
+            <p>{{ companyDisplayName() }}@if (selectedBranch(); as branch) { · {{ branch.name }} }</p>
+          </div>
+          @if (selectedBranch() && !directory().loading && !directory().failed) {
+            <div class="directory-summary" aria-live="polite">
+              <span class="directory-summary-value">{{ directory().totalCount | number:'1.0-0' }}</span>
+              <span class="directory-summary-label">Matching products</span>
+            </div>
+          }
+        </div>
+
+        <div class="warehouse-directory-body">
+
+          <!-- Branch selection does not change the active workspace. -->
+          <div class="availability-branch-bar">
+            <div class="form-field availability-branch-field">
+              <label for="availability-branch">Branch</label>
+              <select #branchSelect id="availability-branch"
+                [value]="selectedBranchId() ?? ''"
+                (change)="changeBranch(branchSelect.value)"
+                [disabled]="branchesLoading() || branchesFailed() || branches().length === 0 || interactionLocked()">
+                <option value="" [selected]="selectedBranchId() === null">Select a branch</option>
+                @for (branch of branches(); track branch.id) {
+                  <option [value]="branch.id" [selected]="selectedBranchId() === branch.id">
+                    {{ branch.name }}{{ branch.isHeadOffice ? ' (Head Office)' : '' }}
+                  </option>
+                }
+              </select>
+            </div>
+          </div>
+
+          @if (branchesLoading()) {
+            <div class="availability-state" role="status">
+              <span class="button-spinner" aria-hidden="true"></span>
+              <p>Loading branches...</p>
+            </div>
+          } @else if (branchesFailed()) {
+            <div class="availability-state" role="alert">
+              <span class="material-symbols-rounded availability-state-icon" aria-hidden="true">error</span>
+              <h3>Unable to load branches</h3>
+              <p>Please try again.</p>
+              <button type="button" class="button button-secondary" (click)="loadBranches()">Retry</button>
+            </div>
+          } @else if (branches().length === 0) {
+            <div class="availability-state">
+              <span class="material-symbols-rounded availability-state-icon" aria-hidden="true">storefront</span>
+              <h3>No active branches</h3>
+              <p>Activate a branch in Branch Management to manage product availability.</p>
+            </div>
+          } @else if (!selectedBranch()) {
+            <div class="availability-state">
+              <span class="material-symbols-rounded availability-state-icon" aria-hidden="true">storefront</span>
+              <h3>Select a branch to get started</h3>
+              <p>Choose a branch above to view and manage its products.</p>
+            </div>
+          } @else {
+
+            <!-- Search and filters -->
+            <form class="warehouse-directory-toolbar availability-directory-toolbar"
+              role="search" aria-label="Search branch products"
+              (submit)="$event.preventDefault(); search()">
+
+              <div class="form-field product-unified-search">
+                <label for="availability-search">Search Products</label>
+                <div class="product-search-input-wrap">
+                  <span class="material-symbols-rounded product-search-leading-icon" aria-hidden="true">search</span>
+                  <input #productSearch id="availability-search" type="search" class="product-search-input"
+                    [value]="searchTerm()" (input)="onSearchInput(productSearch.value)"
+                    maxlength="200" placeholder="Search by product name, SKU or barcode"
+                    autocomplete="off" spellcheck="false" [disabled]="interactionLocked()" />
+                </div>
+              </div>
+
+              <div class="form-field availability-status-filter">
+                <label for="availability-filter">Branch Availability</label>
+                <select #availabilityFilter id="availability-filter"
+                  [value]="selectedIsBranchAvailable() === null ? 'all' : selectedIsBranchAvailable() ? 'available' : 'unavailable'"
+                  (change)="filterByAvailability(availabilityFilter.value)" [disabled]="interactionLocked()">
+                  <option value="all">All products</option>
+                  <option value="available">Enabled</option>
+                  <option value="unavailable">Disabled</option>
+                </select>
+              </div>
+
+              <div class="form-field availability-status-filter">
+                <label for="availability-master-status">Product Status</label>
+                <select #masterStatus id="availability-master-status"
+                  [value]="selectedIsActive() === null ? 'all' : selectedIsActive() ? 'active' : 'inactive'"
+                  (change)="filterByStatus(masterStatus.value)" [disabled]="interactionLocked()">
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="all">All statuses</option>
+                </select>
+              </div>
+
+              <div class="warehouse-directory-actions">
+                <button type="submit" class="button button-primary" [disabled]="interactionLocked()">
+                  <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                  Search
+                </button>
+                @if (canViewCategories() || canViewBrands() || canViewUnits()) {
+                  <button type="button" class="button button-secondary"
+                    [class.filter-active]="filtersOpen() || selectedCategory() !== null || selectedBrand() !== null || selectedUnit() !== null"
+                    aria-controls="availability-advanced-filters" [attr.aria-expanded]="filtersOpen()"
+                    (click)="toggleFilters()" [disabled]="interactionLocked()">
+                    <span class="material-symbols-rounded" aria-hidden="true">filter_list</span>
+                    Filters
+                  </button>
+                }
+                <button type="button" class="button button-secondary" (click)="clearFilters()" [disabled]="interactionLocked()">
+                  <span class="material-symbols-rounded" aria-hidden="true">filter_alt_off</span>
+                  Clear Filters
+                </button>
+              </div>
+            </form>
+
+            @if (selectedCategory() || selectedBrand() || selectedUnit()) {
+              <div class="availability-selected-filters" aria-label="Applied filters">
+                @for (type of lookupTypes; track type) {
+                  @if (selectedLookup(type)(); as option) {
+                    <button type="button" class="availability-filter-chip" (click)="clearLookup(type)"
+                      [disabled]="interactionLocked()" [attr.aria-label]="'Remove ' + lookupLabel(type) + ' filter: ' + option.name">
+                      {{ lookupLabel(type) }}: {{ option.name }}
+                      <span class="material-symbols-rounded" aria-hidden="true">close</span>
+                    </button>
+                  }
+                }
+              </div>
+            }
+
+            @if (filtersOpen()) {
+              <div class="availability-advanced-filters" id="availability-advanced-filters">
+                @for (type of lookupTypes; track type) {
+                  @if (canViewLookup(type)) {
+                    @let lookup = lookupState(type)();
+                    @let selected = selectedLookup(type)();
+                    <section class="availability-lookup-field" [attr.aria-label]="lookupLabel(type) + ' filter'">
+                      <form class="availability-lookup-search form-field"
+                        (submit)="$event.preventDefault(); loadLookup(type, 1)">
+                        <label [for]="'availability-' + type + '-search'">Find {{ lookupLabel(type) }}</label>
+                        <div class="availability-lookup-search-row">
+                          <input #lookupSearch [id]="'availability-' + type + '-search'" type="search"
+                            [value]="lookup.search" (input)="onLookupSearch(type, lookupSearch.value)"
+                            maxlength="200" placeholder="Search by name" autocomplete="off" [disabled]="interactionLocked()" />
+                          <button type="submit" class="button button-secondary"
+                            [disabled]="lookup.loading || interactionLocked()">Search</button>
+                        </div>
+                      </form>
+                      <div class="form-field">
+                        <label [for]="'availability-' + type + '-select'">{{ lookupLabel(type) }}</label>
+                        <select #lookupSelect [id]="'availability-' + type + '-select'"
+                          [value]="selected?.id ?? ''" (change)="chooseLookup(type, lookupSelect.value)"
+                          [disabled]="lookup.loading || lookup.failed || interactionLocked()">
+                          <option value="" [selected]="selected === null">All</option>
+                          @if (selected) {
+                            <option [value]="selected.id" [selected]="true">{{ selected.name }}</option>
+                          }
+                          @for (option of lookup.items; track option.id) {
+                            @if (option.id !== selected?.id) {
+                              <option [value]="option.id">{{ option.name }}{{ option.isActive ? '' : ' (Inactive)' }}</option>
+                            }
+                          }
+                        </select>
+                      </div>
+                      @if (lookup.loading) {
+                        <p class="availability-muted" role="status">Loading options...</p>
+                      } @else if (lookup.failed) {
+                        <button type="button" class="button button-secondary"
+                          (click)="loadLookup(type, lookup.pageNumber)" [disabled]="interactionLocked()">Retry</button>
+                      } @else if (lookup.loaded && lookup.items.length === 0) {
+                        <p class="availability-muted">No matching options.</p>
+                      }
+                      @if (lookup.totalPages > 1) {
+                        <div class="availability-lookup-pagination">
+                          <button type="button" class="button button-secondary"
+                            [disabled]="lookup.pageNumber <= 1 || lookup.loading || interactionLocked()"
+                            (click)="loadLookup(type, lookup.pageNumber - 1)">Previous</button>
+                          <span>Page {{ lookup.pageNumber }} of {{ lookup.totalPages }}</span>
+                          <button type="button" class="button button-secondary"
+                            [disabled]="lookup.pageNumber >= lookup.totalPages || lookup.loading || interactionLocked()"
+                            (click)="loadLookup(type, lookup.pageNumber + 1)">Next</button>
+                        </div>
+                      }
+                    </section>
+                  }
+                }
+              </div>
+            }
+
+            @if (directory().loading) {
+              <div class="availability-skeleton" role="status" aria-label="Loading products">
+                @for (line of [1, 2, 3, 4, 5, 6]; track line) {
+                  <div class="availability-skeleton-row" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span>
+                  </div>
+                }
+              </div>
+            } @else if (directory().failed) {
+              <div class="availability-state" role="alert">
+                <span class="material-symbols-rounded availability-state-icon" aria-hidden="true">error</span>
+                <h3>Product list unavailable</h3>
+                <p>Unable to retrieve the products for this branch.</p>
+                <button type="button" class="button button-secondary" (click)="refresh()">Retry</button>
+              </div>
+            } @else if (directory().items.length === 0) {
+              <div class="availability-state">
+                <span class="material-symbols-rounded availability-state-icon" aria-hidden="true">inventory_2</span>
+                <h3>No matching products</h3>
+                <p>Try another product name or clear the filters.</p>
+                <button type="button" class="button button-secondary" (click)="clearFilters()">Clear Filters</button>
+              </div>
+            } @else {
+
+              @if (canUpdate()) {
+                <div class="availability-selection-bar">
+                  <div class="availability-selection-summary" aria-live="polite">
+                    <strong>{{ selectedCount() }} selected</strong>
+                    <span>Selection applies to this page.</span>
+                  </div>
+                  <div class="availability-selection-actions">
+                    <button type="button" class="button button-secondary"
+                      (click)="clearSelection()" [disabled]="selectedCount() === 0 || interactionLocked()">
+                      Clear Selection
+                    </button>
+                    <button type="button" class="button button-primary"
+                      (click)="openConfirmation(true)" [disabled]="!canEnableSelection() || interactionLocked()">
+                      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+                      Enable Selected
+                    </button>
+                    <button type="button" class="button button-secondary availability-danger-button"
+                      (click)="openConfirmation(false)" [disabled]="selectedCount() === 0 || interactionLocked()">
+                      <span class="material-symbols-rounded" aria-hidden="true">block</span>
+                      Disable Selected
+                    </button>
+                  </div>
+                </div>
+              }
+
+              <div class="availability-table-wrap" tabindex="0" role="region" aria-label="Branch product availability table">
+                <table class="warehouse-directory-table availability-table">
+                  <thead>
+                    <tr>
+                      @if (canUpdate()) {
+                        <th scope="col" class="availability-checkbox-column">
+                          <input #selectPage type="checkbox" class="availability-checkbox"
+                            [checked]="allPageSelected()" [indeterminate]="somePageSelected()"
+                            (change)="togglePageSelection(selectPage.checked)"
+                            aria-label="Select all products on this page" [disabled]="interactionLocked()" />
+                        </th>
+                      }
+                      <th scope="col" [attr.aria-sort]="sortAria('name')">
+                        <button type="button" class="availability-sort-button" (click)="sortProducts('name')">
+                          Product Name <span class="material-symbols-rounded" aria-hidden="true">{{ sortIcon('name') }}</span>
+                        </button>
+                      </th>
+                      <th scope="col" [attr.aria-sort]="sortAria('category')">
+                        <button type="button" class="availability-sort-button" (click)="sortProducts('category')">
+                          Category / Brand <span class="material-symbols-rounded" aria-hidden="true">{{ sortIcon('category') }}</span>
+                        </button>
+                      </th>
+                      <th scope="col">Unit</th>
+                      <th scope="col">Branch Availability</th>
+                      @if (canUpdate()) {
+                        <th scope="col" class="table-action-column">Actions</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (product of directory().items; track product.productVariantId) {
+                      <tr [class.availability-row-selected]="selectedIds().has(product.productVariantId)">
+                        @if (canUpdate()) {
+                          <td class="availability-checkbox-column">
+                            <input #selectRow type="checkbox" class="availability-checkbox"
+                              [checked]="selectedIds().has(product.productVariantId)"
+                              (change)="toggleSelection(product, selectRow.checked)"
+                              [attr.aria-label]="'Select ' + product.productName + ' ' + (product.variantDescription || product.sku)"
+                              [disabled]="interactionLocked()" />
+                          </td>
+                        }
+                        <td>
+                          <div class="product-name-cell">
+                            <strong class="product-name">{{ product.productName }}</strong>
+                            @if (product.variantDescription) {
+                              <span class="product-description">{{ product.variantDescription }}</span>
+                            }
+                            <span class="product-description">{{ product.sku }}@if (product.isBundle) { · Bundle }</span>
+                          </div>
+                        </td>
+                        <td>
+                          <div class="product-name-cell">
+                            <span>{{ product.categoryName }}</span>
+                            @if (product.brandName) { <span class="product-description">{{ product.brandName }}</span> }
+                          </div>
+                        </td>
+                        <td>{{ product.unitOfMeasureName }}</td>
+                        <td>
+                          <span class="status-badge" [class.status-active]="product.isAvailable"
+                            [class.status-inactive]="!product.isAvailable">
+                            <span class="status-dot" aria-hidden="true"></span>
+                            {{ !product.isActive ? 'Inactive' : product.isBranchAvailable ? 'Available' : 'Disabled' }}
+                          </span>
+                          @if (!product.isActive) {
+                            <span class="product-description availability-status-note">
+                              {{ product.isBranchAvailable ? 'Branch enabled' : 'Branch disabled' }}
+                            </span>
+                          }
+                        </td>
+                        @if (canUpdate()) {
+                          <td class="table-action-column">
+                            <button type="button" class="button button-secondary availability-row-button"
+                              [class.availability-danger-button]="product.isBranchAvailable"
+                              (click)="openConfirmation(!product.isBranchAvailable, product)"
+                              [disabled]="interactionLocked() || (!product.isBranchAvailable && !product.isActive)"
+                              [attr.aria-label]="(product.isBranchAvailable ? 'Disable ' : 'Enable ') + product.productName + ' ' + (product.variantDescription || product.sku)">
+                              {{ product.isBranchAvailable ? 'Disable' : 'Enable' }}
+                            </button>
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            <footer class="availability-pagination">
+              <span aria-live="polite">
+                @if (directory().failed) { Results unavailable }
+                @else if (directory().loading) { Loading results... }
+                @else {
+                  Showing {{ firstRow() | number:'1.0-0' }}–{{ lastRow() | number:'1.0-0' }}
+                  of {{ directory().totalCount | number:'1.0-0' }} products
+                }
+              </span>
+              <div class="availability-pagination-controls">
+                <label for="availability-page-size">Rows per page</label>
+                <select #pageSize id="availability-page-size" [value]="directory().pageSize"
+                  (change)="changePageSize(pageSize.value)" [disabled]="directory().loading || interactionLocked()">
+                  @for (size of pageSizeOptions; track size) {
+                    <option [value]="size" [selected]="directory().pageSize === size">{{ size }}</option>
+                  }
+                </select>
+                <strong>Page {{ directory().pageNumber }} of {{ directory().totalPages || 1 }}</strong>
+                <button type="button" class="button button-secondary"
+                  (click)="goToPage(directory().pageNumber - 1)"
+                  [disabled]="directory().loading || directory().failed || directory().pageNumber <= 1 || interactionLocked()">Previous</button>
+                <button type="button" class="button button-secondary"
+                  (click)="goToPage(directory().pageNumber + 1)"
+                  [disabled]="directory().loading || directory().failed || directory().pageNumber >= directory().totalPages || interactionLocked()">Next</button>
+              </div>
+            </footer>
+          }
+        </div>
+      </section>
+    }
+  </div>
+
+  @if (hasCurrentAccess()) {
+    @if (confirmation(); as draft) {
+      <div class="confirmation-overlay">
+        <section class="confirmation-dialog availability-confirmation-dialog" role="dialog" aria-modal="true"
+          aria-labelledby="availability-confirm-title" aria-describedby="availability-confirm-description"
+          cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+          (keydown.escape)="$event.preventDefault(); closeConfirmation()" [attr.aria-busy]="isSaving()">
+          <header class="confirmation-header">
+            <div class="availability-confirmation-heading">
+              <span class="availability-confirmation-icon material-symbols-rounded" aria-hidden="true">
+                {{ draft.isAvailable ? 'check_circle' : 'block' }}
+              </span>
+              <div>
+                <h2 id="availability-confirm-title">{{ draft.isAvailable ? 'Enable Products' : 'Disable Products' }}</h2>
+                <p>{{ companyDisplayName() }} · {{ draft.branchName }}</p>
+              </div>
+            </div>
+            <button type="button" class="confirmation-close" aria-label="Close confirmation"
+              (click)="closeConfirmation()" [disabled]="isSaving()">
+              <span class="material-symbols-rounded" aria-hidden="true">close</span>
+            </button>
+          </header>
+          <div class="confirmation-body availability-confirmation-body">
+            <p id="availability-confirm-description">
+              {{ draft.isAvailable ? 'Enable' : 'Disable' }}
+              <strong>{{ draft.items.length | number:'1.0-0' }} selected product variant(s)</strong>
+              for <strong>{{ draft.branchName }}</strong>?
+            </p>
+            <ul class="availability-confirmation-products">
+              @for (product of draft.items.slice(0, 5); track product.productVariantId) {
+                <li>{{ product.productName }}@if (product.variantDescription) { · {{ product.variantDescription }} }</li>
+              }
+            </ul>
+            @if (draft.items.length > 5) {
+              <p class="availability-muted">And {{ draft.items.length - 5 }} more selected products.</p>
+            }
+            <div class="availability-notice">
+              <span class="material-symbols-rounded" aria-hidden="true">info</span>
+              <p>{{ draft.isAvailable
+                ? 'These products will be enabled in this branch catalog. Stock and checkout rules still apply.'
+                : 'These products will be disabled in this branch catalog.' }}
+                Existing stock, prices and transaction history will not be changed.</p>
+            </div>
+          </div>
+          <footer class="confirmation-actions">
+            <button type="button" class="button button-secondary" (click)="closeConfirmation()"
+              [disabled]="isSaving()" cdkFocusInitial>Cancel</button>
+            <button type="button" class="button button-primary"
+              [class.availability-danger-primary]="!draft.isAvailable"
+              (click)="confirmUpdate()" [disabled]="isSaving()">
+              @if (isSaving()) {
+                <span class="button-spinner" aria-hidden="true"></span> Saving...
+              } @else {
+                {{ draft.isAvailable ? 'Confirm Enable' : 'Confirm Disable' }}
+              }
+            </button>
+          </footer>
+        </section>
+      </div>
+    }
+  }
+</section>
