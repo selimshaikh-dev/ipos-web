@@ -7,7 +7,6 @@ import {
   HttpTransportType,
   LogLevel
 } from '@microsoft/signalr';
-import QRCode from 'qrcode';
 
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/services/auth.service';
@@ -123,7 +122,20 @@ export class DesktopScannerService {
       const url = new URL('/scanner', window.location.origin);
       if (url.protocol !== 'https:') throw new Error('Scanner requires HTTPS.');
       url.hash = new URLSearchParams({ token: challenge.token }).toString();
-      const imageUrl = await QRCode.toDataURL(url.toString(), { width: 280, margin: 2 });
+      const { BrowserQRCodeSvgWriter } = await import('@zxing/browser');
+      const writer = new BrowserQRCodeSvgWriter();
+      const svg = writer.write(url.toString(), 280, 280);
+
+      // Keep the quiet zone opaque and the QR modules sharp on any theme.
+      const background = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      background.setAttribute('width', '100%');
+      background.setAttribute('height', '100%');
+      background.setAttribute('fill', '#ffffff');
+      svg.insertBefore(background, svg.firstChild);
+      svg.setAttribute('shape-rendering', 'crispEdges');
+
+      const svgText = new XMLSerializer().serializeToString(svg);
+      const imageUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
       if (generation !== this.generation) throw new Error('Scanner session changed.');
       result = { imageUrl, expiresAtUtc: challenge.expiresAtUtc };
     });

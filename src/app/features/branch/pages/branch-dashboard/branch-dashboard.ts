@@ -1,4 +1,3 @@
-
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +5,11 @@ import {
   inject,
   signal
 } from '@angular/core';
+
+import {
+  BranchDashboardOperations,
+  type BranchDashboardOperationsModel
+} from './components/branch-dashboard-operations/branch-dashboard-operations';
 
 import {
   WorkspaceContextService
@@ -697,6 +701,8 @@ const DEMO_WAREHOUSES: readonly Warehouse[] = [
   selector: 'app-branch-dashboard',
 
   standalone: true,
+
+  imports: [BranchDashboardOperations],
 
   templateUrl: './branch-dashboard.html',
 
@@ -2063,6 +2069,39 @@ export class BranchDashboard {
     }
 
   ];
+
+
+  // Read-only presentation model for inventory and branch operations.
+  readonly operationsModel: BranchDashboardOperationsModel = {
+    topProducts: this.topProducts,
+    topProductRevenue: this.topProductRevenue,
+    visibleCriticalAlerts: this.visibleCriticalAlerts,
+    selectedStockFilter: this.selectedStockFilter,
+    stockAlerts: this.stockAlerts,
+    filteredStockAlerts: this.filteredStockAlerts,
+    demoData: this.demoData,
+    recentSales: this.recentSales,
+    recentSalesTotal: this.recentSalesTotal,
+    onlineCounters: this.onlineCounters,
+    totalCounters: this.totalCounters,
+    counterMetrics: this.counterMetrics,
+    posCounters: this.posCounters,
+    counterSales: this.counterSales,
+    totalWarehouses: this.totalWarehouses,
+    inventoryMetrics: this.inventoryMetrics,
+    activeWarehouses: this.activeWarehouses,
+    warehouses: this.warehouses,
+    warehouseStockUnits: this.warehouseStockUnits,
+    schedule: this.schedule,
+    businessDate: this.businessDate,
+    quickActions: this.quickActions,
+    getProductPerformance: this.getProductPerformance.bind(this),
+    formatNumber: this.formatNumber.bind(this),
+    formatCurrency: this.formatCurrency.bind(this),
+    getStockLevel: this.getStockLevel.bind(this),
+    getCounterPerformance: this.getCounterPerformance.bind(this),
+    calculateRatio: this.calculateRatio.bind(this),
+  };
 
 
   // ===========================================================

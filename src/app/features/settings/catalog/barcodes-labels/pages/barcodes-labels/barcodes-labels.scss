@@ -1,4 +1,3 @@
-
 /* ============================================================
    iPOS | ENTERPRISE BARCODES & LABELS
    Premium Corporate UI
@@ -15,6 +14,8 @@
 :host {
   display: block;
   min-width: 0;
+  container-name: barcode-label-workspace;
+  container-type: inline-size;
 }
 
 :host,
@@ -855,10 +856,6 @@ select.form-control {
   background-size: 16px;
 
   cursor: pointer;
-
-  &:disabled {
-    cursor: not-allowed;
-  }
 }
 
 input[type='number'].form-control {
@@ -2618,11 +2615,6 @@ input[type='number'].form-control {
    width, including expanded or collapsed application sidebar.
    ============================================================ */
 
-:host {
-  container-name: barcode-label-workspace;
-  container-type: inline-size;
-}
-
 @container barcode-label-workspace (max-width: 1120px) {
 
   .label-workspace {
@@ -2728,10 +2720,6 @@ input[type='number'].form-control {
 
   .barcode-value {
     max-width: 190px;
-  }
-
-  .label-table-wrapper {
-    max-height: 360px;
   }
 
   .directory-empty-state,
@@ -2891,10 +2879,6 @@ input[type='number'].form-control {
     gap: 7px;
 
     text-align: center;
-  }
-
-  .workflow-step-number {
-    flex-basis: 31px;
   }
 
   .workflow-step-content > span {
@@ -3134,9 +3118,6 @@ input[type='number'].form-control {
     grid-row: auto;
   }
 
-  .page-actions {
-    flex-wrap: wrap;
-  }
 }
 
 /* ============================================================
@@ -3231,11 +3212,6 @@ input[type='number'].form-control {
     border-color: var(--catalog-warning-border);
   }
 
-  &.is-primary {
-    color: var(--catalog-success);
-    background: var(--catalog-success-soft);
-    border-color: var(--catalog-success-border);
-  }
 }
 
 /* Preserve readable metadata and contextual action targets. */
@@ -3271,7 +3247,7 @@ input[type='number'].form-control {
 }
 
 /* ============================================================
-   END — iPOS ENTERPRISE BARCODES & LABELS
+   END ΓÇö iPOS ENTERPRISE BARCODES & LABELS
    ============================================================ */
 
 /* ============================================================
