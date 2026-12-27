@@ -455,7 +455,13 @@ export class Sidebar {
           workspaceScope: 'company',
           implemented: true
         },
-        { label: 'Supplier Approvals', icon: 'fact_check', workspaceScope: 'company' },
+        {
+          label: 'Supplier Approvals',
+          icon: 'fact_check',
+          route: '/settings/suppliers/supplier-approvals',
+          workspaceScope: 'company',
+          implemented: true
+        },
         { label: 'Supplier Products & Prices', icon: 'inventory_2', workspaceScope: 'company' },
         { label: 'Supplier Ledger', icon: 'menu_book', workspaceScope: 'company' },
         { label: 'Outstanding Payables', icon: 'pending_actions', workspaceScope: 'company' },

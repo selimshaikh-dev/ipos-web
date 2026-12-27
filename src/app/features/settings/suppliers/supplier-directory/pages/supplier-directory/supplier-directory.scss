@@ -1447,7 +1447,7 @@
 
 .supplier-skeleton-row {
   display: grid;
-  grid-template-columns: 1.6fr 1.2fr 1.4fr 1fr .7fr .9fr;
+  grid-template-columns: 1.6fr 1.2fr 1.4fr 1fr .7fr 1.1fr .9fr;
   align-items: center;
   gap: 16px;
   min-height: 57px;
@@ -1543,7 +1543,7 @@
 
 @media (max-width: 600px) {
   .supplier-skeleton { padding: 0 12px; }
-  .supplier-skeleton-row { gap: 8px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .supplier-skeleton-row { gap: 8px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .supplier-confirmation-actions .button { flex: 1; }
 }
 
@@ -1671,11 +1671,12 @@
 }
 
 .supplier-directory-table {
-  min-width: 900px;
+  min-width: 1040px;
 
   td:first-child { min-width: 190px; }
   td:nth-child(2) { min-width: 135px; }
   td:nth-child(3) { min-width: 150px; }
+  td:nth-child(6) { min-width: 132px; }
 }
 
 .supplier-cell-secondary {
@@ -1711,4 +1712,63 @@
   .supplier-directory-page .warehouse-directory-body > .state-card { margin: 16px; }
   .supplier-lookup-row { flex-wrap: wrap; }
   .supplier-lookup-row input[type='search'] { flex: 1 1 130px; }
+}
+
+
+/* ============================================================
+   27. SUPPLIER APPROVAL INTEGRATION
+   ============================================================ */
+
+.approval-status-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+
+  &[data-status='neutral'] {
+    color: #475467;
+    background: #f2f4f7;
+
+    .status-dot { background: #667085; }
+  }
+
+  &[data-status='pending'] {
+    color: #92400e;
+    background: #fffaeb;
+
+    .status-dot { background: #d97706; }
+  }
+
+  &[data-status='approved'] {
+    color: #087443;
+    background: #ecfdf3;
+
+    .status-dot { background: #12b76a; }
+  }
+
+  &[data-status='rejected'] {
+    color: #b42318;
+    background: #fef3f2;
+
+    .status-dot { background: #f04438; }
+  }
+}
+
+.supplier-approval-link {
+  text-decoration: none;
+  white-space: nowrap;
+
+  .material-symbols-rounded {
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 600px) {
+  .category-detail-actions .supplier-approval-link {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .category-detail-actions .supplier-approval-link {
+    width: 100%;
+  }
 }

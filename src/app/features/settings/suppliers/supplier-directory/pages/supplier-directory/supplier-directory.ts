@@ -13,12 +13,14 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { finalize, Subscription } from 'rxjs';
 
 import {
   ChangeSupplierStatusRequest,
   CreateSupplierRequest,
   Supplier,
+  SupplierApprovalStatus,
   SupplierListQuery,
   SupplierPagedResult,
   UpdateSupplierRequest
@@ -40,7 +42,7 @@ type PendingDuplicate =
 @Component({
   selector: 'app-supplier-directory',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './supplier-directory.html',
   styleUrl: './supplier-directory.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -77,6 +79,8 @@ export class SupplierDirectory {
     this.permissionService.hasCompanyPermission(PermissionCodes.supplierDirectory.deactivate));
   readonly canViewGroups = computed(() =>
     this.permissionService.hasCompanyPermission(PermissionCodes.supplierGroups.view));
+  readonly canViewApprovals = computed(() =>
+    this.permissionService.hasCompanyPermission(PermissionCodes.supplierApprovals.view));
 
   // =========================================================
   // Page State
@@ -90,6 +94,19 @@ export class SupplierDirectory {
   readonly isLoadingSupplierDetails = signal(false);
   readonly directoryError = signal<string | null>(null);
   readonly supplierDetailsError = signal<string | null>(null);
+
+  // Approval status is managed exclusively by Supplier Approvals.
+  // Only not-submitted or rejected profiles are editable.
+  readonly isApprovalProfileLocked = computed(() => {
+    const supplier = this.selectedSupplier();
+    return supplier !== null && !this.isApprovalProfileEditable(supplier.approvalStatus);
+  });
+
+  readonly canEditSelected = computed(() =>
+    this.canView() && this.canUpdate() &&
+    this.selectedSupplier() !== null &&
+    this.selectedSupplier()?.companyId === this.companyId() &&
+    !this.isApprovalProfileLocked());
 
   readonly isCreateOpen = signal(false);
   readonly isEditOpen = signal(false);
@@ -533,6 +550,11 @@ export class SupplierDirectory {
         !this.canUpdate() || this.isSaving() || this.isLoadingSupplierDetails() ||
         this.pendingDuplicate()) return;
 
+    if (!this.isApprovalProfileEditable(supplier.approvalStatus)) {
+      this.notifyApprovalProfileLocked();
+      return;
+    }
+
     this.editForm.reset({
       name: supplier.name,
       supplierGroupId: supplier.supplierGroupId,
@@ -568,6 +590,12 @@ export class SupplierDirectory {
         supplier.companyId !== companyId || !supplier.rowVersion ||
         !this.isEditOpen() || this.isSaving() || this.pendingDuplicate() ||
         !this.canView() || !this.canUpdate()) return;
+
+    if (!this.isApprovalProfileEditable(supplier.approvalStatus)) {
+      this.notifyApprovalProfileLocked();
+      return;
+    }
+
     if (this.editForm.invalid) {
       this.editForm.markAllAsTouched();
       this.notificationService.warning('Review the highlighted fields before saving.');
@@ -612,6 +640,15 @@ export class SupplierDirectory {
           !this.canUpdate() || !this.isEditOpen() ||
           this.selectedSupplier()?.id !== pending.supplierId ||
           this.selectedSupplier()?.rowVersion !== pending.request.rowVersion)) return;
+
+    if (pending.mode === 'update') {
+      const supplier = this.selectedSupplier();
+
+      if (!supplier || !this.isApprovalProfileEditable(supplier.approvalStatus)) {
+        this.notifyApprovalProfileLocked();
+        return;
+      }
+    }
 
     this.cancelMutationRequest();
     const version = this.mutationRequestVersion;
@@ -663,6 +700,30 @@ export class SupplierDirectory {
             !pending.request.allowPossibleDuplicate) {
           this.pendingDuplicate.set(pending);
           this.notificationService.warning('A similar supplier already exists. Review before continuing.');
+          return;
+        }
+
+        // The supplier may have been submitted or approved after editing began.
+        // Close the stale edit session and reload the authoritative profile.
+        if (!creating && error.status === 409 &&
+            error.error?.code === 'approval_profile_locked') {
+          this.pendingDuplicate.set(null);
+          this.isEditOpen.set(false);
+          this.editForm.reset();
+          this.selectedSupplier.set(null);
+
+          this.notificationService.warning(
+            'The supplier profile is now locked. Your changes were not saved. Reopen its approval before editing.',
+            { title: 'Supplier profile locked' });
+
+          queueMicrotask(() => {
+            if (version === this.mutationRequestVersion &&
+                this.companyId() === pending.companyId &&
+                this.canView() && this.activeView() === 'details') {
+              this.refreshSupplierDetails();
+              this.loadSuppliers();
+            }
+          });
           return;
         }
 
@@ -834,6 +895,40 @@ export class SupplierDirectory {
   }
 
   // =========================================================
+  // Supplier Approval Status
+  // =========================================================
+
+  approvalStatusLabel(status: SupplierApprovalStatus): string {
+    switch (status) {
+      case SupplierApprovalStatus.NotSubmitted: return 'Not submitted';
+      case SupplierApprovalStatus.Pending: return 'Pending approval';
+      case SupplierApprovalStatus.Approved: return 'Approved';
+      case SupplierApprovalStatus.Rejected: return 'Rejected';
+      default: return 'Unknown';
+    }
+  }
+
+  approvalStatusClass(status: SupplierApprovalStatus): string {
+    switch (status) {
+      case SupplierApprovalStatus.Pending: return 'pending';
+      case SupplierApprovalStatus.Approved: return 'approved';
+      case SupplierApprovalStatus.Rejected: return 'rejected';
+      default: return 'neutral';
+    }
+  }
+
+  private isApprovalProfileEditable(status: SupplierApprovalStatus): boolean {
+    return status === SupplierApprovalStatus.NotSubmitted ||
+      status === SupplierApprovalStatus.Rejected;
+  }
+
+  private notifyApprovalProfileLocked(): void {
+    this.notificationService.warning(
+      'This supplier profile cannot be edited until its approval is reopened or its current status is verified.',
+      { title: 'Supplier profile locked' });
+  }
+
+  // =========================================================
   // Error Handling
   // =========================================================
 
@@ -843,6 +938,9 @@ export class SupplierDirectory {
     if (error.status === 404) return 'The requested company or supplier was not found. Refresh and try again.';
     if (error.status === 400) return 'Review the information you entered and try again.';
     if (error.status === 409) {
+      if (error.error?.code === 'approval_profile_locked') {
+        return 'The supplier profile is locked. Reopen its approval before editing.';
+      }
       if (error.error?.code === 'supplier_group_unavailable') {
         return 'The selected group is unavailable. Choose an active supplier group.';
       }

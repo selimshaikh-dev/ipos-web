@@ -328,7 +328,7 @@
             <div class="supplier-skeleton" role="status" aria-label="Loading suppliers">
               <span class="supplier-visually-hidden">Loading suppliers</span>
               @for (row of [1, 2, 3, 4, 5]; track row) {
-                <div class="supplier-skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                <div class="supplier-skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
               }
             </div>
           } @else if (!directoryError() && suppliers().length === 0) {
@@ -349,7 +349,8 @@
               <table class="warehouse-directory-table supplier-directory-table">
                 <thead><tr>
                   <th scope="col">Supplier name</th><th scope="col">Supplier group</th><th scope="col">Contact person / phone</th>
-                  <th scope="col">City / district</th><th scope="col">Status</th><th scope="col">Action</th>
+                  <th scope="col">City / district</th><th scope="col">Supplier status</th>
+                  <th scope="col">Approval status</th><th scope="col">Action</th>
                 </tr></thead>
                 <tbody>
                   @for (supplier of suppliers(); track supplier.id) {
@@ -363,6 +364,11 @@
                       <td><span class="status-badge" [class.status-active]="supplier.isActive" [class.status-inactive]="!supplier.isActive">
                         <span class="status-dot"></span>{{ supplier.isActive ? 'Active' : 'Inactive' }}
                       </span></td>
+                      <td>
+                        <span class="status-badge approval-status-badge" [attr.data-status]="approvalStatusClass(supplier.approvalStatus)">
+                          <span class="status-dot" aria-hidden="true"></span>{{ approvalStatusLabel(supplier.approvalStatus) }}
+                        </span>
+                      </td>
                       <td><button type="button" class="button button-secondary category-row-action" (click)="viewSupplier(supplier.id)"
                         [disabled]="isSaving() || isCreateOpen()" [attr.aria-label]="'View details for ' + supplier.name">View details</button></td>
                     </tr>
@@ -412,6 +418,9 @@
               <span class="status-badge" [class.status-active]="supplier.isActive" [class.status-inactive]="!supplier.isActive">
                 <span class="status-dot"></span>{{ supplier.isActive ? 'Active' : 'Inactive' }}
               </span>
+              <span class="status-badge approval-status-badge" [attr.data-status]="approvalStatusClass(supplier.approvalStatus)">
+                <span class="status-dot" aria-hidden="true"></span>{{ approvalStatusLabel(supplier.approvalStatus) }}
+              </span>
             </div>
             <div class="company-meta"><span>Code: <strong>{{ supplier.code }}</strong></span>
               @if (supplier.supplierGroupName) { <span>Group: <strong>{{ supplier.supplierGroupName }}</strong></span> }
@@ -433,13 +442,32 @@
                   @if (isChangingStatus()) { <span class="button-spinner" aria-hidden="true"></span> } Activate
                 </button>
               }
-              @if (canUpdate() && !isEditOpen()) {
+              @if (canViewApprovals() && !isEditOpen() && !isSaving() && !isLoadingSupplierDetails() &&
+                pendingStatus() === null && pendingDuplicate() === null) {
+                <a class="button button-secondary supplier-approval-link" routerLink="/settings/suppliers/supplier-approvals">
+                  <span class="material-symbols-rounded" aria-hidden="true">fact_check</span> Supplier Approvals
+                </a>
+              }
+              @if (canEditSelected() && !isEditOpen()) {
                 <button type="button" class="button button-primary" (click)="openEditSupplier()" [disabled]="isSaving() || isLoadingSupplierDetails()">Edit supplier</button>
               }
             </div>
           </div>
           <div class="form-card-body">
-            @if (isEditOpen()) {
+            @if (isApprovalProfileLocked()) {
+              <div class="company-auto-code-note supplier-approval-lock">
+                <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+                <span>
+                  <strong>Supplier profile is read-only</strong>
+                  @if (approvalStatusClass(supplier.approvalStatus) === 'neutral') {
+                    <small>Refresh the supplier details to verify its approval status before editing.</small>
+                  } @else {
+                    <small>An authorized user must reopen the approval before this profile can be edited.</small>
+                  }
+                </span>
+              </div>
+            }
+            @if (isEditOpen() && !isApprovalProfileLocked()) {
           <form class="company-create-form" [formGroup]="editForm" (ngSubmit)="updateSupplier()">
 
             <fieldset class="supplier-form-fields" [disabled]="isSaving() || pendingDuplicate() !== null">
@@ -616,7 +644,7 @@
             </fieldset>
             <div class="company-create-actions">
               <button type="button" class="button button-secondary" (click)="closeEditSupplier()" [disabled]="isSaving()">Cancel</button>
-              <button type="submit" class="button button-primary" [disabled]="isSaving() || pendingDuplicate() !== null || !canUpdate()">
+              <button type="submit" class="button button-primary" [disabled]="isSaving() || pendingDuplicate() !== null || !canEditSelected()">
                 @if (isUpdating()) {
                   <span class="button-spinner" aria-hidden="true"></span>
                 }
@@ -641,8 +669,12 @@
                 <div class="warehouse-readonly-value">{{ supplier.supplierGroupName || '—' }}</div>
               </div>
               <div class="form-field">
-                <span class="supplier-detail-label">Status</span>
+                <span class="supplier-detail-label">Supplier status</span>
                 <div class="warehouse-readonly-value">{{ supplier.isActive ? 'Active' : 'Inactive' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">Approval status</span>
+                <div class="warehouse-readonly-value">{{ approvalStatusLabel(supplier.approvalStatus) }}</div>
               </div>
             </div>
           </section>

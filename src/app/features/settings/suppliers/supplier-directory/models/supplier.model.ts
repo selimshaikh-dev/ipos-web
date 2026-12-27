@@ -1,3 +1,10 @@
+export enum SupplierApprovalStatus {
+  NotSubmitted = 0,
+  Pending = 1,
+  Approved = 2,
+  Rejected = 3
+}
+
 export interface Supplier {
   id: number;
   companyId: number;
@@ -26,6 +33,7 @@ export interface Supplier {
   createdByUserId: string | null;
   updatedByUserId: string | null;
   rowVersion: string;
+  approvalStatus: SupplierApprovalStatus;
 }
 
 export interface SupplierPagedResult {

@@ -1,0 +1,636 @@
+<section class="company-profile-page warehouse-management-page product-categories-page supplier-approvals-page">
+
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="page-heading">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Settings</span><span class="breadcrumb-separator">/</span>
+        <span>Suppliers</span><span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">Supplier Approvals</span>
+      </nav>
+      <h1>Supplier Approvals</h1>
+      <p>Review supplier profiles and manage their approval status.</p>
+    </div>
+    <div class="page-actions page-header-actions">
+      <button type="button" class="button button-secondary" (click)="refreshDirectory()"
+        [disabled]="companyId() === null || permissionStatus() !== 'ready' || !canView() || isLoadingApprovals() || isLoadingDetails() || isChangingStatus() || pendingAction() !== null">
+        <span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh
+      </button>
+    </div>
+  </header>
+
+  @if (companyId() === null) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">business</span>
+      <div><h2>Company selection required</h2><p>Select a company to review its suppliers.</p></div>
+    </div>
+  } @else if (permissionStatus() === 'error') {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+      <div><h2>Unable to verify access</h2><p>Return to your company workspace and try again.</p></div>
+    </div>
+  } @else if (permissionStatus() !== 'ready') {
+    <div class="state-card" role="status">
+      <span class="button-spinner" aria-hidden="true"></span>
+      <div><h2>Checking access</h2><p>Please wait.</p></div>
+    </div>
+  } @else if (!canView()) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+      <div><h2>Supplier approvals unavailable</h2><p>You do not have permission to view supplier approvals.</p></div>
+    </div>
+  } @else {
+
+    <!-- View Navigation -->
+    <nav class="company-view-switch" aria-label="Supplier approval views">
+      <button type="button" [class.is-active]="activeView() === 'directory'"
+        [attr.aria-current]="activeView() === 'directory' ? 'page' : null"
+        [disabled]="isChangingStatus() || pendingAction() !== null" (click)="showDirectory()">
+        <span class="material-symbols-rounded" aria-hidden="true">view_list</span> Directory
+      </button>
+      <button type="button" [class.is-active]="activeView() === 'details'"
+        [attr.aria-current]="activeView() === 'details' ? 'page' : null"
+        [disabled]="selectedApproval() === null || isChangingStatus() || activeView() === 'details' || pendingAction() !== null"
+        (click)="showDetails()">
+        <span class="material-symbols-rounded" aria-hidden="true">fact_check</span> Details
+      </button>
+    </nav>
+
+    @if (activeView() === 'directory') {
+
+      <!-- Approval Directory -->
+      <section class="form-card company-directory" aria-labelledby="approval-directory-heading">
+        <div class="form-card-header">
+          <div>
+            <h2 id="approval-directory-heading">Supplier approvals</h2>
+            <p>Find a supplier, review its information and take the appropriate action.</p>
+          </div>
+        </div>
+
+        <div class="warehouse-directory-body">
+          <div class="warehouse-directory-toolbar">
+            <form class="category-search-fields supplier-search-fields"
+              (submit)="$event.preventDefault(); searchApprovals()">
+              <div class="form-field">
+                <label for="approval-search-name">Supplier name</label>
+                <input #nameSearch id="approval-search-name" type="search" [value]="searchName()"
+                  (input)="searchName.set(nameSearch.value)" maxlength="200" placeholder="Search by supplier name" />
+              </div>
+              <div class="form-field">
+                <label for="approval-search-code">Supplier code</label>
+                <input #codeSearch id="approval-search-code" type="search" [value]="searchCode()"
+                  (input)="searchCode.set(codeSearch.value)" maxlength="20" placeholder="Search by code" />
+              </div>
+              <div class="form-field">
+                <label for="approval-search-phone">Phone number</label>
+                <input #phoneSearch id="approval-search-phone" type="search" [value]="searchPhone()"
+                  (input)="searchPhone.set(phoneSearch.value)" maxlength="50" placeholder="Search by phone" />
+              </div>
+              <button type="submit" class="button button-primary" [disabled]="isLoadingApprovals()">
+                <span class="material-symbols-rounded" aria-hidden="true">search</span> Search
+              </button>
+            </form>
+
+            <div class="category-filter-fields supplier-filter-fields approval-filter-fields">
+              <div class="form-field">
+                <label for="approval-filter-status">Approval status</label>
+                <select #approvalFilter id="approval-filter-status"
+                  (change)="changeApprovalFilter(approvalFilter.value)">
+                  <option value="" [selected]="selectedApprovalStatus() === null">All approval statuses</option>
+                  <option [value]="ApprovalStatus.NotSubmitted" [selected]="selectedApprovalStatus() === ApprovalStatus.NotSubmitted">Not submitted</option>
+                  <option [value]="ApprovalStatus.Pending" [selected]="selectedApprovalStatus() === ApprovalStatus.Pending">Pending approval</option>
+                  <option [value]="ApprovalStatus.Approved" [selected]="selectedApprovalStatus() === ApprovalStatus.Approved">Approved</option>
+                  <option [value]="ApprovalStatus.Rejected" [selected]="selectedApprovalStatus() === ApprovalStatus.Rejected">Rejected</option>
+                </select>
+              </div>
+
+              @if (canViewGroups()) {
+                <div class="form-field">
+                  <label for="approval-filter-group">Supplier group</label>
+                  <select #groupFilter id="approval-filter-group" [value]="selectedGroupId() ?? ''"
+                    (change)="changeGroupFilter(groupFilter.value)">
+                    <option value="">All groups</option>
+                    @for (group of groupOptions(); track group.id) {
+                      <option [value]="group.id">{{ group.name }}{{ group.isActive ? '' : ' (Inactive)' }}</option>
+                    }
+                  </select>
+                  <details class="supplier-group-lookup">
+                    <summary>Find more groups</summary>
+                    <div class="supplier-lookup-row">
+                      <input #groupSearchInput type="search" placeholder="Search group name"
+                        aria-label="Search supplier groups" [value]="groupSearch()"
+                        (input)="groupSearch.set(groupSearchInput.value)"
+                        (keydown.enter)="$event.preventDefault(); searchGroups()" />
+                      <button type="button" class="button button-secondary" (click)="searchGroups()"
+                        [disabled]="isLoadingGroups()">Find</button>
+                    </div>
+                    @if (isLoadingGroups()) {
+                      <small class="supplier-field-hint" role="status">Loading groups…</small>
+                    }
+                    @if (hasMoreGroups()) {
+                      <button type="button" class="button button-secondary" (click)="loadMoreGroups()"
+                        [disabled]="isLoadingGroups()">Load more groups</button>
+                    }
+                    @if (groupLookupError()) {
+                      <button type="button" class="button button-secondary" (click)="loadGroupOptions()">Retry groups</button>
+                    }
+                  </details>
+                </div>
+              }
+
+              <div class="form-field">
+                <label for="approval-filter-active">Supplier status</label>
+                <select #activeFilter id="approval-filter-active"
+                  [value]="selectedIsActive() === null ? '' : (selectedIsActive() ? 'true' : 'false')"
+                  (change)="changeActiveFilter(activeFilter.value)">
+                  <option value="">All statuses</option>
+                  <option value="true">Active</option>
+                  <option value="false">Inactive</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="approval-sort">Sort by</label>
+                <select #sortField id="approval-sort" [value]="sortBy()" (change)="changeSortBy(sortField.value)">
+                  <option value="name">Name</option>
+                  <option value="code">Code</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="approval-sort-direction">Direction</label>
+                <select #sortOrder id="approval-sort-direction" [value]="sortDirection()"
+                  (change)="changeSortDirection(sortOrder.value)">
+                  <option value="asc">Ascending</option>
+                  <option value="desc">Descending</option>
+                </select>
+              </div>
+              <div class="warehouse-directory-actions">
+                <button type="button" class="button button-secondary" (click)="clearFilters()">Clear filters</button>
+              </div>
+            </div>
+          </div>
+
+          @if (isLoadingApprovals()) {
+            <div class="supplier-skeleton" role="status" aria-label="Loading supplier approvals">
+              <span class="supplier-visually-hidden">Loading supplier approvals</span>
+              @for (row of [1, 2, 3, 4, 5]; track row) {
+                <div class="supplier-skeleton-row" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+              }
+            </div>
+          } @else if (directoryError()) {
+            <div class="state-card" role="status">
+              <span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+              <div>
+                <h2>Unable to load supplier approvals</h2>
+                <button type="button" class="button button-secondary supplier-retry" (click)="loadApprovals()">Retry</button>
+              </div>
+            </div>
+          } @else if (approvals().length === 0) {
+            <div class="company-empty-state">
+              <span class="material-symbols-rounded" aria-hidden="true">fact_check</span>
+              @if (selectedApprovalStatus() === ApprovalStatus.Pending && !searchName() && !searchCode() &&
+                !searchPhone() && selectedGroupId() === null && selectedIsActive() === null) {
+                <strong>No suppliers awaiting approval</strong>
+                <p>There are no pending approvals for this company.</p>
+                <button type="button" class="button button-secondary" (click)="changeApprovalFilter('')">View all suppliers</button>
+              } @else {
+                <strong>No matching suppliers</strong>
+                <p>Try a different search or clear the filters.</p>
+                <button type="button" class="button button-secondary" (click)="clearFilters()">Clear filters</button>
+              }
+            </div>
+          } @else {
+            <div class="warehouse-table-scroll">
+              <table class="warehouse-directory-table supplier-directory-table supplier-approval-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Supplier name</th>
+                    <th scope="col">Supplier group</th>
+                    <th scope="col">Contact / phone</th>
+                    <th scope="col">Approval status</th>
+                    <th scope="col">Submitted on</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (approval of approvals(); track approval.supplier.id) {
+                    <tr>
+                      <td>
+                        <strong>{{ approval.supplier.name }}</strong>
+                        <small class="supplier-cell-secondary">
+                          {{ approval.supplier.code }}{{ approval.supplier.isActive ? '' : ' · Inactive' }}
+                        </small>
+                      </td>
+                      <td>{{ approval.supplier.supplierGroupName || '—' }}</td>
+                      <td>
+                        <span>{{ approval.supplier.contactPerson || approval.supplier.phone || '—' }}</span>
+                        @if (approval.supplier.contactPerson && approval.supplier.phone) {
+                          <small class="supplier-cell-secondary">{{ approval.supplier.phone }}</small>
+                        }
+                      </td>
+                      <td>
+                        <span class="status-badge approval-status-badge"
+                          [attr.data-status]="approvalStatusClass(approval.approvalStatus)">
+                          <span class="status-dot" aria-hidden="true"></span>{{ approvalStatusLabel(approval.approvalStatus) }}
+                        </span>
+                      </td>
+                      <td>
+                        {{ approval.submittedAtUtc ? (approval.submittedAtUtc | date:'dd MMM yyyy') : '—' }}
+                        @if (approval.submittedByUserName) {
+                          <small class="supplier-cell-secondary">{{ approval.submittedByUserName }}</small>
+                        }
+                      </td>
+                      <td>
+                        <button type="button" class="button button-secondary category-row-action"
+                          (click)="openSupplier(approval.supplier.id)"
+                          [disabled]="isChangingStatus()"
+                          [attr.aria-label]="'View details for ' + approval.supplier.name">View details</button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          <div class="warehouse-directory-pagination">
+            <div class="warehouse-directory-count">{{ totalCount() }} {{ totalCount() === 1 ? 'supplier' : 'suppliers' }}</div>
+            <div class="warehouse-directory-page-controls">
+              <label for="approval-page-size">Rows per page</label>
+              <select #pageSizeSelect id="approval-page-size" [value]="pageSize()" (change)="changePageSize(pageSizeSelect.value)">
+                <option value="10">10</option><option value="20">20</option>
+                <option value="50">50</option><option value="100">100</option>
+              </select>
+              <span>Page {{ pageNumber() }} of {{ totalPages() || 1 }}</span>
+              <button type="button" class="button button-secondary" [disabled]="!hasPreviousPage() || isLoadingApprovals()" (click)="previousPage()">Previous</button>
+              <button type="button" class="button button-secondary" [disabled]="!hasNextPage() || isLoadingApprovals()" (click)="nextPage()">Next</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    } @else {
+
+      <!-- Details View -->
+      <div class="profile-toolbar">
+        <button type="button" class="back-link" (click)="showDirectory()" [disabled]="isChangingStatus() || pendingAction() !== null">
+          <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Back to directory
+        </button>
+      </div>
+
+      @if (isLoadingDetails()) {
+        <div class="state-card" role="status">
+          <span class="button-spinner" aria-hidden="true"></span>
+          <div><h2>Loading supplier</h2><p>Retrieving the supplier details.</p></div>
+        </div>
+      } @else if (detailsError()) {
+        <div class="state-card" role="status">
+          <span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+          <div>
+            <h2>Refresh supplier details</h2>
+            <button type="button" class="button button-secondary supplier-retry" (click)="refreshDetails()">Retry</button>
+          </div>
+        </div>
+      } @else if (selectedApproval(); as approval) {
+        @if (approval.supplier; as supplier) {
+          <section class="organization-summary">
+            <div class="company-avatar">
+              <span class="material-symbols-rounded" aria-hidden="true">local_shipping</span>
+            </div>
+            <div class="company-summary-content">
+              <div class="company-summary-heading">
+                <h2>{{ supplier.name }}</h2>
+                <span class="status-badge approval-status-badge" [attr.data-status]="approvalStatusClass(approval.approvalStatus)">
+                  <span class="status-dot" aria-hidden="true"></span>{{ approvalStatusLabel(approval.approvalStatus) }}
+                </span>
+                <span class="status-badge" [class.status-active]="supplier.isActive" [class.status-inactive]="!supplier.isActive">
+                  <span class="status-dot" aria-hidden="true"></span>{{ supplier.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </div>
+              <div class="company-meta">
+                <span>Code: <strong>{{ supplier.code }}</strong></span>
+                @if (supplier.supplierGroupName) {
+                  <span>Group: <strong>{{ supplier.supplierGroupName }}</strong></span>
+                }
+              </div>
+            </div>
+          </section>
+
+          <!-- Approval Summary and Actions -->
+          <section class="form-card approval-overview-card" aria-labelledby="approval-overview-heading">
+            <div class="form-card-header">
+              <div><h2 id="approval-overview-heading">Approval details</h2><p>Review the supplier information below before taking action.</p></div>
+              <div class="category-detail-actions approval-action-buttons">
+                @if (isChangingStatus()) {
+                  <span class="approval-saving-indicator" role="status"><span class="button-spinner" aria-hidden="true"></span> Saving…</span>
+                }
+                @if (canReopenSelected()) {
+                  <button type="button" class="button button-secondary" (click)="openApprovalConfirmation('reopen')">
+                    <span class="material-symbols-rounded" aria-hidden="true">restart_alt</span> Reopen approval
+                  </button>
+                }
+                @if (canRejectSelected()) {
+                  <button type="button" class="button button-secondary approval-reject-action" (click)="openApprovalConfirmation('reject')">
+                    <span class="material-symbols-rounded" aria-hidden="true">close</span> Reject
+                  </button>
+                }
+                @if (canApproveSelected()) {
+                  <button type="button" class="button button-primary" (click)="openApprovalConfirmation('approve')">
+                    <span class="material-symbols-rounded" aria-hidden="true">check_circle</span> Approve supplier
+                  </button>
+                }
+                @if (canSubmitSelected()) {
+                  <button type="button" class="button button-primary" (click)="openApprovalConfirmation('submit')">
+                    <span class="material-symbols-rounded" aria-hidden="true">send</span>
+                    {{ approval.approvalStatus === ApprovalStatus.Rejected ? 'Resubmit for approval' : 'Submit for approval' }}
+                  </button>
+                }
+              </div>
+            </div>
+            <div class="form-card-body">
+              @if (approval.approvalStatus === ApprovalStatus.Pending && isOwnSubmission()) {
+                <div class="company-auto-code-note approval-workflow-note">
+                  <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                  <span><strong>Awaiting another reviewer</strong><small>A different authorized user must approve or reject your submission.</small></span>
+                </div>
+              } @else if (!supplier.isActive && approval.approvalStatus !== ApprovalStatus.Approved) {
+                <div class="company-auto-code-note approval-workflow-note">
+                  <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                  <span><strong>Inactive supplier</strong><small>An inactive supplier cannot be submitted or approved.</small></span>
+                </div>
+              }
+              <div class="form-grid supplier-form-grid approval-overview-grid">
+                <div class="form-field">
+                  <span class="supplier-detail-label">Approval status</span>
+                  <div class="warehouse-readonly-value">{{ approvalStatusLabel(approval.approvalStatus) }}</div>
+                </div>
+                <div class="form-field">
+                  <span class="supplier-detail-label">Submitted by</span>
+                  <div class="warehouse-readonly-value">{{ approval.submittedByUserName || (approval.submittedByUserId ? 'Name unavailable' : '—') }}</div>
+                </div>
+                <div class="form-field">
+                  <span class="supplier-detail-label">Submitted on</span>
+                  <div class="warehouse-readonly-value">{{ approval.submittedAtUtc ? (approval.submittedAtUtc | date:'dd MMM yyyy, h:mm a') : '—' }}</div>
+                </div>
+                <div class="form-field">
+                  <span class="supplier-detail-label">Reviewed by</span>
+                  <div class="warehouse-readonly-value">{{ approval.reviewedByUserName || (approval.reviewedByUserId ? 'Name unavailable' : '—') }}</div>
+                </div>
+                <div class="form-field">
+                  <span class="supplier-detail-label">Reviewed on</span>
+                  <div class="warehouse-readonly-value">{{ approval.reviewedAtUtc ? (approval.reviewedAtUtc | date:'dd MMM yyyy, h:mm a') : '—' }}</div>
+                </div>
+                <div class="form-field supplier-field-wide">
+                  <span class="supplier-detail-label">Review remarks</span>
+                  <div class="warehouse-readonly-value approval-remarks-value">{{ approval.approvalRemarks || '—' }}</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Read-only Supplier Profile -->
+          <section class="form-card" aria-labelledby="approval-supplier-profile-heading">
+            <div class="form-card-header">
+              <div><h2 id="approval-supplier-profile-heading">Supplier details</h2><p>Review the supplier profile, contact and business information.</p></div>
+            </div>
+            <div class="form-card-body">
+              <section class="supplier-form-section">
+                <h3>Basic information</h3>
+                <div class="form-grid supplier-form-grid">
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Supplier code</span>
+                    <div class="warehouse-readonly-value">{{ supplier.code || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Supplier name</span>
+                    <div class="warehouse-readonly-value">{{ supplier.name || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Supplier group</span>
+                    <div class="warehouse-readonly-value">{{ supplier.supplierGroupName || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Status</span>
+                    <div class="warehouse-readonly-value">{{ supplier.isActive ? 'Active' : 'Inactive' }}</div>
+                  </div>
+                </div>
+              </section>
+              <section class="supplier-form-section">
+                <h3>Contact information</h3>
+                <div class="form-grid supplier-form-grid">
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Contact person</span>
+                    <div class="warehouse-readonly-value">{{ supplier.contactPerson || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Designation</span>
+                    <div class="warehouse-readonly-value">{{ supplier.designation || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Phone number</span>
+                    <div class="warehouse-readonly-value">{{ supplier.phone || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Alternate phone</span>
+                    <div class="warehouse-readonly-value">{{ supplier.alternatePhone || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Email address</span>
+                    <div class="warehouse-readonly-value">{{ supplier.email || '—' }}</div>
+                  </div>
+                </div>
+              </section>
+              <section class="supplier-form-section">
+                <h3>Business &amp; payment terms</h3>
+                <div class="form-grid supplier-form-grid">
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Trade license number</span>
+                    <div class="warehouse-readonly-value">{{ supplier.tradeLicenseNumber || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">TIN</span>
+                    <div class="warehouse-readonly-value">{{ supplier.tin || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">BIN</span>
+                    <div class="warehouse-readonly-value">{{ supplier.bin || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Website</span>
+                    <div class="warehouse-readonly-value">{{ supplier.website || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Credit period (days)</span>
+                    <div class="warehouse-readonly-value">{{ supplier.creditPeriodDays }}</div>
+                  </div>
+                </div>
+              </section>
+              <section class="supplier-form-section">
+                <h3>Address &amp; notes</h3>
+                <div class="form-grid supplier-form-grid">
+                  <div class="form-field supplier-field-wide">
+                    <span class="supplier-detail-label">Address</span>
+                    <div class="warehouse-readonly-value">{{ supplier.address || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">City / district</span>
+                    <div class="warehouse-readonly-value">{{ supplier.city || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Postal code</span>
+                    <div class="warehouse-readonly-value">{{ supplier.postalCode || '—' }}</div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Country</span>
+                    <div class="warehouse-readonly-value">{{ supplier.country || '—' }}</div>
+                  </div>
+                  <div class="form-field supplier-field-wide">
+                    <span class="supplier-detail-label">Notes</span>
+                    <div class="warehouse-readonly-value">{{ supplier.notes || '—' }}</div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <!-- Approval History -->
+          <section class="form-card company-directory approval-history-card" aria-labelledby="approval-history-heading">
+            <div class="form-card-header">
+              <div><h2 id="approval-history-heading">Approval history</h2><p>View previous decisions, reviewers and remarks.</p></div>
+              <div class="category-detail-actions">
+                <button type="button" class="button button-secondary" (click)="loadHistory()"
+                  [disabled]="isLoadingHistory() || isChangingStatus()">
+                  <span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh
+                </button>
+              </div>
+            </div>
+            <div class="warehouse-directory-body">
+              @if (isLoadingHistory()) {
+                <div class="supplier-skeleton" role="status" aria-label="Loading approval history">
+                  <span class="supplier-visually-hidden">Loading approval history</span>
+                  @for (row of [1, 2, 3]; track row) {
+                    <div class="supplier-skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                  }
+                </div>
+              } @else if (historyError()) {
+                <div class="state-card" role="status">
+                  <span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+                  <div><h2>Unable to load approval history</h2>
+                    <button type="button" class="button button-secondary supplier-retry" (click)="loadHistory()">Retry</button>
+                  </div>
+                </div>
+              } @else if (approvalHistory().length === 0) {
+                <div class="company-empty-state">
+                  <span class="material-symbols-rounded" aria-hidden="true">history</span>
+                  <strong>No approval history yet</strong>
+                  <p>Approval actions will appear here when they are recorded.</p>
+                </div>
+              } @else {
+                <div class="warehouse-table-scroll">
+                  <table class="warehouse-directory-table approval-history-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Date &amp; time</th>
+                        <th scope="col">Previous status</th>
+                        <th scope="col">New status</th>
+                        <th scope="col">Action by</th>
+                        <th scope="col">Remarks</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (entry of approvalHistory(); track entry.id) {
+                        <tr>
+                          <td>{{ entry.actionAtUtc | date:'dd MMM yyyy, h:mm a' }}</td>
+                          <td>{{ approvalStatusLabel(entry.previousStatus) }}</td>
+                          <td>
+                            <span class="status-badge approval-status-badge" [attr.data-status]="approvalStatusClass(entry.newStatus)">
+                              <span class="status-dot" aria-hidden="true"></span>{{ approvalStatusLabel(entry.newStatus) }}
+                            </span>
+                          </td>
+                          <td>{{ entry.actionByUserName || 'Name unavailable' }}</td>
+                          <td class="approval-history-remarks">{{ entry.remarks || '—' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              <div class="warehouse-directory-pagination">
+                <div class="warehouse-directory-count">
+                  {{ historyTotalCount() }} {{ historyTotalCount() === 1 ? 'record' : 'records' }}
+                </div>
+                <div class="warehouse-directory-page-controls">
+                  <span>Page {{ historyPageNumber() }} of {{ historyTotalPages() || 1 }}</span>
+                  <button type="button" class="button button-secondary"
+                    [disabled]="!hasPreviousHistoryPage() || isLoadingHistory()" (click)="previousHistoryPage()">Previous</button>
+                  <button type="button" class="button button-secondary"
+                    [disabled]="!hasNextHistoryPage() || isLoadingHistory()" (click)="nextHistoryPage()">Next</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        }
+      }
+    }
+  }
+
+  <!-- Approval Confirmation Dialog -->
+  <dialog #approvalDialog class="supplier-confirmation-dialog approval-confirmation-dialog"
+    aria-labelledby="approval-confirm-title" aria-describedby="approval-confirm-description"
+    (cancel)="$event.preventDefault(); closeApprovalConfirmation()">
+    @if (pendingAction(); as pending) {
+      <form [formGroup]="approvalForm" (ngSubmit)="confirmApprovalAction()">
+        <header class="supplier-confirmation-header">
+          <span class="supplier-confirmation-icon material-symbols-rounded" aria-hidden="true">
+            {{ pending.action === 'approve' ? 'check_circle' :
+              pending.action === 'reject' ? 'cancel' :
+              pending.action === 'reopen' ? 'restart_alt' : 'send' }}
+          </span>
+          <h2 id="approval-confirm-title">{{ actionLabel(pending.action) }}</h2>
+        </header>
+        <div class="supplier-confirmation-body">
+          <p id="approval-confirm-description">
+            @switch (pending.action) {
+              @case ('submit') { Submit <strong>{{ pending.supplierName }}</strong> for approval? }
+              @case ('approve') { Approve <strong>{{ pending.supplierName }}</strong>? }
+              @case ('reject') { Reject the approval request for <strong>{{ pending.supplierName }}</strong>? }
+              @case ('reopen') { Reopen the approval of <strong>{{ pending.supplierName }}</strong>? }
+            }
+          </p>
+          @switch (pending.action) {
+            @case ('submit') { <p>The supplier profile will be locked for editing while it awaits review.</p> }
+            @case ('approve') { <p>The supplier will be marked approved and its profile will remain locked for editing.</p> }
+            @case ('reject') { <p>Enter a reason so the supplier information can be corrected and submitted again.</p> }
+            @case ('reopen') { <p>The approval will return to Not submitted so the supplier profile can be updated and reviewed again.</p> }
+          }
+          <div class="form-field approval-remarks-field">
+            <label for="approval-remarks">
+              Remarks
+              @if (requiresRemarks()) { <span class="required">*</span> }
+              @else { <span class="approval-optional-label">(optional)</span> }
+            </label>
+            <textarea id="approval-remarks" formControlName="remarks" rows="4" maxlength="1000"
+              [placeholder]="requiresRemarks() ? 'Enter the reason for this decision' : 'Add remarks if needed'"
+              [attr.aria-required]="requiresRemarks()"
+              [attr.aria-invalid]="approvalForm.controls.remarks.invalid && approvalForm.controls.remarks.touched"
+              [attr.aria-describedby]="approvalForm.controls.remarks.invalid && approvalForm.controls.remarks.touched ? 'approval-remarks-error' : 'approval-remarks-hint'"></textarea>
+            @if (approvalForm.controls.remarks.invalid && approvalForm.controls.remarks.touched) {
+              <span class="field-error" id="approval-remarks-error">
+                {{ requiresRemarks() ? 'Enter a reason using no more than 1,000 characters.' : 'Use no more than 1,000 characters.' }}
+              </span>
+            } @else {
+              <small class="supplier-field-hint" id="approval-remarks-hint">Maximum 1,000 characters.</small>
+            }
+          </div>
+        </div>
+        <footer class="supplier-confirmation-actions">
+          <button type="button" class="button button-secondary" autofocus (click)="closeApprovalConfirmation()">Cancel</button>
+          <button type="submit" class="button button-primary" [class.supplier-button-danger]="pending.action === 'reject'"
+            [disabled]="isChangingStatus()">{{ actionLabel(pending.action) }}</button>
+        </footer>
+      </form>
+    }
+  </dialog>
+
+</section>

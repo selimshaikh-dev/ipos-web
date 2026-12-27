@@ -196,6 +196,15 @@ export const PermissionCodes = {
     deactivate: 'supplier.group.deactivate'
   },
 
+  // Supplier Approval Management - Company Scope
+  supplierApprovals: {
+    view: 'supplier.approval.view',
+    submit: 'supplier.approval.submit',
+    approve: 'supplier.approval.approve',
+    reject: 'supplier.approval.reject',
+    reopen: 'supplier.approval.reopen'
+  },
+
   // User Management
   users: {
     view: 'user.view',
@@ -409,6 +418,12 @@ export const RoutePermissionRegistry: Readonly<
   // Suppliers / Supplier Groups - Company Scope
   '/settings/suppliers/supplier-groups': {
     code: PermissionCodes.supplierGroups.view,
+    scope: 'company'
+  },
+
+  // Suppliers / Supplier Approvals - Company Scope
+  '/settings/suppliers/supplier-approvals': {
+    code: PermissionCodes.supplierApprovals.view,
     scope: 'company'
   },
 

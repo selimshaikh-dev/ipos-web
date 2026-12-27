@@ -319,6 +319,22 @@ export const routes: Routes = [
         },
         title: 'Supplier Groups | iPOS'
       },
+      // =====================================================
+      // Supplier Approvals - Company Scope
+      // =====================================================
+      {
+        path: 'settings/suppliers/supplier-approvals',
+        loadComponent: () =>
+          import(
+            './features/settings/suppliers/supplier-approvals/pages/supplier-approvals/supplier-approvals'
+          ).then(m => m.SupplierApprovals),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Supplier Approvals | iPOS'
+      },
+
       {
         path: 'settings/users-access-control/user-management',
         loadComponent: () =>
