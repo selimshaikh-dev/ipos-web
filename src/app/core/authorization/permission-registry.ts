@@ -178,6 +178,15 @@ export const PermissionCodes = {
     export: 'product.label.export'
   },
 
+  // Supplier Directory Management - Company Scope
+  supplierDirectory: {
+    view: 'supplier.directory.view',
+    create: 'supplier.directory.create',
+    update: 'supplier.directory.update',
+    activate: 'supplier.directory.activate',
+    deactivate: 'supplier.directory.deactivate'
+  },
+
   // Supplier Group Management - Company Scope
   supplierGroups: {
     view: 'supplier.group.view',
@@ -388,6 +397,12 @@ export const RoutePermissionRegistry: Readonly<
 
   '/settings/catalog/barcode-bulk-printing': {
     code: PermissionCodes.productLabels.view,
+    scope: 'company'
+  },
+
+  // Suppliers / Supplier Directory - Company Scope
+  '/settings/suppliers/supplier-directory': {
+    code: PermissionCodes.supplierDirectory.view,
     scope: 'company'
   },
 

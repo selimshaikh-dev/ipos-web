@@ -289,6 +289,22 @@ export const routes: Routes = [
       },
 
       // =====================================================
+      // Supplier Directory - Company Scope
+      // =====================================================
+      {
+        path: 'settings/suppliers/supplier-directory',
+        loadComponent: () =>
+          import(
+            './features/settings/suppliers/supplier-directory/pages/supplier-directory/supplier-directory'
+          ).then(m => m.SupplierDirectory),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Supplier Directory | iPOS'
+      },
+
+      // =====================================================
       // Supplier Groups - Company Scope
       // =====================================================
       {

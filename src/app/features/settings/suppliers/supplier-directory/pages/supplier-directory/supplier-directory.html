@@ -1,0 +1,767 @@
+<section class="company-profile-page warehouse-management-page product-categories-page supplier-directory-page">
+
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="page-heading">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Settings</span><span class="breadcrumb-separator">/</span>
+        <span>Suppliers</span><span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">Supplier Directory</span>
+      </nav>
+      <h1>Supplier Directory</h1>
+      <p>Manage supplier profiles, contacts and purchasing information.</p>
+    </div>
+    <div class="page-actions page-header-actions">
+      <button type="button" class="button button-secondary" (click)="refreshDirectory()"
+        [disabled]="!canView() || isLoadingSuppliers() || isLoadingSupplierDetails() || isSaving() || isEditOpen() || isCreateOpen() || companyId() === null">
+        <span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh
+      </button>
+      @if (canView() && canCreate()) {
+        <button type="button" class="button button-primary company-add-button" (click)="openCreateSupplier()"
+          [disabled]="isSaving() || isCreateOpen() || isEditOpen() || companyId() === null">
+          <span class="material-symbols-rounded company-add-icon" aria-hidden="true">add</span>
+          <span class="company-add-label">New Supplier</span>
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (companyId() === null) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">business</span>
+      <div><h2>Company selection required</h2><p>Select a company to manage its suppliers.</p></div>
+    </div>
+  } @else if (!canView()) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+      <div><h2>Suppliers unavailable</h2><p>You do not have permission to view suppliers.</p></div>
+    </div>
+  } @else {
+    <nav class="company-view-switch" aria-label="Supplier views">
+      <button type="button" [class.is-active]="activeView() === 'directory'"
+        [attr.aria-current]="activeView() === 'directory' ? 'page' : null"
+        [disabled]="isSaving() || isEditOpen()" (click)="showDirectory()">
+        <span class="material-symbols-rounded" aria-hidden="true">view_list</span> Directory
+      </button>
+      <button type="button" [class.is-active]="activeView() === 'details'"
+        [attr.aria-current]="activeView() === 'details' ? 'page' : null"
+        [disabled]="selectedSupplier() === null || isSaving() || isCreateOpen()"
+        (click)="showDetails()">
+        <span class="material-symbols-rounded" aria-hidden="true">badge</span> Details
+      </button>
+    </nav>
+
+    @if (activeView() === 'directory') {
+      <section class="form-card company-directory" aria-labelledby="supplier-directory-heading">
+        <div class="form-card-header">
+          <div><h2 id="supplier-directory-heading">Suppliers</h2><p>Manage suppliers for the selected company.</p></div>
+        </div>
+
+        @if (isCreateOpen()) {
+          <div class="company-create-panel">
+            <div class="company-create-heading"><div><h3>New supplier</h3><p>Enter the supplier name and any available contact information.</p></div></div>
+          <form class="company-create-form" [formGroup]="createForm" (ngSubmit)="createSupplier()">
+            <div class="company-auto-code-note">
+              <span class="material-symbols-rounded" aria-hidden="true">info</span>
+              <span><strong>Automatic supplier code</strong><small>A unique code will be assigned when you save.</small></span>
+            </div>
+            <fieldset class="supplier-form-fields" [disabled]="isSaving() || pendingDuplicate() !== null">
+              <section class="supplier-form-section" aria-labelledby="create-basic-heading">
+                <h3 id="create-basic-heading">Basic information</h3>
+                <div class="form-grid supplier-form-grid">
+              <div class="form-field">
+                <label for="supplier-create-name">Supplier name <span class="required">*</span></label>
+                <input id="supplier-create-name" type="text" formControlName="name" maxlength="200" placeholder="e.g. City Distributors Ltd." [attr.aria-invalid]="createForm.controls.name.invalid && createForm.controls.name.touched" [attr.aria-describedby]="createForm.controls.name.invalid && createForm.controls.name.touched ? 'supplier-create-name-error' : null" />
+                @if (createForm.controls.name.invalid && createForm.controls.name.touched) {
+                  <span class="field-error" id="supplier-create-name-error">Enter a supplier name (maximum 200 characters).</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-create-group">Supplier group</label>
+                @if (canViewGroups()) {
+                  <select id="supplier-create-group" formControlName="supplierGroupId">
+                    <option [ngValue]="null">No group</option>
+
+                    @for (group of activeGroupOptions(); track group.id) {
+                    <option [ngValue]="group.id">{{ group.name }}</option>
+                    }
+                  </select>
+                  @if (isLoadingGroups()) {
+                    <small class="supplier-field-hint" role="status">Loading groups…</small>
+                  }
+                  @if (groupLookupError()) {
+                    <button type="button" class="button button-secondary" (click)="loadGroupOptions()">Retry groups</button>
+                  }
+                  <details class="supplier-group-lookup">
+                    <summary>Find more groups</summary>
+                    <div class="supplier-lookup-row">
+                      <input #createGroupSearch type="search" [value]="groupSearch()" placeholder="Search group name"
+                        aria-label="Find supplier group" (keydown.enter)="$event.preventDefault(); searchGroups(createGroupSearch.value)" />
+                      <button type="button" class="button button-secondary" (click)="searchGroups(createGroupSearch.value)" [disabled]="isLoadingGroups()">Find</button>
+                    </div>
+                    @if (hasMoreGroups()) {
+                      <button type="button" class="button button-secondary" (click)="loadMoreGroups()" [disabled]="isLoadingGroups()">Load more groups</button>
+                    }
+                  </details>
+                } @else {
+                  <div class="warehouse-readonly-value">{{ 'No group' }}</div>
+                  <small class="supplier-field-hint">Group selection is unavailable with your permissions.</small>
+                }
+              </div>
+                </div>
+              </section>
+              <section class="supplier-form-section" aria-labelledby="create-contact-heading">
+                <h3 id="create-contact-heading">Contact information</h3>
+                <div class="form-grid supplier-form-grid">
+              <div class="form-field">
+                <label for="supplier-create-contactPerson">Contact person</label>
+                <input id="supplier-create-contactPerson" type="text" formControlName="contactPerson" maxlength="150" placeholder="Full name" [attr.aria-invalid]="createForm.controls.contactPerson.invalid && createForm.controls.contactPerson.touched" [attr.aria-describedby]="createForm.controls.contactPerson.invalid && createForm.controls.contactPerson.touched ? 'supplier-create-contactPerson-error' : null" />
+                @if (createForm.controls.contactPerson.invalid && createForm.controls.contactPerson.touched) {
+                  <span class="field-error" id="supplier-create-contactPerson-error">Use 150 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-create-designation">Designation</label>
+                <input id="supplier-create-designation" type="text" formControlName="designation" maxlength="100" placeholder="e.g. Sales Manager" [attr.aria-invalid]="createForm.controls.designation.invalid && createForm.controls.designation.touched" [attr.aria-describedby]="createForm.controls.designation.invalid && createForm.controls.designation.touched ? 'supplier-create-designation-error' : null" />
+                @if (createForm.controls.designation.invalid && createForm.controls.designation.touched) {
+                  <span class="field-error" id="supplier-create-designation-error">Use 100 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-create-phone">Phone number</label>
+                <input id="supplier-create-phone" type="tel" formControlName="phone" maxlength="50" placeholder="Primary contact number" [attr.aria-invalid]="createForm.controls.phone.invalid && createForm.controls.phone.touched" [attr.aria-describedby]="createForm.controls.phone.invalid && createForm.controls.phone.touched ? 'supplier-create-phone-error' : null" />
+                @if (createForm.controls.phone.invalid && createForm.controls.phone.touched) {
+                  <span class="field-error" id="supplier-create-phone-error">Use 50 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-create-alternatePhone">Alternate phone</label>
+                <input id="supplier-create-alternatePhone" type="tel" formControlName="alternatePhone" maxlength="50" placeholder="Optional" [attr.aria-invalid]="createForm.controls.alternatePhone.invalid && createForm.controls.alternatePhone.touched" [attr.aria-describedby]="createForm.controls.alternatePhone.invalid && createForm.controls.alternatePhone.touched ? 'supplier-create-alternatePhone-error' : null" />
+                @if (createForm.controls.alternatePhone.invalid && createForm.controls.alternatePhone.touched) {
+                  <span class="field-error" id="supplier-create-alternatePhone-error">Use 50 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-create-email">Email address</label>
+                <input id="supplier-create-email" type="email" formControlName="email" maxlength="254" placeholder="name@example.com" [attr.aria-invalid]="createForm.controls.email.invalid && createForm.controls.email.touched" [attr.aria-describedby]="createForm.controls.email.invalid && createForm.controls.email.touched ? 'supplier-create-email-error' : null" />
+                @if (createForm.controls.email.invalid && createForm.controls.email.touched) {
+                  <span class="field-error" id="supplier-create-email-error">Enter a valid email address (maximum 254 characters).</span>
+                }
+              </div>
+                </div>
+              </section>
+              <section class="supplier-form-section" aria-labelledby="create-business-heading">
+                <h3 id="create-business-heading">Business &amp; payment terms</h3>
+                <div class="form-grid supplier-form-grid">
+              <div class="form-field">
+                <label for="supplier-create-tradeLicenseNumber">Trade license number</label>
+                <input id="supplier-create-tradeLicenseNumber" type="text" formControlName="tradeLicenseNumber" maxlength="50" placeholder="" [attr.aria-invalid]="createForm.controls.tradeLicenseNumber.invalid && createForm.controls.tradeLicenseNumber.touched" [attr.aria-describedby]="createForm.controls.tradeLicenseNumber.invalid && createForm.controls.tradeLicenseNumber.touched ? 'supplier-create-tradeLicenseNumber-error' : null" />
+                @if (createForm.controls.tradeLicenseNumber.invalid && createForm.controls.tradeLicenseNumber.touched) {
+                  <span class="field-error" id="supplier-create-tradeLicenseNumber-error">Use 50 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-create-tin">TIN</label>
+                <input id="supplier-create-tin" type="text" formControlName="tin" maxlength="50" placeholder="" [attr.aria-invalid]="createForm.controls.tin.invalid && createForm.controls.tin.touched" [attr.aria-describedby]="createForm.controls.tin.invalid && createForm.controls.tin.touched ? 'supplier-create-tin-error' : null" />
+                @if (createForm.controls.tin.invalid && createForm.controls.tin.touched) {
+                  <span class="field-error" id="supplier-create-tin-error">Use 50 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-create-bin">BIN</label>
+                <input id="supplier-create-bin" type="text" formControlName="bin" maxlength="50" placeholder="" [attr.aria-invalid]="createForm.controls.bin.invalid && createForm.controls.bin.touched" [attr.aria-describedby]="createForm.controls.bin.invalid && createForm.controls.bin.touched ? 'supplier-create-bin-error' : null" />
+                @if (createForm.controls.bin.invalid && createForm.controls.bin.touched) {
+                  <span class="field-error" id="supplier-create-bin-error">Use 50 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-create-website">Website</label>
+                <input id="supplier-create-website" type="text" formControlName="website" maxlength="500" placeholder="e.g. https://example.com" [attr.aria-invalid]="createForm.controls.website.invalid && createForm.controls.website.touched" [attr.aria-describedby]="createForm.controls.website.invalid && createForm.controls.website.touched ? 'supplier-create-website-error' : null" />
+                @if (createForm.controls.website.invalid && createForm.controls.website.touched) {
+                  <span class="field-error" id="supplier-create-website-error">Use 500 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-create-creditPeriodDays">Credit period (days) <span class="required">*</span></label>
+                <input id="supplier-create-creditPeriodDays" type="number" formControlName="creditPeriodDays" min="0" max="3650" step="1" inputmode="numeric" placeholder="" [attr.aria-invalid]="createForm.controls.creditPeriodDays.invalid && createForm.controls.creditPeriodDays.touched" [attr.aria-describedby]="createForm.controls.creditPeriodDays.invalid && createForm.controls.creditPeriodDays.touched ? 'supplier-create-creditPeriodDays-error' : null" />
+                @if (createForm.controls.creditPeriodDays.invalid && createForm.controls.creditPeriodDays.touched) {
+                  <span class="field-error" id="supplier-create-creditPeriodDays-error">Enter a whole number from 0 to 3650.</span>
+                }
+              </div>
+                </div>
+              </section>
+              <section class="supplier-form-section" aria-labelledby="create-address-heading">
+                <h3 id="create-address-heading">Address &amp; notes</h3>
+                <div class="form-grid supplier-form-grid">
+              <div class="form-field supplier-field-wide">
+                <label for="supplier-create-address">Address</label>
+                <input id="supplier-create-address" type="text" formControlName="address" maxlength="500" placeholder="" [attr.aria-invalid]="createForm.controls.address.invalid && createForm.controls.address.touched" [attr.aria-describedby]="createForm.controls.address.invalid && createForm.controls.address.touched ? 'supplier-create-address-error' : null" />
+                @if (createForm.controls.address.invalid && createForm.controls.address.touched) {
+                  <span class="field-error" id="supplier-create-address-error">Use 500 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-create-city">City / district</label>
+                <input id="supplier-create-city" type="text" formControlName="city" maxlength="100" placeholder="" [attr.aria-invalid]="createForm.controls.city.invalid && createForm.controls.city.touched" [attr.aria-describedby]="createForm.controls.city.invalid && createForm.controls.city.touched ? 'supplier-create-city-error' : null" />
+                @if (createForm.controls.city.invalid && createForm.controls.city.touched) {
+                  <span class="field-error" id="supplier-create-city-error">Use 100 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-create-postalCode">Postal code</label>
+                <input id="supplier-create-postalCode" type="text" formControlName="postalCode" maxlength="20" placeholder="" [attr.aria-invalid]="createForm.controls.postalCode.invalid && createForm.controls.postalCode.touched" [attr.aria-describedby]="createForm.controls.postalCode.invalid && createForm.controls.postalCode.touched ? 'supplier-create-postalCode-error' : null" />
+                @if (createForm.controls.postalCode.invalid && createForm.controls.postalCode.touched) {
+                  <span class="field-error" id="supplier-create-postalCode-error">Use 20 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-create-country">Country</label>
+                <input id="supplier-create-country" type="text" formControlName="country" maxlength="100" placeholder="" [attr.aria-invalid]="createForm.controls.country.invalid && createForm.controls.country.touched" [attr.aria-describedby]="createForm.controls.country.invalid && createForm.controls.country.touched ? 'supplier-create-country-error' : null" />
+                @if (createForm.controls.country.invalid && createForm.controls.country.touched) {
+                  <span class="field-error" id="supplier-create-country-error">Use 100 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field supplier-field-wide">
+                <label for="supplier-create-notes">Notes</label>
+                <textarea id="supplier-create-notes" formControlName="notes" rows="3" maxlength="2000" placeholder="Optional supplier notes" [attr.aria-invalid]="createForm.controls.notes.invalid && createForm.controls.notes.touched" [attr.aria-describedby]="createForm.controls.notes.invalid && createForm.controls.notes.touched ? 'supplier-create-notes-error' : null"></textarea>
+                @if (createForm.controls.notes.invalid && createForm.controls.notes.touched) {
+                  <span class="field-error" id="supplier-create-notes-error">Use 2000 characters or fewer.</span>
+                }
+              </div>
+                </div>
+              </section>
+            </fieldset>
+            <div class="company-create-actions">
+              <button type="button" class="button button-secondary" (click)="cancelCreateSupplier()" [disabled]="isSaving()">Cancel</button>
+              <button type="submit" class="button button-primary" [disabled]="isSaving() || pendingDuplicate() !== null || !canCreate()">
+                @if (isCreating()) {
+                  <span class="button-spinner" aria-hidden="true"></span>
+                }
+                Create supplier
+              </button>
+            </div>
+          </form>
+          </div>
+        }
+
+        <div class="warehouse-directory-body">
+          <div class="warehouse-directory-toolbar">
+            <form class="category-search-fields supplier-search-fields"
+              (submit)="$event.preventDefault(); searchSuppliers(nameSearch.value, codeSearch.value, phoneSearch.value)">
+              <div class="form-field">
+                <label for="supplier-search-name">Supplier name</label>
+                <input #nameSearch id="supplier-search-name" type="search" [value]="searchName()" placeholder="Search by supplier name" />
+              </div>
+              <div class="form-field">
+                <label for="supplier-search-code">Supplier code</label>
+                <input #codeSearch id="supplier-search-code" type="search" [value]="searchCode()" placeholder="Search by code" />
+              </div>
+              <div class="form-field">
+                <label for="supplier-search-phone">Phone number</label>
+                <input #phoneSearch id="supplier-search-phone" type="search" [value]="searchPhone()" placeholder="Search by phone" />
+              </div>
+              <button type="submit" class="button button-primary" [disabled]="isLoadingSuppliers()">
+                <span class="material-symbols-rounded" aria-hidden="true">search</span> Search
+              </button>
+            </form>
+
+            <div class="category-filter-fields supplier-filter-fields">
+              @if (canViewGroups()) {
+                <div class="form-field">
+                  <label for="supplier-filter-group">Supplier group</label>
+                  <select #groupFilter id="supplier-filter-group" [value]="selectedGroupId() ?? ''"
+                    (change)="filterByGroup(groupFilter.value ? +groupFilter.value : null)">
+                    <option value="">All groups</option>
+                    @for (group of groupOptions(); track group.id) {
+                      <option [value]="group.id">{{ group.name }}{{ group.isActive ? '' : ' (Inactive)' }}</option>
+                    }
+                  </select>
+                  <details class="supplier-group-lookup">
+                    <summary>Find more groups</summary>
+                    <div class="supplier-lookup-row">
+                      <input #filterGroupSearch type="search" placeholder="Search group name" aria-label="Search supplier groups" [value]="groupSearch()"
+                        (keydown.enter)="$event.preventDefault(); searchGroups(filterGroupSearch.value)" />
+                      <button type="button" class="button button-secondary" (click)="searchGroups(filterGroupSearch.value)" [disabled]="isLoadingGroups()">Find</button>
+                    </div>
+                    @if (hasMoreGroups()) {
+                      <button type="button" class="button button-secondary" (click)="loadMoreGroups()" [disabled]="isLoadingGroups()">Load more groups</button>
+                    }
+                    @if (groupLookupError()) {
+                      <button type="button" class="button button-secondary" (click)="loadGroupOptions()">Retry groups</button>
+                    }
+                  </details>
+                </div>
+              }
+              <div class="form-field">
+                <label for="supplier-filter-status">Status</label>
+                <select #statusFilter id="supplier-filter-status" [value]="selectedIsActive() === null ? 'all' : (selectedIsActive() ? 'true' : 'false')"
+                  (change)="filterByStatus(statusFilter.value === 'all' ? null : statusFilter.value === 'true')">
+                  <option value="all">All statuses</option><option value="true">Active</option><option value="false">Inactive</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="supplier-sort">Sort by</label>
+                <select #sortField id="supplier-sort" [value]="sortBy()" (change)="changeSorting(sortField.value, sortDirection())">
+                  <option value="name">Name</option><option value="code">Code</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="supplier-sort-direction">Direction</label>
+                <select #sortOrder id="supplier-sort-direction" [value]="sortDirection()"
+                  (change)="changeSorting(sortBy(), sortOrder.value === 'desc' ? 'desc' : 'asc')">
+                  <option value="asc">Ascending</option><option value="desc">Descending</option>
+                </select>
+              </div>
+              <div class="warehouse-directory-actions">
+                <button type="button" class="button button-secondary" (click)="clearFilters(); nameSearch.value = ''; codeSearch.value = ''; phoneSearch.value = ''">Clear filters</button>
+              </div>
+            </div>
+          </div>
+
+          @if (directoryError()) {
+            <div class="state-card" role="status">
+              <span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+              <div><h2>Unable to load suppliers</h2><button type="button" class="button button-secondary supplier-retry" (click)="loadSuppliers()">Retry</button></div>
+            </div>
+          }
+          @if (isLoadingSuppliers()) {
+            <div class="supplier-skeleton" role="status" aria-label="Loading suppliers">
+              <span class="supplier-visually-hidden">Loading suppliers</span>
+              @for (row of [1, 2, 3, 4, 5]; track row) {
+                <div class="supplier-skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+              }
+            </div>
+          } @else if (!directoryError() && suppliers().length === 0) {
+            <div class="company-empty-state">
+              <span class="material-symbols-rounded" aria-hidden="true">local_shipping</span>
+              @if (searchName() || searchCode() || searchPhone() || selectedGroupId() !== null || selectedIsActive() !== null) {
+                <strong>No matching suppliers</strong><p>Try a different search or clear the filters.</p>
+                <button type="button" class="button button-secondary" (click)="clearFilters(); nameSearch.value = ''; codeSearch.value = ''; phoneSearch.value = ''">Clear filters</button>
+              } @else {
+                <strong>No suppliers yet</strong><p>Create a supplier to get started.</p>
+                @if (canCreate() && !isCreateOpen()) {
+                  <button type="button" class="button button-primary" (click)="openCreateSupplier()">New Supplier</button>
+                }
+              }
+            </div>
+          } @else if (!directoryError()) {
+            <div class="warehouse-table-scroll">
+              <table class="warehouse-directory-table supplier-directory-table">
+                <thead><tr>
+                  <th scope="col">Supplier name</th><th scope="col">Supplier group</th><th scope="col">Contact person / phone</th>
+                  <th scope="col">City / district</th><th scope="col">Status</th><th scope="col">Action</th>
+                </tr></thead>
+                <tbody>
+                  @for (supplier of suppliers(); track supplier.id) {
+                    <tr>
+                      <td><strong>{{ supplier.name }}</strong><small class="supplier-cell-secondary">{{ supplier.code }}</small></td>
+                      <td>{{ supplier.supplierGroupName || '—' }}</td>
+                      <td><span>{{ supplier.contactPerson || supplier.phone || '—' }}</span>
+                        @if (supplier.contactPerson && supplier.phone) { <small class="supplier-cell-secondary">{{ supplier.phone }}</small> }
+                      </td>
+                      <td>{{ supplier.city || '—' }}</td>
+                      <td><span class="status-badge" [class.status-active]="supplier.isActive" [class.status-inactive]="!supplier.isActive">
+                        <span class="status-dot"></span>{{ supplier.isActive ? 'Active' : 'Inactive' }}
+                      </span></td>
+                      <td><button type="button" class="button button-secondary category-row-action" (click)="viewSupplier(supplier.id)"
+                        [disabled]="isSaving() || isCreateOpen()" [attr.aria-label]="'View details for ' + supplier.name">View details</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          <div class="warehouse-directory-pagination">
+            <div class="warehouse-directory-count">{{ totalCount() }} {{ totalCount() === 1 ? 'supplier' : 'suppliers' }}</div>
+            <div class="warehouse-directory-page-controls">
+              <label for="supplier-page-size">Rows per page</label>
+              <select #pageSizeSelect id="supplier-page-size" [value]="pageSize()" (change)="changePageSize(+pageSizeSelect.value)">
+                <option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option>
+              </select>
+              <span>Page {{ pageNumber() }} of {{ totalPages() || 1 }}</span>
+              <button type="button" class="button button-secondary" [disabled]="!hasPreviousPage() || isLoadingSuppliers()" (click)="previousPage()">Previous</button>
+              <button type="button" class="button button-secondary" [disabled]="!hasNextPage() || isLoadingSuppliers()" (click)="nextPage()">Next</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    } @else {
+      <div class="profile-toolbar">
+        <button type="button" class="back-link" (click)="showDirectory()" [disabled]="isSaving() || isEditOpen()">
+          <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Back to directory
+        </button>
+      </div>
+
+      @if (isLoadingSupplierDetails()) {
+        <div class="state-card" role="status"><span class="button-spinner" aria-hidden="true"></span>
+          <div><h2>Loading supplier</h2><p>Retrieving the supplier details.</p></div>
+        </div>
+      }
+      @if (supplierDetailsError()) {
+        <div class="state-card" role="status"><span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+          <div><h2>Unable to load supplier details</h2><button type="button" class="button button-secondary supplier-retry" (click)="refreshSupplierDetails()">Retry</button></div>
+        </div>
+      }
+
+      @if (selectedSupplier(); as supplier) {
+        <section class="organization-summary">
+          <div class="company-avatar"><span class="material-symbols-rounded" aria-hidden="true">local_shipping</span></div>
+          <div class="company-summary-content">
+            <div class="company-summary-heading"><h2>{{ supplier.name }}</h2>
+              <span class="status-badge" [class.status-active]="supplier.isActive" [class.status-inactive]="!supplier.isActive">
+                <span class="status-dot"></span>{{ supplier.isActive ? 'Active' : 'Inactive' }}
+              </span>
+            </div>
+            <div class="company-meta"><span>Code: <strong>{{ supplier.code }}</strong></span>
+              @if (supplier.supplierGroupName) { <span>Group: <strong>{{ supplier.supplierGroupName }}</strong></span> }
+            </div>
+          </div>
+        </section>
+        <section class="form-card" aria-labelledby="supplier-details-heading">
+          <div class="form-card-header">
+            <div><h2 id="supplier-details-heading">Supplier details</h2><p>Manage supplier information and availability.</p></div>
+            <div class="category-detail-actions">
+              <button type="button" class="button button-secondary" (click)="refreshSupplierDetails()" [disabled]="isSaving() || isEditOpen() || isLoadingSupplierDetails()">Refresh</button>
+              @if (!isEditOpen() && supplier.isActive && canDeactivate()) {
+                <button type="button" class="button button-secondary supplier-status-action" (click)="openStatusConfirmation(false)" [disabled]="isSaving() || isLoadingSupplierDetails()">
+                  @if (isChangingStatus()) { <span class="button-spinner" aria-hidden="true"></span> } Deactivate
+                </button>
+              }
+              @if (!isEditOpen() && !supplier.isActive && canActivate()) {
+                <button type="button" class="button button-primary supplier-status-action" (click)="openStatusConfirmation(true)" [disabled]="isSaving() || isLoadingSupplierDetails()">
+                  @if (isChangingStatus()) { <span class="button-spinner" aria-hidden="true"></span> } Activate
+                </button>
+              }
+              @if (canUpdate() && !isEditOpen()) {
+                <button type="button" class="button button-primary" (click)="openEditSupplier()" [disabled]="isSaving() || isLoadingSupplierDetails()">Edit supplier</button>
+              }
+            </div>
+          </div>
+          <div class="form-card-body">
+            @if (isEditOpen()) {
+          <form class="company-create-form" [formGroup]="editForm" (ngSubmit)="updateSupplier()">
+
+            <fieldset class="supplier-form-fields" [disabled]="isSaving() || pendingDuplicate() !== null">
+              <section class="supplier-form-section" aria-labelledby="edit-basic-heading">
+                <h3 id="edit-basic-heading">Basic information</h3>
+                <div class="form-grid supplier-form-grid">
+              <div class="form-field">
+                <label for="supplier-edit-name">Supplier name <span class="required">*</span></label>
+                <input id="supplier-edit-name" type="text" formControlName="name" maxlength="200" placeholder="e.g. City Distributors Ltd." [attr.aria-invalid]="editForm.controls.name.invalid && editForm.controls.name.touched" [attr.aria-describedby]="editForm.controls.name.invalid && editForm.controls.name.touched ? 'supplier-edit-name-error' : null" />
+                @if (editForm.controls.name.invalid && editForm.controls.name.touched) {
+                  <span class="field-error" id="supplier-edit-name-error">Enter a supplier name (maximum 200 characters).</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-edit-group">Supplier group</label>
+                @if (canViewGroups()) {
+                  <select id="supplier-edit-group" formControlName="supplierGroupId">
+                    <option [ngValue]="null">No group</option>
+                  @if (selectedSupplier(); as supplier) {
+                    @if (supplier.supplierGroupId !== null) {
+                      <option [ngValue]="supplier.supplierGroupId">{{ supplier.supplierGroupName || 'Current group' }}</option>
+                    }
+                  }
+                    @for (group of activeGroupOptions(); track group.id) {
+                    @if (group.id !== selectedSupplier()?.supplierGroupId) {
+                      <option [ngValue]="group.id">{{ group.name }}</option>
+                    }
+                    }
+                  </select>
+                  @if (isLoadingGroups()) {
+                    <small class="supplier-field-hint" role="status">Loading groups…</small>
+                  }
+                  @if (groupLookupError()) {
+                    <button type="button" class="button button-secondary" (click)="loadGroupOptions()">Retry groups</button>
+                  }
+                  <details class="supplier-group-lookup">
+                    <summary>Find more groups</summary>
+                    <div class="supplier-lookup-row">
+                      <input #editGroupSearch type="search" [value]="groupSearch()" placeholder="Search group name"
+                        aria-label="Find supplier group" (keydown.enter)="$event.preventDefault(); searchGroups(editGroupSearch.value)" />
+                      <button type="button" class="button button-secondary" (click)="searchGroups(editGroupSearch.value)" [disabled]="isLoadingGroups()">Find</button>
+                    </div>
+                    @if (hasMoreGroups()) {
+                      <button type="button" class="button button-secondary" (click)="loadMoreGroups()" [disabled]="isLoadingGroups()">Load more groups</button>
+                    }
+                  </details>
+                } @else {
+                  <div class="warehouse-readonly-value">{{ selectedSupplier()?.supplierGroupName || 'No group' }}</div>
+                  <small class="supplier-field-hint">Group selection is unavailable with your permissions.</small>
+                }
+              </div>
+                </div>
+              </section>
+              <section class="supplier-form-section" aria-labelledby="edit-contact-heading">
+                <h3 id="edit-contact-heading">Contact information</h3>
+                <div class="form-grid supplier-form-grid">
+              <div class="form-field">
+                <label for="supplier-edit-contactPerson">Contact person</label>
+                <input id="supplier-edit-contactPerson" type="text" formControlName="contactPerson" maxlength="150" placeholder="Full name" [attr.aria-invalid]="editForm.controls.contactPerson.invalid && editForm.controls.contactPerson.touched" [attr.aria-describedby]="editForm.controls.contactPerson.invalid && editForm.controls.contactPerson.touched ? 'supplier-edit-contactPerson-error' : null" />
+                @if (editForm.controls.contactPerson.invalid && editForm.controls.contactPerson.touched) {
+                  <span class="field-error" id="supplier-edit-contactPerson-error">Use 150 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-edit-designation">Designation</label>
+                <input id="supplier-edit-designation" type="text" formControlName="designation" maxlength="100" placeholder="e.g. Sales Manager" [attr.aria-invalid]="editForm.controls.designation.invalid && editForm.controls.designation.touched" [attr.aria-describedby]="editForm.controls.designation.invalid && editForm.controls.designation.touched ? 'supplier-edit-designation-error' : null" />
+                @if (editForm.controls.designation.invalid && editForm.controls.designation.touched) {
+                  <span class="field-error" id="supplier-edit-designation-error">Use 100 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-edit-phone">Phone number</label>
+                <input id="supplier-edit-phone" type="tel" formControlName="phone" maxlength="50" placeholder="Primary contact number" [attr.aria-invalid]="editForm.controls.phone.invalid && editForm.controls.phone.touched" [attr.aria-describedby]="editForm.controls.phone.invalid && editForm.controls.phone.touched ? 'supplier-edit-phone-error' : null" />
+                @if (editForm.controls.phone.invalid && editForm.controls.phone.touched) {
+                  <span class="field-error" id="supplier-edit-phone-error">Use 50 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-edit-alternatePhone">Alternate phone</label>
+                <input id="supplier-edit-alternatePhone" type="tel" formControlName="alternatePhone" maxlength="50" placeholder="Optional" [attr.aria-invalid]="editForm.controls.alternatePhone.invalid && editForm.controls.alternatePhone.touched" [attr.aria-describedby]="editForm.controls.alternatePhone.invalid && editForm.controls.alternatePhone.touched ? 'supplier-edit-alternatePhone-error' : null" />
+                @if (editForm.controls.alternatePhone.invalid && editForm.controls.alternatePhone.touched) {
+                  <span class="field-error" id="supplier-edit-alternatePhone-error">Use 50 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-edit-email">Email address</label>
+                <input id="supplier-edit-email" type="email" formControlName="email" maxlength="254" placeholder="name@example.com" [attr.aria-invalid]="editForm.controls.email.invalid && editForm.controls.email.touched" [attr.aria-describedby]="editForm.controls.email.invalid && editForm.controls.email.touched ? 'supplier-edit-email-error' : null" />
+                @if (editForm.controls.email.invalid && editForm.controls.email.touched) {
+                  <span class="field-error" id="supplier-edit-email-error">Enter a valid email address (maximum 254 characters).</span>
+                }
+              </div>
+                </div>
+              </section>
+              <section class="supplier-form-section" aria-labelledby="edit-business-heading">
+                <h3 id="edit-business-heading">Business &amp; payment terms</h3>
+                <div class="form-grid supplier-form-grid">
+              <div class="form-field">
+                <label for="supplier-edit-tradeLicenseNumber">Trade license number</label>
+                <input id="supplier-edit-tradeLicenseNumber" type="text" formControlName="tradeLicenseNumber" maxlength="50" placeholder="" [attr.aria-invalid]="editForm.controls.tradeLicenseNumber.invalid && editForm.controls.tradeLicenseNumber.touched" [attr.aria-describedby]="editForm.controls.tradeLicenseNumber.invalid && editForm.controls.tradeLicenseNumber.touched ? 'supplier-edit-tradeLicenseNumber-error' : null" />
+                @if (editForm.controls.tradeLicenseNumber.invalid && editForm.controls.tradeLicenseNumber.touched) {
+                  <span class="field-error" id="supplier-edit-tradeLicenseNumber-error">Use 50 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-edit-tin">TIN</label>
+                <input id="supplier-edit-tin" type="text" formControlName="tin" maxlength="50" placeholder="" [attr.aria-invalid]="editForm.controls.tin.invalid && editForm.controls.tin.touched" [attr.aria-describedby]="editForm.controls.tin.invalid && editForm.controls.tin.touched ? 'supplier-edit-tin-error' : null" />
+                @if (editForm.controls.tin.invalid && editForm.controls.tin.touched) {
+                  <span class="field-error" id="supplier-edit-tin-error">Use 50 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-edit-bin">BIN</label>
+                <input id="supplier-edit-bin" type="text" formControlName="bin" maxlength="50" placeholder="" [attr.aria-invalid]="editForm.controls.bin.invalid && editForm.controls.bin.touched" [attr.aria-describedby]="editForm.controls.bin.invalid && editForm.controls.bin.touched ? 'supplier-edit-bin-error' : null" />
+                @if (editForm.controls.bin.invalid && editForm.controls.bin.touched) {
+                  <span class="field-error" id="supplier-edit-bin-error">Use 50 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-edit-website">Website</label>
+                <input id="supplier-edit-website" type="text" formControlName="website" maxlength="500" placeholder="e.g. https://example.com" [attr.aria-invalid]="editForm.controls.website.invalid && editForm.controls.website.touched" [attr.aria-describedby]="editForm.controls.website.invalid && editForm.controls.website.touched ? 'supplier-edit-website-error' : null" />
+                @if (editForm.controls.website.invalid && editForm.controls.website.touched) {
+                  <span class="field-error" id="supplier-edit-website-error">Use 500 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-edit-creditPeriodDays">Credit period (days) <span class="required">*</span></label>
+                <input id="supplier-edit-creditPeriodDays" type="number" formControlName="creditPeriodDays" min="0" max="3650" step="1" inputmode="numeric" placeholder="" [attr.aria-invalid]="editForm.controls.creditPeriodDays.invalid && editForm.controls.creditPeriodDays.touched" [attr.aria-describedby]="editForm.controls.creditPeriodDays.invalid && editForm.controls.creditPeriodDays.touched ? 'supplier-edit-creditPeriodDays-error' : null" />
+                @if (editForm.controls.creditPeriodDays.invalid && editForm.controls.creditPeriodDays.touched) {
+                  <span class="field-error" id="supplier-edit-creditPeriodDays-error">Enter a whole number from 0 to 3650.</span>
+                }
+              </div>
+                </div>
+              </section>
+              <section class="supplier-form-section" aria-labelledby="edit-address-heading">
+                <h3 id="edit-address-heading">Address &amp; notes</h3>
+                <div class="form-grid supplier-form-grid">
+              <div class="form-field supplier-field-wide">
+                <label for="supplier-edit-address">Address</label>
+                <input id="supplier-edit-address" type="text" formControlName="address" maxlength="500" placeholder="" [attr.aria-invalid]="editForm.controls.address.invalid && editForm.controls.address.touched" [attr.aria-describedby]="editForm.controls.address.invalid && editForm.controls.address.touched ? 'supplier-edit-address-error' : null" />
+                @if (editForm.controls.address.invalid && editForm.controls.address.touched) {
+                  <span class="field-error" id="supplier-edit-address-error">Use 500 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-edit-city">City / district</label>
+                <input id="supplier-edit-city" type="text" formControlName="city" maxlength="100" placeholder="" [attr.aria-invalid]="editForm.controls.city.invalid && editForm.controls.city.touched" [attr.aria-describedby]="editForm.controls.city.invalid && editForm.controls.city.touched ? 'supplier-edit-city-error' : null" />
+                @if (editForm.controls.city.invalid && editForm.controls.city.touched) {
+                  <span class="field-error" id="supplier-edit-city-error">Use 100 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-edit-postalCode">Postal code</label>
+                <input id="supplier-edit-postalCode" type="text" formControlName="postalCode" maxlength="20" placeholder="" [attr.aria-invalid]="editForm.controls.postalCode.invalid && editForm.controls.postalCode.touched" [attr.aria-describedby]="editForm.controls.postalCode.invalid && editForm.controls.postalCode.touched ? 'supplier-edit-postalCode-error' : null" />
+                @if (editForm.controls.postalCode.invalid && editForm.controls.postalCode.touched) {
+                  <span class="field-error" id="supplier-edit-postalCode-error">Use 20 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field">
+                <label for="supplier-edit-country">Country</label>
+                <input id="supplier-edit-country" type="text" formControlName="country" maxlength="100" placeholder="" [attr.aria-invalid]="editForm.controls.country.invalid && editForm.controls.country.touched" [attr.aria-describedby]="editForm.controls.country.invalid && editForm.controls.country.touched ? 'supplier-edit-country-error' : null" />
+                @if (editForm.controls.country.invalid && editForm.controls.country.touched) {
+                  <span class="field-error" id="supplier-edit-country-error">Use 100 characters or fewer.</span>
+                }
+              </div>
+              <div class="form-field supplier-field-wide">
+                <label for="supplier-edit-notes">Notes</label>
+                <textarea id="supplier-edit-notes" formControlName="notes" rows="3" maxlength="2000" placeholder="Optional supplier notes" [attr.aria-invalid]="editForm.controls.notes.invalid && editForm.controls.notes.touched" [attr.aria-describedby]="editForm.controls.notes.invalid && editForm.controls.notes.touched ? 'supplier-edit-notes-error' : null"></textarea>
+                @if (editForm.controls.notes.invalid && editForm.controls.notes.touched) {
+                  <span class="field-error" id="supplier-edit-notes-error">Use 2000 characters or fewer.</span>
+                }
+              </div>
+                </div>
+              </section>
+            </fieldset>
+            <div class="company-create-actions">
+              <button type="button" class="button button-secondary" (click)="closeEditSupplier()" [disabled]="isSaving()">Cancel</button>
+              <button type="submit" class="button button-primary" [disabled]="isSaving() || pendingDuplicate() !== null || !canUpdate()">
+                @if (isUpdating()) {
+                  <span class="button-spinner" aria-hidden="true"></span>
+                }
+                Save changes
+              </button>
+            </div>
+          </form>
+            } @else {
+          <section class="supplier-form-section">
+            <h3>Basic information</h3>
+            <div class="form-grid supplier-form-grid">
+              <div class="form-field">
+                <span class="supplier-detail-label">Supplier code</span>
+                <div class="warehouse-readonly-value">{{ supplier.code || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">Supplier name</span>
+                <div class="warehouse-readonly-value">{{ supplier.name || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">Supplier group</span>
+                <div class="warehouse-readonly-value">{{ supplier.supplierGroupName || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">Status</span>
+                <div class="warehouse-readonly-value">{{ supplier.isActive ? 'Active' : 'Inactive' }}</div>
+              </div>
+            </div>
+          </section>
+          <section class="supplier-form-section">
+            <h3>Contact information</h3>
+            <div class="form-grid supplier-form-grid">
+              <div class="form-field">
+                <span class="supplier-detail-label">Contact person</span>
+                <div class="warehouse-readonly-value">{{ supplier.contactPerson || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">Designation</span>
+                <div class="warehouse-readonly-value">{{ supplier.designation || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">Phone number</span>
+                <div class="warehouse-readonly-value">{{ supplier.phone || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">Alternate phone</span>
+                <div class="warehouse-readonly-value">{{ supplier.alternatePhone || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">Email address</span>
+                <div class="warehouse-readonly-value">{{ supplier.email || '—' }}</div>
+              </div>
+            </div>
+          </section>
+          <section class="supplier-form-section">
+            <h3>Business &amp; payment terms</h3>
+            <div class="form-grid supplier-form-grid">
+              <div class="form-field">
+                <span class="supplier-detail-label">Trade license number</span>
+                <div class="warehouse-readonly-value">{{ supplier.tradeLicenseNumber || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">TIN</span>
+                <div class="warehouse-readonly-value">{{ supplier.tin || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">BIN</span>
+                <div class="warehouse-readonly-value">{{ supplier.bin || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">Website</span>
+                <div class="warehouse-readonly-value">{{ supplier.website || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">Credit period (days)</span>
+                <div class="warehouse-readonly-value">{{ supplier.creditPeriodDays }}</div>
+              </div>
+            </div>
+          </section>
+          <section class="supplier-form-section">
+            <h3>Address &amp; notes</h3>
+            <div class="form-grid supplier-form-grid">
+              <div class="form-field supplier-field-wide">
+                <span class="supplier-detail-label">Address</span>
+                <div class="warehouse-readonly-value">{{ supplier.address || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">City / district</span>
+                <div class="warehouse-readonly-value">{{ supplier.city || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">Postal code</span>
+                <div class="warehouse-readonly-value">{{ supplier.postalCode || '—' }}</div>
+              </div>
+              <div class="form-field">
+                <span class="supplier-detail-label">Country</span>
+                <div class="warehouse-readonly-value">{{ supplier.country || '—' }}</div>
+              </div>
+              <div class="form-field supplier-field-wide">
+                <span class="supplier-detail-label">Notes</span>
+                <div class="warehouse-readonly-value">{{ supplier.notes || '—' }}</div>
+              </div>
+            </div>
+          </section>
+            }
+          </div>
+        </section>
+      }
+    }
+  }
+
+  <!-- Confirmation Dialogs -->
+  <dialog #statusDialog class="supplier-confirmation-dialog" aria-labelledby="supplier-confirm-title" aria-describedby="supplier-confirm-description"
+    (cancel)="$event.preventDefault(); closeStatusConfirmation()">
+    <header class="supplier-confirmation-header">
+      <span class="supplier-confirmation-icon material-symbols-rounded" aria-hidden="true">{{ pendingStatus()?.isActive ? 'check_circle' : 'block' }}</span>
+      <h2 id="supplier-confirm-title">{{ pendingStatus()?.isActive ? 'Activate supplier' : 'Deactivate supplier' }}</h2>
+    </header>
+    <div class="supplier-confirmation-body">
+      <p id="supplier-confirm-description">{{ pendingStatus()?.isActive ? 'Activate' : 'Deactivate' }} <strong>{{ selectedSupplier()?.name }}</strong>?</p>
+      @if (pendingStatus()?.isActive) {
+        <p>This supplier will be available for selection in new purchasing activities.</p>
+      } @else {
+        <p>Existing transactions and supplier records will remain unchanged. This supplier will be marked inactive.</p>
+      }
+    </div>
+    <footer class="supplier-confirmation-actions">
+      <button type="button" class="button button-secondary" autofocus (click)="closeStatusConfirmation()">Cancel</button>
+      <button type="button" class="button button-primary" [class.supplier-button-danger]="!pendingStatus()?.isActive" [disabled]="!pendingStatus()" (click)="confirmStatusChange()">{{ pendingStatus()?.isActive ? 'Activate' : 'Deactivate' }}</button>
+    </footer>
+  </dialog>
+
+  <dialog #duplicateDialog class="supplier-confirmation-dialog" aria-labelledby="duplicate-confirm-title" aria-describedby="duplicate-confirm-description"
+    (cancel)="$event.preventDefault(); cancelDuplicateConfirmation()">
+    <header class="supplier-confirmation-header">
+      <span class="supplier-confirmation-icon material-symbols-rounded" aria-hidden="true">warning</span>
+      <h2 id="duplicate-confirm-title">Possible duplicate supplier</h2>
+    </header>
+    <div class="supplier-confirmation-body">
+      <p id="duplicate-confirm-description">A supplier with similar details already exists. Review the directory before saving <strong>{{ pendingDuplicate()?.request.name }}</strong>.</p>
+      <p>Continue only if you have confirmed that this is the correct supplier.</p>
+    </div>
+    <footer class="supplier-confirmation-actions">
+      <button type="button" class="button button-secondary" autofocus (click)="cancelDuplicateConfirmation()">Go back</button>
+      <button type="button" class="button button-primary" [disabled]="!pendingDuplicate() || isSaving()" (click)="confirmDuplicate()">Save anyway</button>
+    </footer>
+  </dialog>
+</section>

@@ -441,7 +441,13 @@ export class Sidebar {
       label: 'Suppliers',
       icon: 'local_shipping',
       children: [
-        { label: 'Supplier Directory', icon: 'contacts', workspaceScope: 'company' },
+        {
+          label: 'Supplier Directory',
+          icon: 'contacts',
+          route: '/settings/suppliers/supplier-directory',
+          workspaceScope: 'company',
+          implemented: true
+        },
         {
           label: 'Supplier Groups',
           icon: 'groups',
