@@ -1,4 +1,3 @@
-
 import { HttpErrorResponse } from '@angular/common/http';
 
 import {
@@ -351,7 +350,10 @@ export class RolePermissions {
     computed<readonly PermissionRowView[]>(() => {
       const module = this.selectedModule();
       const filter = this.activeFilter();
-      const search = this.searchText().trim().toLowerCase();
+      const search = this.searchText()
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ');
 
       return this.permissionRows()
         .filter(permission =>
@@ -378,7 +380,11 @@ export class RolePermissions {
             return true;
           }
 
+          const code = permission.code.toLowerCase();
+
           return (
+            code.includes(search) ||
+            code.replace(/\./g, ' ').includes(search) ||
             permission.name.toLowerCase().includes(search) ||
             permission.module.toLowerCase().includes(search) ||
             (permission.description ?? '')

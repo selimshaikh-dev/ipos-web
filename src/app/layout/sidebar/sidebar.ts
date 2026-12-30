@@ -10,6 +10,8 @@ import { filter } from 'rxjs';
 
 import { WorkspaceContextService } from '../../core/workspace/services/workspace-context.service';
 import { AuthService } from '../../core/auth/services/auth.service';
+import { EffectivePermissionService } from '../../core/authorization/effective-permission.service';
+import { getRoutePermission, PermissionCodes } from '../../core/authorization/permission-registry';
 
 /**
  * iPOS Enterprise Navigation
@@ -17,8 +19,9 @@ import { AuthService } from '../../core/auth/services/auth.service';
  * Navigation definitions are presentation metadata.
  * They do not grant permissions or bypass backend authorization.
  *
- * Planned features remain visible but non-navigable until
- * their routes and functionality are implemented.
+ * Planned features remain defined here for future releases.
+ * The Super Admin sees the full product navigation. Other users see
+ * only implemented, permitted routes. Every business link remains guarded.
  */
 export interface NavigationItem {
   readonly label: string;
@@ -48,6 +51,7 @@ export class Sidebar {
   readonly workspace = inject(WorkspaceContextService);
 
   private readonly auth = inject(AuthService);
+  private readonly permissions = inject(EffectivePermissionService);
   private readonly router = inject(Router);
 
   private readonly activeUrl = signal(this.router.url);
@@ -90,7 +94,21 @@ export class Sidebar {
   readonly visibleNavigation = computed<readonly NavigationItem[]>(() => {
     const mode = this.workspaceMode();
 
-    if (mode === 'platform') return [];
+    this.auth.sessionGenerationSignal();
+
+    if (!this.auth.isAuthenticated()) return [];
+
+    if (this.isSuperAdmin()) {
+      return this.navigation.map(item => this.getSuperAdminNavigation(item));
+    }
+
+    if (
+      mode === 'platform' ||
+      !this.auth.isAuthenticated() ||
+      !this.workspace.canAccessCompanyRoutes()
+    ) {
+      return [];
+    }
 
     const allowed = mode === 'branch'
       ? this.branchModules
@@ -101,6 +119,58 @@ export class Sidebar {
       .map(item => this.filterNavigation(item, mode))
       .filter((item): item is NavigationItem => item !== null);
   });
+
+  private getSuperAdminNavigation(item: NavigationItem): NavigationItem {
+    const children = item.children?.map(child => this.getSuperAdminNavigation(child));
+
+    // A group is always expandable. Only authorized, implemented leaves are links.
+    return {
+      ...item,
+      children,
+      route: this.canOpenSuperAdminItem(item) ? item.route : undefined
+    };
+  }
+
+  private canOpenSuperAdminItem(item: NavigationItem): boolean {
+    if (item.implemented !== true || !item.route) return false;
+
+    if (item.route === '/settings/organization/company-management') return true;
+    if (!this.workspace.canAccessCompanyRoutes()) return false;
+
+    if (item.route === '/dashboard') return this.permissions.isCompanyReady();
+    if (item.route === '/branch/dashboard') return this.canEnterBranch();
+
+    const requirement = getRoutePermission(item.route);
+    if (!requirement) return false;
+
+    // A branch must be selected before branch-level permissions can be loaded.
+    // The branch dashboard is the existing authorized branch-selection entry.
+    if (requirement.scope === 'branch' && !this.workspace.hasBranch()) {
+      return this.canEnterBranch() && this.permissions.isCompanyReady();
+    }
+
+    if (!this.permissions.hasPermission(requirement.code, requirement.scope)) return false;
+
+    return item.route !== '/settings/users-access-control/role-assignments' ||
+      this.permissions.hasCompanyPermission(PermissionCodes.users.view);
+  }
+
+  navigationLink(item: NavigationItem): string | undefined {
+    if (this.isSuperAdmin() && item.route &&
+        getRoutePermission(item.route)?.scope === 'branch' &&
+        !this.workspace.hasBranch()) {
+      return '/branch/dashboard';
+    }
+
+    return item.route;
+  }
+
+  navigationHint(item: NavigationItem): string | null {
+    if (!item.implemented) return 'Not available yet';
+    if (!item.route) return 'Select an authorized workspace or refresh access';
+    if (this.navigationLink(item) !== item.route) return 'Select a branch first';
+    return null;
+  }
 
   private filterNavigation(
     item: NavigationItem,
@@ -116,6 +186,9 @@ export class Sidebar {
     }
 
     if (item.label === 'Dashboard') {
+      // Keep the branch entry available for authorized branch selection.
+      if (mode === 'branch' && !this.canEnterBranch()) return null;
+
       return mode === 'company'
         ? {
             ...item,
@@ -160,7 +233,7 @@ export class Sidebar {
         .map(child => this.filterNavigation(child, mode))
         .filter((child): child is NavigationItem => child !== null);
 
-      return { ...item, children };
+      return children.length ? { ...item, children } : null;
     }
 
     if (item.label === 'Organization') {
@@ -173,20 +246,50 @@ export class Sidebar {
         .map(child => this.filterNavigation(child, mode))
         .filter((child): child is NavigationItem => child !== null);
 
-      return { ...item, children };
+      return children.length ? { ...item, children } : null;
     }
 
-    if (!item.children) {
-      return item;
+    if (!item.children?.length) {
+      return this.canOpenNavigationItem(item, mode) ? item : null;
     }
 
     const children = item.children
       .map(child => this.filterNavigation(child, mode))
       .filter((child): child is NavigationItem => child !== null);
 
-    return children.length
-      ? { ...item, children }
-      : null;
+    if (!children.length) return null;
+
+    // Groups without an authorized route remain expandable containers.
+    return {
+      ...item,
+      children,
+      route: this.canOpenNavigationItem(item, mode) ? item.route : undefined
+    };
+  }
+
+  private canOpenNavigationItem(
+    item: NavigationItem,
+    mode: 'company' | 'branch'
+  ): boolean {
+    if (item.implemented !== true || !item.route) {
+      return false;
+    }
+
+    const requirement = getRoutePermission(item.route);
+
+    if (
+      requirement === null ||
+      requirement.scope !== mode ||
+      !this.permissions.hasPermission(requirement.code, requirement.scope)
+    ) {
+      return false;
+    }
+
+    if (item.route === '/settings/users-access-control/role-assignments') {
+      return this.permissions.hasCompanyPermission(PermissionCodes.users.view);
+    }
+
+    return true;
   }
 
   readonly canEnterBranch = computed(() =>
@@ -254,7 +357,8 @@ export class Sidebar {
       route: '/dashboard',
       implemented: true,
       children: [
-        { label: 'Business Overview', icon: 'space_dashboard' },
+        { label: 'Business Overview', icon: 'space_dashboard', route: '/dashboard', implemented: true },
+        { label: 'Branch Dashboard', icon: 'storefront', route: '/branch/dashboard', implemented: true },
         { label: 'Sales Analytics', icon: 'monitoring' },
         { label: 'Financial Overview', icon: 'account_balance' },
         { label: 'Inventory Overview', icon: 'inventory_2' },
@@ -462,11 +566,41 @@ export class Sidebar {
           workspaceScope: 'company',
           implemented: true
         },
-        { label: 'Supplier Products & Prices', icon: 'inventory_2', workspaceScope: 'company' },
-        { label: 'Supplier Ledger', icon: 'menu_book', workspaceScope: 'company' },
-        { label: 'Outstanding Payables', icon: 'pending_actions', workspaceScope: 'company' },
-        { label: 'Supplier Statements', icon: 'description', workspaceScope: 'company' },
-        { label: 'Supplier Performance', icon: 'analytics', workspaceScope: 'company' }
+        {
+          label: 'Supplier Products & Prices',
+          icon: 'inventory_2',
+          route: '/settings/suppliers/supplier-products',
+          workspaceScope: 'company',
+          implemented: true
+        },
+        {
+          label: 'Supplier Ledger',
+          icon: 'menu_book',
+          route: '/settings/suppliers/supplier-ledger',
+          workspaceScope: 'company',
+          implemented: true
+        },
+        {
+          label: 'Outstanding Payables',
+          icon: 'pending_actions',
+          route: '/settings/suppliers/supplier-outstanding-payables',
+          workspaceScope: 'company',
+          implemented: true
+        },
+        {
+          label: 'Supplier Statements',
+          icon: 'description',
+          route: '/settings/suppliers/supplier-statements',
+          workspaceScope: 'company',
+          implemented: true
+        },
+        {
+          label: 'Supplier Performance',
+          icon: 'analytics',
+          route: '/settings/suppliers/supplier-performance',
+          workspaceScope: 'company',
+          implemented: true
+        }
       ]
     },
 
@@ -626,6 +760,13 @@ export class Sidebar {
               label: 'Company / Branch Access',
               icon: 'account_tree',
               route: '/settings/users-access-control/company-branch-access',
+              workspaceScope: 'company',
+              implemented: true
+            },
+            {
+              label: 'Role Assignments',
+              icon: 'assignment_ind',
+              route: '/settings/users-access-control/role-assignments',
               workspaceScope: 'company',
               implemented: true
             },

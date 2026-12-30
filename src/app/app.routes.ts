@@ -32,6 +32,20 @@ export const routes: Routes = [
     title: 'Sign In | iPOS'
   },
   {
+    path: 'forgot-password',
+    loadComponent: () =>
+      import('./features/auth/forgot-password/forgot-password')
+        .then(m => m.ForgotPassword),
+    title: 'Forgot Password | iPOS'
+  },
+  {
+    path: 'reset-password',
+    loadComponent: () =>
+      import('./features/auth/reset-password/reset-password')
+        .then(m => m.ResetPassword),
+    title: 'Reset Password | iPOS'
+  },
+  {
     path: 'invitations/accept',
     loadComponent: () =>
       import('./features/auth/accept-invitation/accept-invitation')
@@ -335,6 +349,74 @@ export const routes: Routes = [
         title: 'Supplier Approvals | iPOS'
       },
 
+      // =====================================================
+      // Supplier Products & Prices - Company Scope
+      // =====================================================
+      {
+        path: 'settings/suppliers/supplier-products',
+        loadComponent: () =>
+          import(
+            './features/settings/suppliers/supplier-products/pages/supplier-products/supplier-products'
+          ).then(m => m.SupplierProducts),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Supplier Products & Prices | iPOS'
+      },
+
+      // Supplier Ledger - Company Scope
+      {
+        path: 'settings/suppliers/supplier-ledger',
+        loadComponent: () =>
+          import('./features/settings/suppliers/supplier-ledger/pages/supplier-ledger/supplier-ledger')
+            .then(m => m.SupplierLedger),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Supplier Ledger | iPOS'
+      },
+
+      // Supplier Outstanding Payables - Company Scope
+      {
+        path: 'settings/suppliers/supplier-outstanding-payables',
+        loadComponent: () =>
+          import('./features/settings/suppliers/supplier-outstanding-payables/pages/supplier-outstanding-payables/supplier-outstanding-payables')
+            .then(m => m.SupplierOutstandingPayables),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Outstanding Payables | iPOS'
+      },
+
+      // Supplier Statements - Company Scope
+      {
+        path: 'settings/suppliers/supplier-statements',
+        loadComponent: () =>
+          import('./features/settings/suppliers/supplier-statements/pages/supplier-statements/supplier-statements')
+            .then(m => m.SupplierStatements),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Supplier Statements | iPOS'
+      },
+
+      // Supplier Performance - Company Scope
+      {
+        path: 'settings/suppliers/supplier-performance',
+        loadComponent: () =>
+          import('./features/settings/suppliers/supplier-performance/pages/supplier-performance/supplier-performance')
+            .then(m => m.SupplierPerformance),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Supplier Performance | iPOS'
+      },
+
       {
         path: 'settings/users-access-control/user-management',
         loadComponent: () =>
@@ -370,6 +452,18 @@ export const routes: Routes = [
           workspaceScope: 'company' satisfies WorkspaceRouteScope
         },
         title: 'Company / Branch Access | iPOS'
+      },
+      {
+        path: 'settings/users-access-control/role-assignments',
+        loadComponent: () =>
+          import(
+            './features/settings/users-access-control/role-assignments/pages/role-assignments/role-assignments'
+          ).then(m => m.RoleAssignments),
+        canActivate: [permissionGuard],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Role Assignments | iPOS'
       }
     ]
   },

@@ -1,4 +1,3 @@
-
 import { HttpClient } from '@angular/common/http';
 import {
   computed,
@@ -23,6 +22,13 @@ export interface EffectivePermissionsResponse {
   branchId: number | null;
   scope: 'company' | 'branch';
   permissionCodes: string[];
+  roleNames?: readonly string[];
+}
+
+interface PermissionRequestContext {
+  readonly sessionGeneration: number;
+  readonly companyId: number;
+  readonly branchId: number | null;
 }
 
 type PermissionLoadStatus =
@@ -45,6 +51,12 @@ export class EffectivePermissionService {
   private readonly branchPermissionsState =
     signal<ReadonlySet<string>>(new Set<string>());
 
+  private readonly companyRoleNamesState =
+    signal<readonly string[] | null>(null);
+
+  private readonly branchRoleNamesState =
+    signal<readonly string[] | null>(null);
+
   private readonly companyStatusState =
     signal<PermissionLoadStatus>('idle');
 
@@ -56,11 +68,33 @@ export class EffectivePermissionService {
 
   private requestVersion = 0;
 
-  readonly companyStatus =
-    this.companyStatusState.asReadonly();
+  private readonly requestContext =
+    signal<PermissionRequestContext | null>(null);
 
-  readonly branchStatus =
-    this.branchStatusState.asReadonly();
+  private readonly isCurrentContext = computed(() => {
+    const generation = this.auth.sessionGenerationSignal();
+    const initialized = this.workspace.isInitialized();
+    const companyId = this.workspace.companyId();
+    const branchId = this.workspace.branchId();
+    const context = this.requestContext();
+
+    return (
+      this.auth.hasSessionIdentity() &&
+      initialized &&
+      context !== null &&
+      context.sessionGeneration === generation &&
+      context.companyId === companyId &&
+      context.branchId === branchId
+    );
+  });
+
+  readonly companyStatus = computed<PermissionLoadStatus>(() =>
+    this.isCurrentContext() ? this.companyStatusState() : 'idle'
+  );
+
+  readonly branchStatus = computed<PermissionLoadStatus>(() =>
+    this.isCurrentContext() ? this.branchStatusState() : 'idle'
+  );
 
   readonly isCompanyReady = computed(
     () => this.companyStatus() === 'ready'
@@ -68,6 +102,14 @@ export class EffectivePermissionService {
 
   readonly isBranchReady = computed(
     () => this.branchStatus() === 'ready'
+  );
+
+  readonly companyRoleNames = computed(() =>
+    this.isCompanyReady() ? this.companyRoleNamesState() : null
+  );
+
+  readonly branchRoleNames = computed(() =>
+    this.isBranchReady() ? this.branchRoleNamesState() : null
   );
 
   readonly isLoading = computed(
@@ -114,7 +156,7 @@ export class EffectivePermissionService {
     code: PermissionCode,
     scope: PermissionScope
   ): boolean {
-    if (!this.auth.isAuthenticated()) {
+    if (!this.auth.hasSessionIdentity()) {
       return false;
     }
 
@@ -164,16 +206,19 @@ export class EffectivePermissionService {
     branchId: number | null
   ): void {
     this.cancelRequests();
+    this.requestContext.set(null);
 
     this.companyPermissionsState.set(new Set<string>());
     this.branchPermissionsState.set(new Set<string>());
+    this.companyRoleNamesState.set(null);
+    this.branchRoleNamesState.set(null);
 
     this.companyStatusState.set('idle');
     this.branchStatusState.set('idle');
 
     if (
       !initialized ||
-      !this.auth.isAuthenticated() ||
+      !this.auth.hasSessionIdentity() ||
       companyId === null ||
       companyId <= 0
     ) {
@@ -181,6 +226,12 @@ export class EffectivePermissionService {
     }
 
     const version = this.requestVersion;
+
+    this.requestContext.set({
+      sessionGeneration,
+      companyId,
+      branchId
+    });
 
     this.companyStatusState.set('loading');
 
@@ -217,16 +268,26 @@ export class EffectivePermissionService {
             new Set(response.permissionCodes)
           );
 
+          this.companyRoleNamesState.set(
+            this.readRoleNames(response.roleNames)
+          );
+
           this.companyStatusState.set('ready');
         },
         error: () => {
-          if (version !== this.requestVersion) {
+          if (!this.isCurrentRequest(
+            version,
+            sessionGeneration,
+            companyId,
+            branchId
+          )) {
             return;
           }
 
           this.companyPermissionsState.set(
             new Set<string>()
           );
+          this.companyRoleNamesState.set(null);
 
           this.companyStatusState.set('error');
         }
@@ -271,20 +332,39 @@ export class EffectivePermissionService {
             new Set(response.permissionCodes)
           );
 
+          this.branchRoleNamesState.set(
+            this.readRoleNames(response.roleNames)
+          );
+
           this.branchStatusState.set('ready');
         },
         error: () => {
-          if (version !== this.requestVersion) {
+          if (!this.isCurrentRequest(
+            version,
+            sessionGeneration,
+            companyId,
+            branchId
+          )) {
             return;
           }
 
           this.branchPermissionsState.set(
             new Set<string>()
           );
+          this.branchRoleNamesState.set(null);
 
           this.branchStatusState.set('error');
         }
       });
+  }
+
+  private readRoleNames(value: unknown): readonly string[] | null {
+    if (!Array.isArray(value) ||
+        !value.every(name => typeof name === 'string' && name.trim().length > 0)) {
+      return null;
+    }
+
+    return [...new Set(value.map((name: string) => name.trim()))];
   }
 
   private isCurrentRequest(
@@ -297,7 +377,7 @@ export class EffectivePermissionService {
       version === this.requestVersion &&
       this.auth.getSessionGeneration() ===
         sessionGeneration &&
-      this.auth.isAuthenticated() &&
+      this.auth.hasSessionIdentity() &&
       this.workspace.isInitialized() &&
       this.workspace.companyId() === companyId &&
       this.workspace.branchId() === branchId

@@ -1,0 +1,241 @@
+<section class="company-profile-page warehouse-management-page supplier-statements-page">
+  <header class="page-header">
+    <div class="page-heading">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Settings</span><span class="breadcrumb-separator">/</span>
+        <span>Suppliers</span><span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current" aria-current="page">Supplier Statements</span>
+      </nav>
+      <h1>Supplier Statements</h1>
+      <p>Review, print and export supplier account statements for a selected period.</p>
+    </div>
+    @if (companyId() !== null && permissionStatus() === 'ready' && canView()) {
+      <div class="page-actions">
+        <button class="button button-secondary" type="button" [disabled]="busy()" (click)="refresh()">
+          <span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (companyId() === null) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">business</span>
+      <div><h2>Company selection required</h2><p>Select a company to view its supplier statements.</p></div>
+    </div>
+  } @else if (permissionStatus() === 'error') {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">lock_reset</span>
+      <div><h2>Company access unavailable</h2><p>Reload the page to check your access.</p></div>
+    </div>
+  } @else if (permissionStatus() !== 'ready') {
+    <div class="state-card" role="status">Checking company access...</div>
+  } @else if (!canView()) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+      <div><h2>Access restricted</h2><p>You do not have permission to view supplier statements.</p></div>
+    </div>
+  } @else {
+    <nav class="company-view-switch" aria-label="Supplier statement views">
+      <button type="button" [class.is-active]="activeView() === 'directory'" [disabled]="busy()" (click)="showDirectory()">
+        <span class="material-symbols-rounded" aria-hidden="true">view_list</span> Directory
+      </button>
+      <button type="button" [class.is-active]="activeView() === 'details'" [disabled]="!selectedSupplier() || busy()" (click)="showDetails()">
+        <span class="material-symbols-rounded" aria-hidden="true">description</span> Statement Details
+      </button>
+    </nav>
+
+    @if (activeView() === 'directory') {
+      <article class="form-card company-directory" [attr.aria-busy]="loading()">
+        <header class="form-card-header">
+          <div><h2>Supplier directory</h2><p>Find a supplier by name or code to view its account statement.</p></div>
+        </header>
+        <form class="form-card-body statement-search" (submit)="$event.preventDefault(); searchSuppliers()">
+          <div class="form-field">
+            <label for="statement-search">Supplier name or code</label>
+            <input id="statement-search" #searchInput [value]="search()" (input)="search.set(searchInput.value)"
+              placeholder="Search by supplier name or code" maxlength="200" [disabled]="busy()">
+          </div>
+          <button class="button button-primary" type="submit" [disabled]="busy()">
+            <span class="material-symbols-rounded" aria-hidden="true">search</span> Search
+          </button>
+          <button class="button button-secondary" type="button" [disabled]="busy()" (click)="search.set(''); searchSuppliers()">Clear</button>
+        </form>
+        @if (loading()) {
+          <div class="supplier-skeleton" role="status">
+            <span class="supplier-visually-hidden">Loading suppliers...</span>
+            @for (row of [1, 2, 3, 4]; track row) {
+              <div class="supplier-skeleton-row supplier-skeleton-row--4" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            }
+          </div>
+        } @else if (loadFailed()) {
+          <div class="company-empty-state"><span class="material-symbols-rounded" aria-hidden="true">sync_problem</span><strong>Unable to load the report</strong><button type="button" class="button button-secondary" (click)="refresh()">Retry</button></div>
+        } @else if (supplierPage(); as page) {
+          @if (!page.items.length) {
+            <div class="company-empty-state">
+              <span class="material-symbols-rounded" aria-hidden="true">search_off</span>
+              <strong>{{page.totalCount ? 'No suppliers on this page' : 'No matching suppliers'}}</strong>
+              <p>{{page.totalCount ? 'Return to the previous page.' : 'Try another supplier name or code.'}}</p>
+            </div>
+          } @else {
+            <div class="warehouse-table-scroll" role="region" aria-label="Supplier directory" tabindex="0">
+              <table class="warehouse-directory-table">
+                <thead><tr><th scope="col">Supplier name</th><th scope="col">Supplier code</th><th scope="col">Status</th><th scope="col" class="action-cell">Action</th></tr></thead>
+                <tbody>
+                  @for (item of page.items; track item.id) {
+                    <tr>
+                      <td><button type="button" class="statement-link" (click)="openSupplier(item)">{{item.name}}</button></td>
+                      <td>{{item.code}}</td>
+                      <td><span class="status-badge" [class.status-active]="supplierStatus(item) === 'Approved'"
+                        [class.status-inactive]="supplierStatus(item) === 'Inactive' || supplierStatus(item) === 'Rejected'">{{supplierStatus(item)}}</span></td>
+                      <td class="action-cell"><button class="button button-secondary category-row-action" type="button" (click)="openSupplier(item)">View statement <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <footer class="warehouse-directory-pagination">
+            <span>{{page.totalCount | number}} {{page.totalCount === 1 ? 'supplier' : 'suppliers'}}</span>
+            <div class="warehouse-directory-page-controls">
+              <label for="statement-directory-size">Rows per page</label>
+              <select id="statement-directory-size" #directorySize [value]="pageSize()" (change)="changePageSize(directorySize.value)">
+                <option value="20">20</option><option value="50">50</option><option value="100">100</option>
+              </select>
+              <span>Page {{page.pageNumber}} of {{page.totalPages || 1}}</span>
+              <button type="button" class="button button-secondary" [disabled]="page.pageNumber <= 1" (click)="previousDirectoryPage()">Previous</button>
+              <button type="button" class="button button-secondary" [disabled]="page.pageNumber >= page.totalPages" (click)="loadSuppliers(page.pageNumber + 1)">Next</button>
+            </div>
+          </footer>
+        }
+      </article>
+    }
+
+    @if (activeView() === 'details') {
+      <button type="button" class="statement-back" [disabled]="busy()" (click)="showDirectory()">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Back to directory
+      </button>
+      @if (selectedSupplier(); as supplier) {
+        <article class="form-card statement-summary-header">
+          <div class="supplier-identity">
+            <span class="supplier-icon material-symbols-rounded" aria-hidden="true">local_shipping</span>
+            <div><h2>{{supplier.name}}</h2><p>Code: {{supplier.code}} · {{supplierStatus(supplier)}}</p></div>
+          </div>
+          @if (canExport()) {
+            <div class="page-actions statement-actions">
+              <button class="button button-secondary" type="button" [disabled]="busy() || !statement()" (click)="exportStatement('csv')">
+                <span class="material-symbols-rounded" aria-hidden="true">download</span> Export CSV
+              </button>
+              <button class="button button-primary" type="button" [disabled]="busy() || !statement()" (click)="exportStatement('print')">
+                <span class="material-symbols-rounded" aria-hidden="true">print</span> Print statement
+              </button>
+            </div>
+          }
+        </article>
+      }
+
+      <article class="form-card statement-card" [attr.aria-busy]="loading()">
+        <header class="form-card-header">
+          <div>
+            <h2>Account statement</h2>
+            <p>Company-wide posted ledger balances</p>
+          </div>
+          @if (businessDate()) {
+            <span class="statement-note">Business date: {{businessDate() | date:'dd MMM yyyy'}}</span>
+          }
+        </header>
+        @if (businessDate()) {
+          <form class="form-card-body statement-filters" [formGroup]="statementFilters" (ngSubmit)="applyFilters()" novalidate>
+            <div class="form-field"><label for="statement-from">Date from <span class="required">*</span></label>
+              <input id="statement-from" type="date" formControlName="dateFrom" [max]="businessDate()" min="0001-01-02" required>
+            </div>
+            <div class="form-field"><label for="statement-to">Date to <span class="required">*</span></label>
+              <input id="statement-to" type="date" formControlName="dateTo" [max]="businessDate()" min="0001-01-02" required>
+            </div>
+            <div class="form-field"><label for="statement-currency">Currency</label>
+              <select id="statement-currency" formControlName="currencyCode">
+                @for (currency of currencies(); track currency) { <option [value]="currency">{{currency}}</option> }
+              </select>
+            </div>
+            <div class="filter-actions">
+              <button class="button button-primary" type="submit" [disabled]="busy()">
+                <span class="material-symbols-rounded" aria-hidden="true">filter_alt</span> Apply filters
+              </button>
+              <button type="button" class="button button-secondary" [disabled]="busy()" (click)="clearFilters()">Clear</button>
+            </div>
+          </form>
+        }
+        @if (loading()) {
+          <div class="supplier-skeleton" role="status">
+            <span class="supplier-visually-hidden">Loading supplier statement...</span>
+            @for (row of [1, 2, 3, 4]; track row) {
+              <div class="supplier-skeleton-row supplier-skeleton-row--5" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+            }
+          </div>
+        } @else if (loadFailed()) {
+          <div class="company-empty-state"><span class="material-symbols-rounded" aria-hidden="true">sync_problem</span><strong>Unable to load the report</strong><button type="button" class="button button-secondary" (click)="refresh()">Retry</button></div>
+        } @else if (statement(); as data) {
+          <div class="statement-balances">
+            <div><span>Opening balance</span><strong>{{data.currencyCode}} {{data.openingBalance | number:'1.2-4'}}</strong></div>
+            <div><span>Total debit</span><strong>{{data.currencyCode}} {{data.totalDebit | number:'1.2-4'}}</strong></div>
+            <div><span>Total credit</span><strong>{{data.currencyCode}} {{data.totalCredit | number:'1.2-4'}}</strong></div>
+            <div class="closing-balance"><span>Closing balance</span><strong>{{data.currencyCode}} {{data.closingBalance | number:'1.2-4'}}</strong>
+              <small>{{data.closingBalance > 0 ? 'Payable to supplier' : data.closingBalance < 0 ? 'Debit balance / recoverable' : 'Settled'}}</small>
+            </div>
+          </div>
+          <p class="statement-note">Credit increases supplier payable; debit reduces payable. Balances reflect the selected date range and currency.</p>
+        }
+      </article>
+
+      @if (statement(); as data) {
+        <article class="form-card company-directory" [attr.aria-busy]="exporting()">
+          <header class="form-card-header">
+            <div><h2>Statement transactions</h2><p>{{data.dateFrom | date:'dd MMM yyyy'}} – {{data.dateTo | date:'dd MMM yyyy'}}</p></div>
+            <span class="statement-note">{{data.currencyCode}}</span>
+          </header>
+          @if (!data.items.length) {
+            <div class="company-empty-state">
+              <span class="material-symbols-rounded" aria-hidden="true">receipt_long</span>
+              <strong>{{data.totalCount ? 'No transactions on this page' : 'No transactions in this period'}}</strong>
+              <p>{{data.totalCount ? 'Return to the previous page.' : 'Opening and closing balances are shown above.'}}</p>
+            </div>
+          } @else {
+            <div class="warehouse-table-scroll" role="region" aria-label="Statement transactions" tabindex="0">
+              <table class="warehouse-directory-table statement-transactions">
+                <thead><tr>
+                  <th scope="col">Date</th><th scope="col">Reference / Description</th><th scope="col">Type</th><th scope="col">Branch</th>
+                  <th scope="col" class="amount-cell">Debit</th><th scope="col" class="amount-cell">Credit</th><th scope="col" class="amount-cell">Balance</th>
+                </tr></thead>
+                <tbody>
+                  @for (entry of data.items; track entry.id) {
+                    <tr>
+                      <td class="nowrap">{{entry.businessDate | date:'dd MMM yyyy'}}</td>
+                      <td><strong>{{entry.referenceNumber}}</strong><small class="cell-secondary">{{entry.description || '—'}}</small></td>
+                      <td>{{entryTypeLabel(entry.entryType)}}</td>
+                      <td>{{entry.branchName || 'Company'}}</td>
+                      <td class="amount-cell">{{entry.debitAmount | number:'1.2-4'}}</td>
+                      <td class="amount-cell">{{entry.creditAmount | number:'1.2-4'}}</td>
+                      <td class="amount-cell"><strong>{{entry.runningBalance | number:'1.2-4'}}</strong></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <footer class="warehouse-directory-pagination">
+            <span>{{data.totalCount | number}} {{data.totalCount === 1 ? 'transaction' : 'transactions'}}</span>
+            <div class="warehouse-directory-page-controls">
+              <label for="statement-page-size">Rows per page</label>
+              <select id="statement-page-size" #statementSize [value]="pageSize()" [disabled]="busy()" (change)="changePageSize(statementSize.value)">
+                <option value="20">20</option><option value="50">50</option><option value="100">100</option>
+              </select>
+              <span>Page {{data.pageNumber}} of {{data.totalPages || 1}}</span>
+              <button type="button" class="button button-secondary" [disabled]="busy() || data.pageNumber <= 1" (click)="previousStatementPage()">Previous</button>
+              <button type="button" class="button button-secondary" [disabled]="busy() || data.pageNumber >= data.totalPages" (click)="loadStatement(data.pageNumber + 1)">Next</button>
+            </div>
+          </footer>
+        </article>
+      }
+    }
+  }
+</section>

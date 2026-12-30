@@ -1,0 +1,351 @@
+<div class="company-profile-page user-management-page role-assignments-page">
+  <header class="page-header">
+    <div class="page-heading">
+      <div class="breadcrumb">
+        <span>Settings</span>
+        <span class="breadcrumb-separator">/</span>
+        <span>Users &amp; Access Control</span>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">Role Assignments</span>
+      </div>
+      <h1>Role Assignments</h1>
+      <p>Manage company and branch role assignments for authorized users.</p>
+    </div>
+  </header>
+
+  @if (!companyId()) {
+    <section class="form-card"><div class="state-card"><h2>Select a company</h2><p>Select an authorized company workspace.</p></div></section>
+  } @else if (permissionStatus() === 'error') {
+    <section class="form-card"><div class="state-card"><h2>Company access unavailable</h2><p>Reload the page to check your company access.</p></div></section>
+  } @else if (permissionStatus() !== 'ready') {
+    <section class="form-card">
+      <div class="state-card" role="status">Checking access permissions…</div>
+    </section>
+  } @else if (!canView()) {
+    <section class="form-card">
+      <div class="state-card">
+        <h2>Role assignments unavailable</h2>
+        <p>Select an authorized company workspace with user and role viewing permissions.</p>
+      </div>
+    </section>
+  } @else if (isAssigning()) {
+    <button type="button" class="back-link" [disabled]="isSaving()" (click)="closeAssignRole()">
+      <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+      Back to directory
+    </button>
+
+    <section class="form-card assignment-card" aria-label="Assign role">
+      <div class="form-card-header">
+        <div>
+          <h2>Select user and role</h2>
+          <p>Choose an active company user and the role required for their responsibilities.</p>
+        </div>
+      </div>
+      <div class="assignment-grid">
+        <section class="lookup-panel" aria-label="Select user">
+          <div class="form-field">
+            <label for="assignmentUserSearch">User</label>
+            <div class="user-search-fields lookup-search">
+              <input #userInput id="assignmentUserSearch" type="search" maxlength="200"
+                placeholder="Search by full name or email" [value]="userSearch()"
+                [disabled]="isSaving()" (keyup.enter)="loadUsers(userInput.value, 1)">
+              <button type="button" class="button button-secondary" [disabled]="isLoadingUsers() || isSaving()"
+                (click)="loadUsers(userInput.value, 1)">Find</button>
+            </div>
+          </div>
+          <div class="lookup-list">
+            @if (isLoadingUsers()) {
+              <div class="lookup-state" role="status">Loading users…</div>
+            } @else if (users(); as result) {
+              @for (user of result.items; track user.id) {
+                <button type="button" class="lookup-option"
+                  [class.selected]="selectedUser()?.id === user.id"
+                  [attr.aria-pressed]="selectedUser()?.id === user.id"
+                  [disabled]="!user.isActive || isOwnUser(user.id) || isSaving()"
+                  (click)="selectUser(user)">
+                  <span><strong>{{ user.fullName }}</strong><small>{{ user.email || '—' }}</small></span>
+                  @if (isOwnUser(user.id)) { <small>Your account</small> }
+                  @else if (selectedUser()?.id === user.id) {
+                    <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+                  }
+                </button>
+              } @empty {
+                <div class="lookup-state">No matching active users.</div>
+              }
+            } @else {
+              <div class="lookup-state">Search for a user.</div>
+            }
+          </div>
+          @if (users(); as result) {
+            <div class="lookup-pagination">
+              <button type="button" class="button button-secondary" [disabled]="!result.hasPreviousPage || isSaving()"
+                (click)="loadUsers(userSearch(), result.pageNumber - 1)">Previous</button>
+              <span>Page {{ result.pageNumber }} of {{ result.totalPages || 1 }}</span>
+              <button type="button" class="button button-secondary" [disabled]="!result.hasNextPage || isSaving()"
+                (click)="loadUsers(userSearch(), result.pageNumber + 1)">Next</button>
+            </div>
+          }
+        </section>
+
+        <section class="lookup-panel" aria-label="Select role">
+          <div class="form-field">
+            <label for="assignmentRoleSearch">Role</label>
+            <div class="user-search-fields lookup-search">
+              <input #roleInput id="assignmentRoleSearch" type="search" maxlength="200"
+                placeholder="Search by role name or code" [value]="roleSearch()"
+                [disabled]="isSaving()" (keyup.enter)="loadRoles(roleInput.value, 1)">
+              <button type="button" class="button button-secondary" [disabled]="isLoadingRoles() || isSaving()"
+                (click)="loadRoles(roleInput.value, 1)">Find</button>
+            </div>
+          </div>
+          <div class="lookup-list">
+            @if (isLoadingRoles()) {
+              <div class="lookup-state" role="status">Loading roles…</div>
+            } @else if (roles(); as result) {
+              @for (role of result.items; track role.id) {
+                <button type="button" class="lookup-option"
+                  [class.selected]="selectedRole()?.id === role.id"
+                  [attr.aria-pressed]="selectedRole()?.id === role.id"
+                  [disabled]="!role.isActive || isSaving()" (click)="selectRole(role)">
+                  <span><strong>{{ role.name }}</strong><small>{{ role.code }} · {{ role.permissionCount }} permissions</small></span>
+                  @if (selectedRole()?.id === role.id) {
+                    <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+                  } @else { <small>{{ role.isSystemRole ? 'System' : 'Custom' }}</small> }
+                </button>
+              } @empty {
+                <div class="lookup-state">No matching active roles.</div>
+              }
+            } @else {
+              <div class="lookup-state">Search for a role.</div>
+            }
+          </div>
+          @if (roles(); as result) {
+            <div class="lookup-pagination">
+              <button type="button" class="button button-secondary" [disabled]="!result.hasPreviousPage || isSaving()"
+                (click)="loadRoles(roleSearch(), result.pageNumber - 1)">Previous</button>
+              <span>Page {{ result.pageNumber }} of {{ result.totalPages || 1 }}</span>
+              <button type="button" class="button button-secondary" [disabled]="!result.hasNextPage || isSaving()"
+                (click)="loadRoles(roleSearch(), result.pageNumber + 1)">Next</button>
+            </div>
+          }
+        </section>
+      </div>
+    </section>
+
+    <section class="form-card assignment-card" aria-label="Assignment scope">
+      <div class="form-card-header">
+        <div><h2>Assignment details</h2><p>Specify where the role applies and review the selected information.</p></div>
+      </div>
+      <div class="assignment-body">
+        <div class="assignment-grid summary-grid">
+          <div class="form-field"><label for="selectedUser">Selected user</label>
+            <input id="selectedUser" readonly [value]="selectedUser()?.fullName || 'Select a user'"></div>
+          <div class="form-field"><label for="selectedRole">Selected role</label>
+            <input id="selectedRole" readonly [value]="selectedRole()?.name || 'Select a role'"></div>
+          <div class="form-field"><label for="assignmentScope">Access scope</label>
+            <select #scopeSelect id="assignmentScope" [value]="assignmentScope()" [disabled]="isSaving()"
+              (change)="changeAssignmentScope(scopeSelect.value)">
+              <option value="company">Company</option>
+              @if (canViewBranches()) { <option value="branch">Specific branch</option> }
+            </select>
+            <small class="field-hint">Company scope grants the role within the selected company.</small>
+          </div>
+          @if (assignmentScope() === 'branch') {
+            <div class="form-field"><label for="assignmentBranch">Branch</label>
+              <select #branchSelect id="assignmentBranch" [value]="branchId() ?? ''"
+                [disabled]="!selectedUser() || isLoadingBranches() || isSaving()"
+                (change)="selectBranch(branchSelect.value)">
+                <option value="">{{ isLoadingBranches() ? 'Loading branches…' : 'Select a branch' }}</option>
+                @for (branch of branches(); track branch.branchId) {
+                  <option [value]="branch.branchId">{{ branch.name }} ({{ branch.code }})</option>
+                }
+              </select>
+              @if (selectedUser() && !isLoadingBranches() && branches().length === 0) {
+                <small class="field-hint">No active direct branch access. Configure it in Company / Branch Access first.</small>
+              } @else {
+                <small class="field-hint">Only branches already assigned to this user are available.</small>
+              }
+            </div>
+          } @else {
+            <div class="form-field"><label for="assignmentCompany">Company</label>
+              <input id="assignmentCompany" readonly [value]="companyName() || 'Selected company'"></div>
+          }
+        </div>
+        <div class="assignment-note">
+          <span class="material-symbols-rounded" aria-hidden="true">info</span>
+          <span>The selected role's permissions apply within the selected scope, subject to active organization access and security policy.</span>
+        </div>
+        <div class="assignment-actions">
+          <button type="button" class="button button-secondary" [disabled]="isSaving()" (click)="closeAssignRole()">Cancel</button>
+          <button type="button" class="button button-primary" [disabled]="!canSave()" (click)="saveAssignment()">
+            @if (isSaving()) { <span class="button-spinner" aria-hidden="true"></span> }
+            Assign Role
+          </button>
+        </div>
+      </div>
+    </section>
+  } @else {
+    <div class="directory-intro">
+      <h2>Company role assignments</h2>
+      <p>Review who has each role and where their access applies.</p>
+    </div>
+
+    <section class="form-card company-directory" aria-label="Role assignment directory">
+      <div class="form-card-header">
+        <div><h2>Role assignments</h2><p>Find and manage role assignments in the selected company workspace.</p></div>
+        @if (canAssign()) {
+          <button type="button" class="button button-primary" [disabled]="isSaving()"
+            (click)="openAssignRole()">
+            <span class="material-symbols-rounded" aria-hidden="true">person_add</span> Assign Role
+          </button>
+        }
+      </div>
+      <div class="form-card-body user-directory-body">
+        <div class="user-directory-toolbar">
+          <div class="user-search-fields">
+            <div class="form-field">
+              <label for="assignmentSearch">Search assignments</label>
+              <input #searchInput id="assignmentSearch" type="search" maxlength="200" [value]="searchText()"
+                placeholder="Search by user name, email, role or branch"
+                (keyup.enter)="search(searchInput.value)">
+            </div>
+            <button type="button" class="button button-primary" [disabled]="isLoading() || isSaving()"
+              (click)="search(searchInput.value)">
+              <span class="material-symbols-rounded" aria-hidden="true">search</span> Search
+            </button>
+          </div>
+          <div class="user-filter-fields">
+            <div class="form-field"><label for="scopeFilter">Access scope</label>
+              <select #scopeFilter id="scopeFilter" [value]="selectedScope()" [disabled]="isLoading() || isSaving()"
+                (change)="filterByScope(scopeFilter.value)">
+                <option value="all">All scopes</option>
+                <option value="company">Company</option>
+                <option value="branch">Branch</option>
+              </select>
+            </div>
+            <div class="form-field"><label for="statusFilter">Assignment status</label>
+              <select #statusFilter id="statusFilter"
+                [value]="selectedStatus() === null ? '' : (selectedStatus() ? 'true' : 'false')"
+                [disabled]="isLoading() || isSaving()" (change)="filterByStatus(statusFilter.value)">
+                <option value="">All statuses</option>
+                <option value="true">Active</option>
+                <option value="false">Revoked</option>
+              </select>
+            </div>
+            <div class="user-directory-actions">
+              <button type="button" class="button button-secondary" [disabled]="isLoading() || isSaving()"
+                (click)="searchInput.value = ''; clearFilters()">Reset filters</button>
+              <button type="button" class="button button-secondary" [disabled]="isLoading() || isSaving()"
+                (click)="loadDirectory()"><span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh</button>
+            </div>
+          </div>
+          @if (selectedRoleFilter(); as role) {
+            <div class="active-filter">
+              <span>Role: <strong>{{ role.name }}</strong></span>
+              <button type="button" class="button button-secondary" [disabled]="isLoading()"
+                (click)="clearRoleFilter()">Clear role filter</button>
+            </div>
+          }
+        </div>
+
+        @if (isLoading()) {
+          <div class="state-card" role="status"><span class="button-spinner" aria-hidden="true"></span>Loading role assignments…</div>
+        } @else if (directoryError()) {
+          <div class="state-card"><h2>Unable to load role assignments</h2>
+            <button type="button" class="button button-secondary" (click)="loadDirectory()">Try again</button></div>
+        } @else if (assignments().length === 0) {
+          <div class="company-empty-state">
+            <span class="material-symbols-rounded" aria-hidden="true">assignment_ind</span>
+            <strong>No role assignments found</strong>
+            <p>Try different filters or assign a role to an authorized user.</p>
+          </div>
+        } @else {
+          <div class="user-table-scroll">
+            <table class="user-directory-table">
+              <thead>
+                <tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Scope / Branch</th>
+                  <th scope="col">Status</th><th scope="col">Created on</th><th scope="col">Actions</th></tr>
+              </thead>
+              <tbody>
+                @for (item of assignments(); track item.id) {
+                  <tr>
+                    <td>
+                      <div class="assignment-identity">
+                        <span class="identity-icon material-symbols-rounded" aria-hidden="true">person</span>
+                        <div><strong>{{ item.fullName }}</strong><small>{{ item.email || '—' }}</small></div>
+                      </div>
+                    </td>
+                    <td>
+                      <button type="button" class="role-link" title="Filter by this role" [disabled]="isSaving()"
+                        (click)="filterByRole(item)">{{ item.roleName }}</button>
+                      <small class="table-detail">{{ item.roleCode }} · {{ item.isSystemRole ? 'System' : 'Custom' }}</small>
+                    </td>
+                    <td><strong>{{ item.branchId === null ? 'Company' : 'Branch' }}</strong>
+                      <small class="table-detail">{{ item.branchId === null ? companyName() : (item.branchName || 'Unavailable branch') }}</small></td>
+                    <td>
+                      <span class="status-badge" [class.status-active]="item.isActive" [class.status-inactive]="!item.isActive">
+                        <span class="status-dot"></span>{{ item.isActive ? 'Active' : 'Revoked' }}
+                      </span>
+                      @if (hasInactivePrerequisite(item)) {
+                        <small class="table-detail access-warning">Access prerequisite inactive</small>
+                      }
+                    </td>
+                    <td>{{ item.createdAtUtc | date:'dd MMM yyyy' }}</td>
+                    <td>
+                      @if (item.isActive && canRevoke() && !isOwnUser(item.userId)) {
+                        <button type="button" class="button button-secondary" [disabled]="isSaving() || !item.rowVersion"
+                          (click)="openRevoke(item)">
+                          <span class="material-symbols-rounded" aria-hidden="true">person_remove</span> Revoke
+                        </button>
+                      } @else if (isOwnUser(item.userId)) {
+                        <span class="table-detail">Your account</span>
+                      } @else { <span class="table-detail">—</span> }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (!directoryError() && !isLoading()) {
+          <div class="user-directory-pagination">
+            <span class="user-directory-count">{{ totalCount() }} assignment(s) found</span>
+            <div class="user-directory-page-controls">
+              <label for="assignmentPageSize">Rows per page</label>
+              <select #sizeSelect id="assignmentPageSize" [value]="pageSize()" [disabled]="isSaving()"
+                (change)="changePageSize(+sizeSelect.value)">
+                <option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option>
+              </select>
+              <span>Page {{ pageNumber() }} of {{ totalPages() || 1 }}</span>
+              <button type="button" class="button button-secondary" [disabled]="!hasPreviousPage() || isSaving()"
+                (click)="previousPage()">Previous</button>
+              <button type="button" class="button button-secondary" [disabled]="!hasNextPage() || isSaving()"
+                (click)="nextPage()">Next</button>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+  }
+</div>
+
+<dialog #revokeDialog class="role-confirmation-dialog" aria-labelledby="revokeTitle" (cancel)="cancelRevoke($event)">
+  @if (pendingRevoke(); as item) {
+    <div class="confirmation-header">
+      <span class="confirmation-icon material-symbols-rounded" aria-hidden="true">person_remove</span>
+      <h2 id="revokeTitle">Revoke role assignment</h2>
+    </div>
+    <div class="confirmation-body">
+      <p>Revoke <strong>{{ item.roleName }}</strong> from <strong>{{ item.fullName }}</strong>?</p>
+      <div class="confirmation-detail">{{ item.branchId === null ? 'Company: ' + companyName() : 'Branch: ' + (item.branchName || item.branchCode) }}</div>
+      <p>The role will no longer grant access through this assignment. Other authorized assignments remain unchanged.</p>
+    </div>
+    <div class="confirmation-actions">
+      <button type="button" autofocus class="button button-secondary" [disabled]="isSaving()" (click)="closeRevoke()">Cancel</button>
+      <button type="button" class="button button-danger" [disabled]="isSaving()" (click)="confirmRevoke()">
+        @if (isSaving()) { <span class="button-spinner" aria-hidden="true"></span> }
+        Revoke Role
+      </button>
+    </div>
+  }
+</dialog>

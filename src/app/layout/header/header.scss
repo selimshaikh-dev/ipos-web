@@ -492,218 +492,323 @@
 }
 
 
-/* =========================================================
-   USER DROPDOWN
-   ========================================================= */
+/* Account dropdown */
+
+.user-menu--open {
+  background: var(--ipos-surface-soft);
+}
+
+.user-menu:disabled {
+  cursor: wait;
+}
 
 .user-dropdown {
   position: absolute;
-
   top: calc(100% + 10px);
   right: 0;
-
   z-index: 110;
-
-  width: 280px;
-
-  padding: 8px;
-
-  overflow: visible;
-
+  box-sizing: border-box;
+  width: 328px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - var(--ipos-header-height, 60px) - 28px);
+  max-height: calc(100dvh - var(--ipos-header-height, 60px) - 28px);
+  padding: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--ipos-border);
   border-radius: 12px;
-
   background: var(--ipos-surface);
-
-  box-shadow:
-    0 18px 45px rgba(15, 23, 42, 0.14);
-
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
   transform-origin: top right;
-
   animation: user-menu-enter 140ms ease-out;
 }
 
-
-/* =========================================================
-   DROPDOWN PROFILE SECTION
-   ========================================================= */
-
 .user-dropdown__profile {
   display: flex;
-
-  align-items: flex-start;
-
-  gap: 11px;
-
-  padding: 12px;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 2px 2px 14px;
 }
 
 .user-dropdown__avatar {
   display: grid;
-
-  width: 38px;
-  height: 38px;
-
+  width: 44px;
+  height: 44px;
   flex: 0 0 auto;
-
   place-items: center;
-
+  border: 1px solid var(--ipos-border);
   border-radius: 10px;
-
   background: var(--ipos-primary-soft);
-
   color: var(--ipos-primary);
-
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
 }
 
 .user-dropdown__identity {
   display: flex;
-
   min-width: 0;
-
   flex: 1;
-
   flex-direction: column;
+  gap: 3px;
 }
 
 .user-dropdown__identity strong {
-  overflow: hidden;
-
   color: var(--ipos-text);
-
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
-
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .user-dropdown__identity > span {
-  overflow: hidden;
-
-  margin-top: 2px;
-
   color: var(--ipos-text-muted);
-
   font-size: 11px;
-
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
+.user-dropdown__workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--ipos-border);
+  border-radius: 9px;
+  background: var(--ipos-surface-soft);
+}
 
-/* =========================================================
-   ROLE BADGE
-   ========================================================= */
+.user-dropdown__workspace-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-dropdown__workspace-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--ipos-border);
+  border-radius: 7px;
+  background: var(--ipos-surface);
+  color: var(--ipos-primary);
+  font-size: 18px;
+}
+
+.user-dropdown__workspace-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.user-dropdown__label {
+  color: var(--ipos-text-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.user-dropdown__workspace-copy strong {
+  color: var(--ipos-text);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.user-dropdown__role-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
 
 .user-dropdown__role {
-  align-self: flex-start;
-
-  margin-top: 7px;
-
-  padding: 3px 7px;
-
+  display: inline-flex;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px;
   border-radius: 5px;
-
   background: var(--ipos-primary-soft);
-
   color: var(--ipos-primary);
-
-  font-size: 9px;
-  font-weight: 650;
-  line-height: 14px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
+.user-dropdown__role-state {
+  color: var(--ipos-text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 
-/* =========================================================
-   DROPDOWN DIVIDER
-   ========================================================= */
+.user-dropdown__account-role {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 2px 0;
+  color: var(--ipos-text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.user-dropdown__account-role > span {
+  flex-shrink: 0;
+}
+
+.user-dropdown__account-role strong {
+  min-width: 0;
+  color: var(--ipos-text-secondary);
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
 
 .user-dropdown__divider {
   height: 1px;
-
-  margin: 5px 4px;
-
+  margin: 12px 0 6px;
   background: var(--ipos-border);
 }
 
-
-/* =========================================================
-   DROPDOWN MENU ITEMS
-   ========================================================= */
+.user-dropdown__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
 
 .user-dropdown__item {
   display: flex;
-
   width: 100%;
-  min-height: 38px;
-
+  min-height: 40px;
   align-items: center;
-
   gap: 10px;
-
-  padding: 8px 10px;
-
+  padding: 8px 9px;
   border: 0;
   border-radius: 7px;
-
   background: transparent;
-
   color: var(--ipos-text-secondary);
-
   font: inherit;
   font-size: 12px;
   font-weight: 500;
-
   text-align: left;
-
   cursor: pointer;
-
-  transition:
-    background-color 120ms ease,
-    color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
-.user-dropdown__item:hover {
+.user-dropdown__item:not(:disabled):hover {
   background: var(--ipos-surface-soft);
-
   color: var(--ipos-text);
 }
 
-.user-dropdown__item:focus-visible {
+.user-dropdown__item:focus-visible,
+.user-dropdown__signout:focus-visible {
   outline: 2px solid var(--ipos-primary);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 .user-dropdown__item .material-symbols-rounded {
   flex: 0 0 auto;
-
   color: var(--ipos-text-muted);
+  font-size: 19px;
+}
 
+.user-dropdown__item-label {
+  min-width: 0;
+  flex: 1;
+}
+
+.user-dropdown__item-status {
+  flex: 0 0 auto;
+  color: var(--ipos-text-muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.user-dropdown__item:disabled {
+  color: var(--ipos-text-muted);
+  opacity: 0.78;
+  cursor: not-allowed;
+}
+
+.user-dropdown__footer {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ipos-border);
+}
+
+/* Sign out is a destructive session action, not a primary navigation item. */
+.user-dropdown__signout {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 11px 7px 8px;
+  border: 1px solid #f0cece;
+  border-radius: 8px;
+  background: #fff6f6;
+  color: var(--ipos-danger);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.user-dropdown__signout:not(:disabled):hover {
+  border-color: #e7b5b5;
+  background: #ffeded;
+}
+
+.user-dropdown__signout:not(:disabled):active {
+  background: #fce0e0;
+}
+
+.user-dropdown__signout:disabled {
+  opacity: 0.75;
+  cursor: wait;
+}
+
+.user-dropdown__signout-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 6px;
+  background: #fbe5e5;
+}
+
+.user-dropdown__signout-icon .material-symbols-rounded {
   font-size: 18px;
 }
 
-
-/* =========================================================
-   SIGN OUT
-   ========================================================= */
-
-.user-dropdown__item--danger {
-  color: var(--ipos-danger);
+.user-dropdown__signout-label {
+  flex: 1;
 }
 
-.user-dropdown__item--danger .material-symbols-rounded {
-  color: var(--ipos-danger);
+.user-dropdown__spinner {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: account-signout-spin 700ms linear infinite;
 }
 
-.user-dropdown__item--danger:hover {
-  background: #fff2f2;
-
-  color: var(--ipos-danger);
+@keyframes account-signout-spin {
+  to { transform: rotate(360deg); }
 }
-
 
 /* =========================================================
    DROPDOWN ANIMATION
@@ -792,7 +897,7 @@
   }
 
   .user-dropdown {
-    width: 270px;
+    width: 328px;
   }
 
 }
@@ -828,7 +933,7 @@
     right: 0;
 
     width: min(
-      280px,
+      328px,
       calc(100vw - 24px)
     );
   }
@@ -842,7 +947,8 @@
 
 @media (prefers-reduced-motion: reduce) {
 
-  .user-dropdown {
+  .user-dropdown,
+  .user-dropdown__spinner {
     animation: none;
   }
 
@@ -851,6 +957,7 @@
   .pos-button,
   .user-menu,
   .user-dropdown__item,
+  .user-dropdown__signout,
   .global-search {
     transition: none;
   }

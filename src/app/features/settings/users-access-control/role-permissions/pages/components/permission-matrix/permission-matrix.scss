@@ -108,19 +108,38 @@
   &:focus-within { border-color: var(--pm-primary); box-shadow: 0 0 0 3px rgb(37 99 235 / 9%); }
   > .material-symbols-rounded { flex: 0 0 auto; color: var(--pm-muted); font-size: 19px; }
 }
-.permission-matrix__search-input {
-  flex: 1 1 auto;
-  width: 100%;
+.permission-matrix__search > .permission-matrix__search-input {
+  flex: 1 1 0;
+  width: 0;
   min-width: 0;
   height: 100%;
   padding: 0;
   border: 0;
   outline: 0;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
   color: var(--pm-text);
   background: transparent;
   font-size: 12px;
   &::placeholder { color: #94a3b8; }
-  &:focus-visible { outline: none; }
+
+  // Keep the shared focus ring on the search container.
+  &:focus,
+  &:focus-visible {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+  }
+
+  // The custom clear button is the only visible clear action.
+  &::-webkit-search-decoration,
+  &::-webkit-search-cancel-button,
+  &::-webkit-search-results-button,
+  &::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    display: none;
+  }
 }
 .permission-matrix__clear-search {
   display: grid;

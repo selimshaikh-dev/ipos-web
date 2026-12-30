@@ -254,7 +254,9 @@
         to access business modules.
       </div>
 
-    } @else {
+    }
+
+    @if (!isPlatformMode() || isSuperAdmin()) {
 
       <!-- =================================================
            LEVEL 1: Main Modules
@@ -354,8 +356,9 @@
 
                               <a
                                 class="navigation-third-item"
-                                [routerLink]="grandchild.route"
-                                routerLinkActive="active"
+                                [routerLink]="navigationLink(grandchild)"
+                                [attr.title]="navigationHint(grandchild)"
+                                [routerLinkActive]="navigationLink(grandchild) === grandchild.route ? 'active' : ''"
                                 [routerLinkActiveOptions]="{ exact: true }"
                               >
 
@@ -376,6 +379,7 @@
 
                               <span
                                 class="navigation-third-item navigation-disabled"
+                                [attr.title]="navigationHint(grandchild)"
                                 aria-disabled="true"
                               >
 
@@ -412,8 +416,9 @@
 
                       <a
                         class="navigation-subitem"
-                        [routerLink]="child.route"
-                        routerLinkActive="active"
+                        [routerLink]="navigationLink(child)"
+                        [attr.title]="navigationHint(child)"
+                        [routerLinkActive]="navigationLink(child) === child.route ? 'active' : ''"
                         [routerLinkActiveOptions]="{ exact: true }"
                       >
 
@@ -434,6 +439,7 @@
 
                       <span
                         class="navigation-subitem navigation-disabled"
+                        [attr.title]="navigationHint(child)"
                         aria-disabled="true"
                       >
 
@@ -472,8 +478,9 @@
 
             <a
               class="navigation-item"
-              [routerLink]="item.route"
-              routerLinkActive="active"
+              [routerLink]="navigationLink(item)"
+              [attr.title]="navigationHint(item)"
+              [routerLinkActive]="navigationLink(item) === item.route ? 'active' : ''"
               [routerLinkActiveOptions]="{ exact: true }"
             >
 
@@ -494,6 +501,7 @@
 
             <span
               class="navigation-item navigation-disabled"
+              [attr.title]="navigationHint(item)"
               aria-disabled="true"
             >
 

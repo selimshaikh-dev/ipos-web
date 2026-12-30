@@ -1,4 +1,3 @@
-
 /* ==========================================================
    iPOS Design System
    Component: Global Notification Container
@@ -15,7 +14,12 @@
 
 :host {
   display: contents;
+
+  // All notifications share the same viewport-relative position.
+  --notification-top-offset: 16px;
+  --notification-edge-offset: 24px;
 }
+
 
 /* ==========================================================
    Component Design Tokens
@@ -29,17 +33,18 @@
   --notification-focus-color: var(--ipos-primary, #2563eb);
 
   position: fixed;
-  top: 84px;
-  right: 24px;
-  z-index: 1100;
+  top: var(--notification-top-offset);
+  right: var(--notification-edge-offset);
+  // Notifications remain visible above feature modals and confirmation dialogs.
+  z-index: 2000;
 
   display: flex;
   flex-direction: column;
   gap: 12px;
 
   width: min(400px, calc(100vw - 32px));
-  max-height: calc(100vh - 108px);
-  max-height: calc(100dvh - 108px);
+  max-height: calc(100vh - var(--notification-top-offset) - var(--notification-edge-offset));
+  max-height: calc(100dvh - var(--notification-top-offset) - var(--notification-edge-offset));
 
   padding: 2px;
 
@@ -295,13 +300,10 @@
    ========================================================== */
 
 @media (max-width: 1024px) {
-  .notification-container {
-    top: 76px;
-    right: 16px;
-
-    max-height: calc(100vh - 92px);
-    max-height: calc(100dvh - 92px);
+  :host {
+    --notification-edge-offset: 16px;
   }
+
 }
 
 /* ==========================================================
@@ -309,16 +311,15 @@
    ========================================================== */
 
 @media (max-width: 600px) {
+  :host {
+    --notification-top-offset: 12px;
+    --notification-edge-offset: 12px;
+  }
+
+
   .notification-container {
-    top: 72px;
-    right: 12px;
-    left: 12px;
-
+    left: var(--notification-edge-offset);
     width: auto;
-
-    max-height: calc(100vh - 84px);
-    max-height: calc(100dvh - 84px);
-
     gap: 10px;
   }
 

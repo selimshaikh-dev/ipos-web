@@ -1,0 +1,200 @@
+<section class="company-profile-page warehouse-management-page supplier-outstanding-payables-page">
+  <header class="page-header">
+    <div class="page-heading">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Settings</span><span class="breadcrumb-separator">/</span>
+        <span>Suppliers</span><span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current" aria-current="page">Outstanding Payables</span>
+      </nav>
+      <h1>Outstanding Payables</h1>
+      <p>Review supplier amounts payable and advance balances across the company.</p>
+    </div>
+    @if (companyId() !== null && permissionStatus() === 'ready' && canView()) {
+      <div class="page-actions">
+        <button class="button button-secondary" type="button" [disabled]="loading()" (click)="refresh()">
+          <span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (companyId() === null) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">business</span>
+      <div><h2>Company selection required</h2><p>Select a company to view outstanding supplier balances.</p></div>
+    </div>
+  } @else if (permissionStatus() === 'error') {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">lock_reset</span>
+      <div><h2>Company access unavailable</h2><p>Reload the page to check your access.</p></div>
+    </div>
+  } @else if (permissionStatus() !== 'ready') {
+    <div class="state-card" role="status">Checking company access...</div>
+  } @else if (!canView()) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+      <div><h2>Access restricted</h2><p>You do not have permission to view outstanding payables.</p></div>
+    </div>
+  } @else {
+    <article class="form-card report-card">
+      <header class="form-card-header">
+        <div>
+          <h2>Account balances</h2>
+          <p>Company-wide posted ledger balances</p>
+        </div>
+        @if (businessDate()) {
+          <span class="report-caption">Business date: {{businessDate() | date:'dd MMM yyyy'}}</span>
+        }
+      </header>
+      <form class="form-card-body report-filters" [formGroup]="filters" (ngSubmit)="applyFilters()" novalidate>
+        <div class="form-field search-field">
+          <label for="payables-search">Supplier name or code</label>
+          <input id="payables-search" formControlName="search" placeholder="Search by supplier name or code" maxlength="150">
+        </div>
+        <div class="form-field">
+          <label for="payables-date">As of date <span class="required">*</span></label>
+          <input id="payables-date" type="date" formControlName="asOfDate" [max]="businessDate()" min="0001-01-02" required>
+        </div>
+        <div class="form-field">
+          <label for="payables-currency">Currency</label>
+          <select id="payables-currency" formControlName="currencyCode">
+            @for (currency of currencies(); track currency) {
+              <option [value]="currency">{{currency}}</option>
+            }
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="payables-type">Balance type</label>
+          <select id="payables-type" formControlName="balanceType">
+            <option value="payable">Payables</option>
+            <option value="advance">Advances</option>
+            <option value="all">All outstanding balances</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="payables-sort">Sort by</label>
+          <select id="payables-sort" formControlName="sortBy">
+            <option value="balance">Balance amount</option>
+            <option value="name">Supplier name</option>
+            <option value="lastactivity">Last activity</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="payables-direction">Direction</label>
+          <select id="payables-direction" formControlName="sortDirection">
+            <option value="desc">Descending</option>
+            <option value="asc">Ascending</option>
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button class="button button-primary" type="submit" [disabled]="loading() || !businessDate()">
+            <span class="material-symbols-rounded" aria-hidden="true">filter_alt</span> Apply filters
+          </button>
+          <button class="button button-secondary" type="button" [disabled]="loading()" (click)="clearFilters()">Clear</button>
+        </div>
+      </form>
+
+      @if (report(); as data) {
+        <div class="balance-summary">
+          <div class="summary-item payable-summary">
+            <div class="summary-icon"><span class="material-symbols-rounded" aria-hidden="true">payments</span></div>
+            <div><span>Total payable</span><strong>{{data.currencyCode}} {{data.totalPayable | number:'1.2-4'}}</strong></div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-icon"><span class="material-symbols-rounded" aria-hidden="true">groups</span></div>
+            <div><span>Suppliers with payables</span><strong>{{data.payableSupplierCount | number}}</strong></div>
+          </div>
+          <div class="summary-item advance-summary">
+            <div class="summary-icon"><span class="material-symbols-rounded" aria-hidden="true">account_balance_wallet</span></div>
+            <div><span>Total advance / debit balance</span><strong>{{data.currencyCode}} {{data.totalAdvance | number:'1.2-4'}}</strong></div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-icon"><span class="material-symbols-rounded" aria-hidden="true">groups</span></div>
+            <div><span>Suppliers with advances</span><strong>{{data.advanceSupplierCount | number}}</strong></div>
+          </div>
+        </div>
+        <p class="report-note">Summary includes all matching suppliers for the selected date and currency. Balance type filters the table only. Advances are not deducted from total payables.</p>
+      }
+    </article>
+
+    <article class="form-card company-directory" [attr.aria-busy]="loading()">
+      <header class="form-card-header">
+        <div><h2>Supplier balances</h2><p>Outstanding amounts by supplier, including inactive accounts with a balance.</p></div>
+        @if (report(); as data) {
+          <span class="report-caption">As of {{data.asOfDate | date:'dd MMM yyyy'}} · {{data.currencyCode}}</span>
+        }
+      </header>
+      @if (loading()) {
+        <div class="supplier-skeleton" role="status">
+            <span class="supplier-visually-hidden">Loading supplier balances...</span>
+            @for (row of [1, 2, 3, 4]; track row) {
+              <div class="supplier-skeleton-row supplier-skeleton-row--5" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+            }
+          </div>
+      } @else if (loadFailed()) {
+        <div class="company-empty-state">
+          <span class="material-symbols-rounded" aria-hidden="true">sync_problem</span>
+          <strong>Unable to load report</strong>
+          <button class="button button-secondary" type="button" (click)="refresh()">Retry</button>
+        </div>
+      } @else if (report(); as data) {
+        @if (!data.items.length) {
+          <div class="company-empty-state">
+            <span class="material-symbols-rounded" aria-hidden="true">receipt_long</span>
+            <strong>{{data.totalCount ? 'No balances on this page' : 'No matching outstanding balances'}}</strong>
+            <p>{{data.totalCount ? 'Return to the previous page.' : 'Try a different date, balance type or supplier search.'}}</p>
+          </div>
+        } @else {
+          <div class="warehouse-table-scroll" role="region" aria-label="Supplier balances" tabindex="0">
+            <table class="warehouse-directory-table payables-table">
+              <thead>
+                <tr>
+                  <th scope="col">Supplier</th>
+                  <th scope="col">Last activity</th>
+                  <th scope="col" class="amount-cell">Total debit</th>
+                  <th scope="col" class="amount-cell">Total credit</th>
+                  <th scope="col" class="amount-cell">Outstanding balance</th>
+                  <th scope="col">Balance type</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of data.items; track item.supplierId) {
+                  <tr>
+                    <td>
+                      <strong>{{item.supplierName}}</strong>
+                      <div class="supplier-meta">
+                        <span>{{item.supplierCode}}</span>
+                        @if (!item.isActive) { <span class="status-badge status-inactive">Inactive</span> }
+                      </div>
+                    </td>
+                    <td class="nowrap">{{item.lastActivityDate | date:'dd MMM yyyy'}}</td>
+                    <td class="amount-cell">{{item.totalDebit | number:'1.2-4'}}</td>
+                    <td class="amount-cell">{{item.totalCredit | number:'1.2-4'}}</td>
+                    <td class="amount-cell"><strong>{{data.currencyCode}} {{absoluteBalance(item.balance) | number:'1.2-4'}}</strong></td>
+                    <td>
+                      <span class="status-badge" [class.status-payable]="item.balance > 0" [class.status-advance]="item.balance < 0">
+                        {{item.balance > 0 ? 'Payable' : 'Advance / Debit'}}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <footer class="warehouse-directory-pagination">
+          <span class="warehouse-directory-count">{{data.totalCount | number}} {{data.totalCount === 1 ? 'supplier' : 'suppliers'}}</span>
+          <div class="warehouse-directory-page-controls">
+            <label for="payables-page-size">Rows per page</label>
+            <select id="payables-page-size" #sizeInput [value]="pageSize()" (change)="changePageSize(sizeInput.value)">
+              <option value="20">20</option><option value="50">50</option><option value="100">100</option>
+            </select>
+            <span>Page {{data.pageNumber}} of {{data.totalPages || 1}}</span>
+            <button class="button button-secondary" type="button" [disabled]="data.pageNumber <= 1" (click)="previousPage()">Previous</button>
+            <button class="button button-secondary" type="button" [disabled]="data.pageNumber >= data.totalPages" (click)="changePage(data.pageNumber + 1)">Next</button>
+          </div>
+        </footer>
+      }
+    </article>
+  }
+</section>

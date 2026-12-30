@@ -1,4 +1,3 @@
-
 /* ==========================================================
    iPOS | Premium Enterprise Sidebar
    ========================================================== */
@@ -536,18 +535,18 @@ a.navigation-item {
    ========================================================== */
 
 .navigation-disabled {
-  color: #a5b9d3;
-  cursor: default;
+  color: #879cb9;
+  cursor: not-allowed;
 }
 
 .navigation-disabled:hover {
   background: transparent;
-  color: #a5b9d3;
+  color: #879cb9;
 }
 
 .navigation-disabled .navigation-subicon,
 .navigation-disabled .navigation-third-icon {
-  color: #91a8c7;
+  color: #8195b1;
 }
 
 /* ==========================================================

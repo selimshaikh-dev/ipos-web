@@ -444,8 +444,10 @@
               }
               @if (canViewApprovals() && !isEditOpen() && !isSaving() && !isLoadingSupplierDetails() &&
                 pendingStatus() === null && pendingDuplicate() === null) {
-                <a class="button button-secondary supplier-approval-link" routerLink="/settings/suppliers/supplier-approvals">
-                  <span class="material-symbols-rounded" aria-hidden="true">fact_check</span> Supplier Approvals
+                <a class="button button-secondary supplier-approval-link"
+                  routerLink="/settings/suppliers/supplier-approvals"
+                  [queryParams]="{ supplierId: supplier.id, companyId: companyId() }">
+                  <span class="material-symbols-rounded" aria-hidden="true">fact_check</span> Approval details
                 </a>
               }
               @if (canEditSelected() && !isEditOpen()) {

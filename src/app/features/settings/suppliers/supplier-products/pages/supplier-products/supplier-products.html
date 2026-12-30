@@ -1,0 +1,978 @@
+<section class="company-profile-page warehouse-management-page product-categories-page supplier-products-page">
+
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="page-heading">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Settings</span><span class="breadcrumb-separator" aria-hidden="true">/</span>
+        <span>Suppliers</span><span class="breadcrumb-separator" aria-hidden="true">/</span>
+        <span class="breadcrumb-current" aria-current="page">Supplier Products &amp; Prices</span>
+      </nav>
+      <h1>Supplier Products &amp; Prices</h1>
+      <p>Manage supplier products, purchasing terms and purchase prices.</p>
+    </div>
+    @if (companyId() !== null && permissionStatus() === 'ready' && canView()) {
+      <div class="page-actions page-header-actions">
+        <button type="button" class="button button-secondary" (click)="refreshPage()"
+          [disabled]="isBusy() || isLoadingProducts() || isLoadingDetails() || isLoadingComparison() ||
+            activeView() === 'create' || activeView() === 'edit'">
+          <span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh
+        </button>
+        @if (canCreate()) {
+          <button type="button" class="button button-primary company-add-button" (click)="startCreate()"
+            [disabled]="isBusy() || activeView() === 'create' || activeView() === 'edit'">
+            <span class="material-symbols-rounded company-add-icon" aria-hidden="true">add</span>
+            <span class="company-add-label">Add Supplier Product</span>
+          </button>
+        }
+      </div>
+    }
+  </header>
+
+  @if (companyId() === null) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">business</span>
+      <div><h2>Company selection required</h2><p>Select a company to manage its supplier products.</p></div>
+    </div>
+  } @else if (permissionStatus() === 'error') {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">lock_reset</span>
+      <div><h2>Company access unavailable</h2><p>Reload the page to check your company access.</p></div>
+    </div>
+  } @else if (permissionStatus() !== 'ready') {
+    <div class="state-card" role="status">
+      <span class="button-spinner" aria-hidden="true"></span><p>Checking company access...</p>
+    </div>
+  } @else if (!canView()) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+      <div><h2>Access restricted</h2><p>You do not have permission to view supplier products.</p></div>
+    </div>
+  } @else {
+
+    <!-- Page Navigation -->
+    <nav class="company-view-switch" aria-label="Supplier product views">
+      <button type="button" [class.is-active]="activeView() === 'directory' || activeView() === 'create'"
+        [attr.aria-current]="activeView() === 'directory' || activeView() === 'create' ? 'page' : null"
+        [disabled]="isBusy() || activeView() === 'edit' || activeView() === 'create'" (click)="showDirectory()">
+        <span class="material-symbols-rounded" aria-hidden="true">view_list</span> Directory
+      </button>
+      <button type="button" [class.is-active]="activeView() === 'details' || activeView() === 'edit'"
+        [attr.aria-current]="activeView() === 'details' || activeView() === 'edit' ? 'page' : null"
+        [disabled]="selectedSupplierProductId() === null || isBusy() || activeView() === 'create' || activeView() === 'edit'"
+        (click)="showDetails()">
+        <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span> Details
+      </button>
+      @if (canViewPrices()) {
+        <button type="button" [class.is-active]="activeView() === 'compare'"
+          [attr.aria-current]="activeView() === 'compare' ? 'page' : null"
+          [disabled]="isBusy() || activeView() === 'create' || activeView() === 'edit'"
+          (click)="activeView() === 'compare' ? null : startComparison(activeView() === 'details' ? selectedSupplierProduct() : null)">
+          <span class="material-symbols-rounded" aria-hidden="true">compare_arrows</span> Compare Prices
+        </button>
+      }
+    </nav>
+
+    <!-- Directory -->
+    @if (activeView() === 'directory') {
+      <section class="form-card company-directory" aria-labelledby="supplier-products-directory-heading">
+        <div class="form-card-header">
+          <div>
+            <h2 id="supplier-products-directory-heading">Supplier products</h2>
+            <p>Find and manage products supplied to the selected company.</p>
+          </div>
+        </div>
+        <div class="warehouse-directory-body">
+          <form class="warehouse-directory-toolbar" role="search" aria-label="Search supplier products"
+            (submit)="$event.preventDefault(); searchSupplierProducts()">
+            <div class="category-search-fields supplier-product-search-fields">
+              <div class="form-field">
+                <label for="supplier-product-search">Search products or suppliers</label>
+                <input #directorySearch id="supplier-product-search" type="search" maxlength="200" autocomplete="off"
+                  [value]="search()" (input)="search.set(directorySearch.value)"
+                  placeholder="Product name, supplier name, code, SKU or barcode" />
+              </div>
+              <button type="submit" class="button button-primary" [disabled]="isLoadingProducts() || isBusy()">
+                <span class="material-symbols-rounded" aria-hidden="true">search</span> Search
+              </button>
+            </div>
+
+            <div class="category-filter-fields supplier-product-filter-fields">
+              <div class="form-field">
+                <label for="supplier-product-status">Status</label>
+                <select #status id="supplier-product-status"
+                  [value]="selectedIsActive() === null ? 'all' : selectedIsActive() ? 'yes' : 'no'"
+                  (change)="selectedIsActive.set(status.value === 'all' ? null : status.value === 'yes'); searchSupplierProducts()">
+                  <option value="all">All statuses</option><option value="yes">Active</option><option value="no">Inactive</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="supplier-product-preference">Preferred supplier</label>
+                <select #preferred id="supplier-product-preference"
+                  [value]="selectedIsPreferred() === null ? 'all' : selectedIsPreferred() ? 'yes' : 'no'"
+                  (change)="selectedIsPreferred.set(preferred.value === 'all' ? null : preferred.value === 'yes'); searchSupplierProducts()">
+                  <option value="all">All suppliers</option><option value="yes">Preferred only</option><option value="no">Not preferred</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="supplier-product-eligibility">Purchasing availability</label>
+                <select #eligibility id="supplier-product-eligibility"
+                  [value]="selectedEligibility() === null ? 'all' : selectedEligibility() ? 'yes' : 'no'"
+                  (change)="selectedEligibility.set(eligibility.value === 'all' ? null : eligibility.value === 'yes'); searchSupplierProducts()">
+                  <option value="all">All products</option><option value="yes">Available</option><option value="no">Unavailable</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="supplier-product-sort">Sort by</label>
+                <select #sortField id="supplier-product-sort" [value]="sortBy()"
+                  (change)="sortBy.set(sortField.value === 'supplier' ? 'supplier' : sortField.value === 'code' ? 'code' : sortField.value === 'sku' ? 'sku' : 'name'); searchSupplierProducts()">
+                  <option value="name">Product name</option><option value="supplier">Supplier name</option>
+                  <option value="code">Product code</option><option value="sku">SKU</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="supplier-product-direction">Direction</label>
+                <select #sortOrder id="supplier-product-direction" [value]="sortDirection()"
+                  (change)="sortDirection.set(sortOrder.value === 'desc' ? 'desc' : 'asc'); searchSupplierProducts()">
+                  <option value="asc">Ascending</option><option value="desc">Descending</option>
+                </select>
+              </div>
+              <div class="warehouse-directory-actions">
+                <button type="button" class="button button-secondary" (click)="clearFilters()" [disabled]="isBusy()">Clear filters</button>
+              </div>
+            </div>
+          </form>
+
+          @if (isLoadingProducts()) {
+            <div class="supplier-skeleton" role="status" aria-label="Loading supplier products">
+              <span class="supplier-visually-hidden">Loading supplier products</span>
+              @for (row of [1, 2, 3, 4, 5]; track row) {
+                <div class="supplier-skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+              }
+            </div>
+          } @else if (directoryError()) {
+            <div class="state-card" role="status">
+              <span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+              <div><h2>Unable to load supplier products</h2>
+                <button type="button" class="button button-secondary supplier-retry" (click)="loadSupplierProducts()">Retry</button></div>
+            </div>
+          } @else if (!supplierProducts().length) {
+            <div class="company-empty-state">
+              <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
+              @if (search().trim() || selectedIsActive() !== null || selectedIsPreferred() !== null || selectedEligibility() !== null) {
+                <strong>No matching supplier products</strong><p>Try a different search or clear the filters.</p>
+                <button type="button" class="button button-secondary" (click)="clearFilters()">Clear filters</button>
+              } @else {
+                <strong>No supplier products yet</strong><p>Link a product from your catalog to an approved supplier.</p>
+                @if (canCreate()) {
+                  <button type="button" class="button button-primary" (click)="startCreate()">Add Supplier Product</button>
+                }
+              }
+            </div>
+          } @else {
+            <div class="warehouse-table-scroll">
+              <table class="warehouse-directory-table supplier-products-table">
+                <thead>
+                  <tr><th scope="col">Product name / SKU</th><th scope="col">Supplier</th><th scope="col">Purchase pack</th>
+                    <th scope="col">Minimum order</th><th scope="col">Availability</th><th scope="col">Action</th></tr>
+                </thead>
+                <tbody>
+                  @for (item of supplierProducts(); track item.id) {
+                    <tr>
+                      <td>
+                        <button type="button" class="supplier-product-link" (click)="openSupplierProduct(item.id)"
+                          [disabled]="isBusy()">{{ item.productName }}</button>
+                        <small class="supplier-cell-secondary">{{ item.productCode }} ┬╖ {{ item.sku }}</small>
+                        @if (item.variantDescription) { <small class="supplier-cell-secondary">{{ item.variantDescription }}</small> }
+                      </td>
+                      <td><strong>{{ item.supplierName }}</strong><small class="supplier-cell-secondary">{{ item.supplierCode }}</small>
+                        @if (item.isPreferred) { <span class="supplier-preferred-label"><span class="material-symbols-rounded" aria-hidden="true">star</span> Preferred</span> }
+                      </td>
+                      <td>1 {{ item.purchaseUnitOfMeasureName }}
+                        <small class="supplier-cell-secondary">{{ item.conversionFactor | number:'1.0-4' }} {{ item.baseUnitOfMeasureSymbol }}</small>
+                      </td>
+                      <td>{{ item.minimumOrderQuantity | number:'1.0-4' }} {{ item.purchaseUnitOfMeasureSymbol }}
+                        @if (item.leadTimeDays !== null) { <small class="supplier-cell-secondary">{{ item.leadTimeDays }} day lead time</small> }
+                      </td>
+                      <td><span class="status-badge" [class.status-active]="item.isEligibleForPurchasing" [class.status-inactive]="!item.isEligibleForPurchasing">
+                        <span class="status-dot" aria-hidden="true"></span>{{ item.isEligibleForPurchasing ? 'Available' : 'Unavailable' }}</span>
+                        @if (!item.isEligibleForPurchasing) { <small class="supplier-cell-secondary">{{ eligibilityLabel(item) }}</small> }
+                      </td>
+                      <td><button type="button" class="button button-secondary category-row-action"
+                        [disabled]="isBusy()" (click)="openSupplierProduct(item.id)"
+                        [attr.aria-label]="'View ' + item.productName + ' from ' + item.supplierName">View details</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          <div class="warehouse-directory-pagination">
+            <div class="warehouse-directory-count" aria-live="polite">{{ totalCount() | number:'1.0-0' }} {{ totalCount() === 1 ? 'supplier product' : 'supplier products' }}</div>
+            <div class="warehouse-directory-page-controls">
+              <label for="supplier-product-page-size">Rows per page</label>
+              <select #directoryPageSize id="supplier-product-page-size" [value]="pageSize()" (change)="changePageSize(+directoryPageSize.value)">
+                <option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option>
+              </select>
+              <span>Page {{ pageNumber() }} of {{ totalPages() || 1 }}</span>
+              <button type="button" class="button button-secondary" [disabled]="!hasPreviousPage() || isLoadingProducts() || isBusy()" (click)="changePage(pageNumber() - 1)">Previous</button>
+              <button type="button" class="button button-secondary" [disabled]="!hasNextPage() || isLoadingProducts() || isBusy()" (click)="changePage(pageNumber() + 1)">Next</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    }
+
+    <!-- Form and Comparison Selection -->
+    @if (activeView() === 'create' || activeView() === 'edit' || activeView() === 'compare') {
+      <div class="profile-toolbar">
+        <button type="button" class="back-link" [disabled]="isBusy()"
+          (click)="activeView() === 'edit' ? cancelForm() : showDirectory()">
+          <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+          {{ activeView() === 'edit' ? 'Back to details' : 'Back to directory' }}
+        </button>
+      </div>
+    }
+
+    @if (activeView() === 'create' || activeView() === 'compare') {
+      <section class="form-card supplier-product-selection-card" aria-labelledby="selection-heading">
+        <div class="form-card-header">
+          <div>
+            <h2 id="selection-heading">{{ activeView() === 'create' ? 'Select supplier and product' : 'Select product to compare' }}</h2>
+            <p>{{ activeView() === 'create' ? 'Choose an approved supplier and a product from your catalog.' : 'Compare available supplier quotations for the same product variant.' }}</p>
+          </div>
+        </div>
+        <div class="form-card-body">
+          <div class="supplier-selection-grid">
+            @if (canViewSuppliers()) {
+              <section class="supplier-picker" aria-labelledby="supplier-picker-heading">
+                <div class="supplier-picker-heading">
+                  <h3 id="supplier-picker-heading">{{ activeView() === 'compare' ? 'Supplier filter (optional)' : 'Supplier' }}</h3>
+                  @if (activeView() === 'compare' && selectedSupplier()) {
+                    <button type="button" class="button button-secondary category-row-action" (click)="clearComparisonSupplier()">All suppliers</button>
+                  }
+                </div>
+                @if (selectedSupplier(); as supplier) {
+                  <div class="supplier-selected-option">
+                    <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+                    <div><strong>{{ supplier.name }}</strong><small class="supplier-cell-secondary">{{ supplier.code }}</small></div>
+                  </div>
+                } @else if (activeView() === 'compare') {
+                  <small class="supplier-field-hint">All approved suppliers are included unless you select one.</small>
+                }
+                <form class="supplier-picker-search" role="search" aria-label="Find supplier"
+                  (submit)="$event.preventDefault(); searchSuppliers()">
+                  <div class="form-field">
+                    <label for="supplier-picker-search" class="supplier-visually-hidden">Supplier name</label>
+                    <input #supplierSearchInput id="supplier-picker-search" type="search" maxlength="200" autocomplete="off"
+                      placeholder="Search by supplier name" [value]="supplierSearch()" (input)="supplierSearch.set(supplierSearchInput.value)" />
+                  </div>
+                  <button type="submit" class="button button-secondary" [disabled]="isLoadingSuppliers() || isBusy()">Find</button>
+                </form>
+                <div class="supplier-picker-options" aria-label="Supplier search results">
+                  @if (isLoadingSuppliers()) {
+                    <div class="supplier-picker-message" role="status">Loading suppliers...</div>
+                  } @else {
+                    @for (option of supplierOptions(); track option.id) {
+                      <button type="button" class="supplier-picker-option" [class.is-selected]="selectedSupplier()?.id === option.id"
+                        [attr.aria-pressed]="selectedSupplier()?.id === option.id"
+                        [disabled]="isBusy() || !option.isActive || option.approvalStatus !== ApprovalStatus.Approved"
+                        (click)="selectSupplier(option)">
+                        <span><strong>{{ option.name }}</strong><small>{{ option.code }}</small></span>
+                        @if (option.approvalStatus !== ApprovalStatus.Approved) {
+                          <span class="supplier-option-note">{{ approvalStatusLabel(option.approvalStatus) }}</span>
+                        } @else if (selectedSupplier()?.id === option.id) {
+                          <span class="material-symbols-rounded" aria-hidden="true">check</span>
+                        }
+                      </button>
+                    } @empty {
+                      <div class="supplier-picker-message">No suppliers found. Try another name.</div>
+                    }
+                  }
+                </div>
+                <div class="supplier-picker-pagination">
+                  <button type="button" class="button button-secondary category-row-action" [disabled]="supplierPage() <= 1 || isLoadingSuppliers() || isBusy()" (click)="changeSupplierPage(supplierPage() - 1)">Previous</button>
+                  <span>Page {{ supplierPage() }} of {{ supplierTotalPages() || 1 }}</span>
+                  <button type="button" class="button button-secondary category-row-action" [disabled]="supplierPage() >= supplierTotalPages() || isLoadingSuppliers() || isBusy()" (click)="changeSupplierPage(supplierPage() + 1)">Next</button>
+                </div>
+              </section>
+            }
+
+            <section class="supplier-picker" aria-labelledby="product-picker-heading">
+              <div class="supplier-picker-heading">
+                <h3 id="product-picker-heading">Product</h3>
+                @if (comparisonSource() && canSelectCatalogProduct()) {
+                  <button type="button" class="button button-secondary category-row-action" (click)="startComparison()" [disabled]="isBusy()">Change product</button>
+                }
+              </div>
+              @if (comparisonSource(); as source) {
+                <div class="supplier-selected-option">
+                  <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
+                  <div><strong>{{ source.productName }}</strong><small class="supplier-cell-secondary">{{ source.productCode }} ┬╖ {{ source.sku }}</small>
+                    @if (source.variantDescription) { <small class="supplier-cell-secondary">{{ source.variantDescription }}</small> }</div>
+                </div>
+              } @else {
+                @if (selectedProduct(); as product) {
+                  <div class="supplier-selected-option">
+                    <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+                    <div><strong>{{ product.name }}</strong><small class="supplier-cell-secondary">{{ product.code }}</small></div>
+                  </div>
+                }
+                <form class="supplier-picker-search" role="search" aria-label="Find product"
+                  (submit)="$event.preventDefault(); searchCatalogProducts()">
+                  <div class="form-field">
+                    <label for="catalog-product-search" class="supplier-visually-hidden">Search product</label>
+                    <input #catalogSearch id="catalog-product-search" type="search" maxlength="200" autocomplete="off"
+                      placeholder="Product name, code, SKU or barcode" [value]="productSearch()" (input)="productSearch.set(catalogSearch.value)" />
+                  </div>
+                  <button type="submit" class="button button-secondary" [disabled]="isLoadingCatalogProducts() || isBusy()">Find</button>
+                </form>
+                <div class="supplier-picker-options" aria-label="Product search results">
+                  @if (isLoadingCatalogProducts()) {
+                    <div class="supplier-picker-message" role="status">Loading products...</div>
+                  } @else {
+                    @for (option of productOptions(); track option.id) {
+                      <button type="button" class="supplier-picker-option" [class.is-selected]="selectedProduct()?.id === option.id"
+                        [attr.aria-pressed]="selectedProduct()?.id === option.id" [disabled]="isBusy()"
+                        (click)="selectProduct(option)">
+                        <span><strong>{{ option.name }}</strong><small>{{ option.code }}</small></span>
+                        @if (selectedProduct()?.id === option.id) { <span class="material-symbols-rounded" aria-hidden="true">check</span> }
+                      </button>
+                    } @empty { <div class="supplier-picker-message">No products found. Try another search.</div> }
+                  }
+                </div>
+                <div class="supplier-picker-pagination">
+                  <button type="button" class="button button-secondary category-row-action" [disabled]="productPage() <= 1 || isLoadingCatalogProducts() || isBusy()" (click)="changeCatalogPage(productPage() - 1)">Previous</button>
+                  <span>Page {{ productPage() }} of {{ productTotalPages() || 1 }}</span>
+                  <button type="button" class="button button-secondary category-row-action" [disabled]="productPage() >= productTotalPages() || isLoadingCatalogProducts() || isBusy()" (click)="changeCatalogPage(productPage() + 1)">Next</button>
+                </div>
+              }
+            </section>
+
+            @if (selectedProduct() && !comparisonSource()) {
+              <section class="supplier-picker" aria-labelledby="variant-picker-heading">
+                <div class="supplier-picker-heading"><h3 id="variant-picker-heading">Product SKU <span class="required">*</span></h3></div>
+                @if (selectedVariant(); as variant) {
+                  <div class="supplier-selected-option">
+                    <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+                    <div><strong>{{ variant.sku }}</strong>
+                      @if (selectedVariantBarcode()) { <small class="supplier-cell-secondary">Barcode: {{ selectedVariantBarcode() }}</small> }
+                      @if (isLoadingVariantDetails()) { <small class="supplier-field-hint" role="status">Checking variant...</small> }
+                    </div>
+                  </div>
+                }
+                <form class="supplier-picker-search" role="search" aria-label="Find product variant"
+                  (submit)="$event.preventDefault(); searchVariants()">
+                  <div class="form-field">
+                    <label for="variant-picker-search" class="supplier-visually-hidden">Variant SKU</label>
+                    <input #variantSearchInput id="variant-picker-search" type="search" maxlength="100"
+                      placeholder="Search by SKU" [value]="variantSearch()" (input)="variantSearch.set(variantSearchInput.value)" />
+                  </div>
+                  <button type="submit" class="button button-secondary" [disabled]="isLoadingVariants() || isBusy()">Find</button>
+                </form>
+                <div class="supplier-picker-options" aria-label="Variant search results">
+                  @if (isLoadingVariants()) {
+                    <div class="supplier-picker-message" role="status">Loading variants...</div>
+                  } @else {
+                    @for (option of variantOptions(); track option.id) {
+                      <button type="button" class="supplier-picker-option" [class.is-selected]="selectedVariant()?.id === option.id"
+                        [attr.aria-pressed]="selectedVariant()?.id === option.id" [disabled]="isBusy()" (click)="selectVariant(option)">
+                        <strong>{{ option.sku }}</strong>
+                        @if (selectedVariant()?.id === option.id) { <span class="material-symbols-rounded" aria-hidden="true">check</span> }
+                      </button>
+                    } @empty {
+                      <div class="supplier-picker-message">
+                        No active SKUs found. Try another search or clear the search.
+                        If this product has no active SKU, create or activate one in Products &gt; Product Management before continuing.
+                      </div>
+                    }
+                  }
+                </div>
+                <div class="supplier-picker-pagination">
+                  <button type="button" class="button button-secondary category-row-action" [disabled]="variantPage() <= 1 || isLoadingVariants() || isBusy()" (click)="changeVariantPage(variantPage() - 1)">Previous</button>
+                  <span>Page {{ variantPage() }} of {{ variantTotalPages() || 1 }}</span>
+                  <button type="button" class="button button-secondary category-row-action" [disabled]="variantPage() >= variantTotalPages() || isLoadingVariants() || isBusy()" (click)="changeVariantPage(variantPage() + 1)">Next</button>
+                </div>
+              </section>
+            }
+
+            @if (activeView() === 'create' && selectedProduct()) {
+              <section class="supplier-picker" aria-labelledby="unit-picker-heading">
+                <div class="supplier-picker-heading"><h3 id="unit-picker-heading">Purchase unit</h3>
+                  <button type="button" class="button button-secondary category-row-action"
+                    [disabled]="!baseUnit() || isLoadingUnits() || isBusy()" (click)="useBaseUnit()">Use base unit</button>
+                </div>
+                @if (isLoadingBaseUnit()) {
+                  <small class="supplier-field-hint" role="status">Loading base unit...</small>
+                } @else if (baseUnit(); as unit) {
+                  <small class="supplier-field-hint">Product base unit: {{ unit.name }} ({{ unit.symbol }})</small>
+                }
+                @if (selectedPurchaseUnit(); as unit) {
+                  <div class="supplier-selected-option">
+                    <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+                    <div><strong>{{ unit.name }}</strong><small class="supplier-cell-secondary">{{ unit.symbol }}</small></div>
+                  </div>
+                }
+                <form class="supplier-picker-search" role="search" aria-label="Find purchase unit"
+                  (submit)="$event.preventDefault(); searchUnits()">
+                  <div class="form-field">
+                    <label for="purchase-unit-search" class="supplier-visually-hidden">Purchase unit name</label>
+                    <input #unitSearchInput id="purchase-unit-search" type="search" maxlength="100"
+                      placeholder="e.g. Box, Carton, Piece" [value]="unitSearch()" (input)="unitSearch.set(unitSearchInput.value)" />
+                  </div>
+                  <button type="submit" class="button button-secondary" [disabled]="isLoadingUnits() || isBusy()">Find</button>
+                </form>
+                <div class="supplier-picker-options" aria-label="Purchase unit search results">
+                  @if (isLoadingUnits()) {
+                    <div class="supplier-picker-message" role="status">Loading units...</div>
+                  } @else {
+                    @for (option of unitOptions(); track option.id) {
+                      <button type="button" class="supplier-picker-option" [class.is-selected]="selectedPurchaseUnit()?.id === option.id"
+                        [attr.aria-pressed]="selectedPurchaseUnit()?.id === option.id" [disabled]="!baseUnit() || isBusy()"
+                        (click)="selectPurchaseUnit(option)">
+                        <span><strong>{{ option.name }}</strong><small>{{ option.symbol }}</small></span>
+                        @if (selectedPurchaseUnit()?.id === option.id) { <span class="material-symbols-rounded" aria-hidden="true">check</span> }
+                      </button>
+                    } @empty { <div class="supplier-picker-message">No matching units found.</div> }
+                  }
+                </div>
+                <div class="supplier-picker-pagination">
+                  <button type="button" class="button button-secondary category-row-action" [disabled]="unitPage() <= 1 || isLoadingUnits() || isBusy()" (click)="changeUnitPage(unitPage() - 1)">Previous</button>
+                  <span>Page {{ unitPage() }} of {{ unitTotalPages() || 1 }}</span>
+                  <button type="button" class="button button-secondary category-row-action" [disabled]="unitPage() >= unitTotalPages() || isLoadingUnits() || isBusy()" (click)="changeUnitPage(unitPage() + 1)">Next</button>
+                </div>
+              </section>
+            }
+          </div>
+        </div>
+      </section>
+    }
+
+    <!-- Purchasing Terms Form -->
+    @if (activeView() === 'create' || activeView() === 'edit') {
+      <section class="form-card" aria-labelledby="supplier-product-form-heading">
+        <div class="form-card-header">
+          <div><h2 id="supplier-product-form-heading">{{ activeView() === 'create' ? 'Purchasing terms' : 'Edit supplier product' }}</h2>
+            <p>Configure how this product is ordered from the selected supplier.</p></div>
+        </div>
+        <div class="form-card-body">
+          <form class="company-create-form" [formGroup]="productForm" (ngSubmit)="saveSupplierProduct()">
+            <fieldset class="supplier-form-fields" [disabled]="isSaving()">
+              @if (activeView() === 'edit') {
+                @if (selectedSupplierProduct(); as item) {
+                  <div class="company-auto-code-note">
+                    <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+                    <span><strong>{{ item.productName }} ┬╖ {{ item.supplierName }}</strong>
+                      <small>The original product, supplier and purchase pack cannot be changed. Add a new mapping for a different purchase pack.</small></span>
+                  </div>
+                }
+              }
+              <section class="supplier-form-section" aria-labelledby="pack-heading">
+                <h3 id="pack-heading">Purchase pack</h3>
+                <div class="form-grid supplier-form-grid">
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Base unit</span>
+                    <div class="warehouse-readonly-value">
+                      {{ activeView() === 'edit' ? selectedSupplierProduct()?.baseUnitOfMeasureName : baseUnit()?.name || 'Select a product' }}
+                    </div>
+                  </div>
+                  <div class="form-field">
+                    <span class="supplier-detail-label">Purchase unit</span>
+                    <div class="warehouse-readonly-value">
+                      {{ activeView() === 'edit' ? selectedSupplierProduct()?.purchaseUnitOfMeasureName : selectedPurchaseUnit()?.name || 'Select a unit' }}
+                    </div>
+                  </div>
+                  <div class="form-field supplier-field-wide">
+                    <label for="supplier-product-conversion">Base units per purchase unit <span class="required">*</span></label>
+                    <input id="supplier-product-conversion" type="number" min="0.0001" step="0.0001" formControlName="conversionFactor"
+                      [readonly]="activeView() === 'edit' || isSamePurchaseUnit() || !selectedPurchaseUnit()"
+                      [attr.aria-invalid]="purchasingFieldError('conversionFactor') !== null"
+                      [attr.aria-describedby]="purchasingFieldError('conversionFactor') ? 'supplier-conversionFactor-error' : null" />
+                    @if (purchasingFieldError('conversionFactor'); as error) {
+                      <small id="supplier-conversionFactor-error" class="supplier-field-error" role="alert">{{ error }}</small>
+                    }
+                    @if (activeView() === 'create' && baseUnit() && selectedPurchaseUnit()) {
+                      <small class="supplier-field-hint">1 {{ selectedPurchaseUnit()?.name }} = {{ productForm.controls.conversionFactor.value ?? 'ΓÇö' }} {{ baseUnit()?.symbol }}</small>
+                    }
+                    <small class="supplier-field-hint">For example, a carton containing 24 pieces has a conversion quantity of 24.</small>
+                  </div>
+                </div>
+              </section>
+              <section class="supplier-form-section" aria-labelledby="terms-heading">
+                <h3 id="terms-heading">Order information</h3>
+                <div class="form-grid supplier-form-grid">
+                  <div class="form-field">
+                    <label for="supplier-product-code">Supplier product code</label>
+                    <input id="supplier-product-code" type="text" maxlength="100" formControlName="supplierProductCode" placeholder="Code used by the supplier (optional)" />
+                  </div>
+                  <div class="form-field">
+                    <label for="supplier-product-name">Supplier product name</label>
+                    <input id="supplier-product-name" type="text" maxlength="200" formControlName="supplierProductName" placeholder="Supplier's product name (optional)" />
+                  </div>
+                  <div class="form-field">
+                    <label for="supplier-product-moq">Minimum order quantity <span class="required">*</span></label>
+                    <input id="supplier-product-moq" type="number" min="0.0001" step="0.0001" formControlName="minimumOrderQuantity"
+                      [attr.aria-invalid]="purchasingFieldError('minimumOrderQuantity') !== null"
+                      [attr.aria-describedby]="purchasingFieldError('minimumOrderQuantity') ? 'supplier-minimumOrderQuantity-error' : null" />
+                    @if (purchasingFieldError('minimumOrderQuantity'); as error) {
+                      <small id="supplier-minimumOrderQuantity-error" class="supplier-field-error" role="alert">{{ error }}</small>
+                    }
+                    <small class="supplier-field-hint">Minimum number of purchase units per order.</small>
+                  </div>
+                  <div class="form-field">
+                    <label for="supplier-product-lead-time">Lead time (days)</label>
+                    <input id="supplier-product-lead-time" type="number" min="0" max="3650" step="1" formControlName="leadTimeDays"
+                      placeholder="Expected delivery time (optional)" [attr.aria-invalid]="purchasingFieldError('leadTimeDays') !== null"
+                      [attr.aria-describedby]="purchasingFieldError('leadTimeDays') ? 'supplier-leadTimeDays-error' : null" />
+                    @if (purchasingFieldError('leadTimeDays'); as error) {
+                      <small id="supplier-leadTimeDays-error" class="supplier-field-error" role="alert">{{ error }}</small>
+                    }
+                  </div>
+                  <div class="form-field supplier-field-wide">
+                    <label for="supplier-product-notes">Notes</label>
+                    <textarea id="supplier-product-notes" formControlName="notes" rows="3" maxlength="2000" placeholder="Purchasing or delivery instructions (optional)"></textarea>
+                  </div>
+                </div>
+              </section>
+            </fieldset>
+            @if (saveBlockedReason(); as reason) {
+              <div id="supplier-save-blocked" class="supplier-save-guidance" role="status">
+                <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                <span>{{ reason }}</span>
+              </div>
+            }
+            <div class="company-create-actions">
+              <button type="button" class="button button-secondary" (click)="cancelForm()" [disabled]="isSaving()">Cancel</button>
+              <button type="submit" class="button button-primary"
+                [disabled]="saveBlockedReason() !== null" [attr.aria-describedby]="saveBlockedReason() ? 'supplier-save-blocked' : null">
+                @if (isSaving()) { <span class="button-spinner" aria-hidden="true"></span> Saving... }
+                @else { {{ activeView() === 'create' ? 'Save Supplier Product' : 'Save Changes' }} }
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    }
+
+    <!-- Supplier Product Details -->
+    @if (activeView() === 'details') {
+      <div class="profile-toolbar">
+        <button type="button" class="back-link" (click)="showDirectory()" [disabled]="isBusy()">
+          <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Back to directory
+        </button>
+      </div>
+
+      @if (isLoadingDetails()) {
+        <div class="state-card" role="status"><span class="button-spinner" aria-hidden="true"></span>
+          <div><h2>Loading supplier product</h2><p>Retrieving product details.</p></div>
+        </div>
+      } @else if (detailsError()) {
+        <div class="state-card" role="status"><span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+          <div><h2>Unable to load supplier product</h2>
+            <button type="button" class="button button-secondary supplier-retry" (click)="showDetails()">Retry</button>
+          </div>
+        </div>
+      } @else if (selectedSupplierProduct(); as item) {
+        <section class="organization-summary">
+          <div class="company-avatar"><span class="material-symbols-rounded" aria-hidden="true">inventory_2</span></div>
+          <div class="company-summary-content">
+            <div class="company-summary-heading">
+              <h2>{{ item.productName }}</h2>
+              <span class="status-badge" [class.status-active]="item.isActive" [class.status-inactive]="!item.isActive">
+                <span class="status-dot" aria-hidden="true"></span>{{ item.isActive ? 'Active' : 'Inactive' }}</span>
+              @if (item.isPreferred) { <span class="status-badge status-preferred"><span class="material-symbols-rounded" aria-hidden="true">star</span> Preferred supplier</span> }
+            </div>
+            <div class="company-meta">
+              <span>Supplier: <strong>{{ item.supplierName }}</strong></span>
+              <span>SKU: <strong>{{ item.sku }}</strong></span>
+              @if (item.variantDescription) { <span>{{ item.variantDescription }}</span> }
+            </div>
+          </div>
+        </section>
+
+        <section class="form-card" aria-labelledby="supplier-product-details-heading">
+          <div class="form-card-header">
+            <div><h2 id="supplier-product-details-heading">Supplier product details</h2><p>Review product information and purchasing terms.</p></div>
+            <div class="category-detail-actions">
+              @if (canPerformAction('preferred')) {
+                <button type="button" class="button button-secondary" [disabled]="isBusy()" (click)="requestAction('preferred')">
+                  <span class="material-symbols-rounded" aria-hidden="true">star</span> Set preferred
+                </button>
+              }
+              @if (canPerformAction('clear-preferred')) {
+                <button type="button" class="button button-secondary" [disabled]="isBusy()" (click)="requestAction('clear-preferred')">Remove preference</button>
+              }
+              @if (canPerformAction('deactivate')) {
+                <button type="button" class="button button-secondary supplier-status-action" [disabled]="isBusy()" (click)="requestAction('deactivate')">Deactivate</button>
+              }
+              @if (canPerformAction('activate')) {
+                <button type="button" class="button button-primary" [disabled]="isBusy()" (click)="requestAction('activate')">Activate</button>
+              }
+              @if (canUpdate()) {
+                <button type="button" class="button button-primary" [disabled]="isBusy()" (click)="startEdit()">
+                  <span class="material-symbols-rounded" aria-hidden="true">edit</span> Edit product
+                </button>
+              }
+            </div>
+          </div>
+          <div class="form-card-body">
+            @if (!item.isEligibleForPurchasing) {
+              <div class="company-auto-code-note">
+                <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                <span><strong>Purchasing unavailable</strong><small>{{ eligibilityLabel(item) }}.</small></span>
+              </div>
+            }
+            <section class="supplier-form-section">
+              <h3>Product and supplier</h3>
+              <div class="form-grid supplier-form-grid">
+                <div class="form-field"><span class="supplier-detail-label">Product name</span><div class="warehouse-readonly-value">{{ item.productName }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Product code</span><div class="warehouse-readonly-value">{{ item.productCode }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">SKU</span><div class="warehouse-readonly-value">{{ item.sku }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Variant</span><div class="warehouse-readonly-value">{{ item.variantDescription || 'ΓÇö' }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Primary barcode</span><div class="warehouse-readonly-value">{{ item.primaryBarcode || 'ΓÇö' }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Category</span><div class="warehouse-readonly-value">{{ item.categoryName }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Brand</span><div class="warehouse-readonly-value">{{ item.brandName || 'ΓÇö' }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Supplier</span><div class="warehouse-readonly-value">{{ item.supplierName }} ({{ item.supplierCode }})</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Supplier approval</span><div class="warehouse-readonly-value">{{ approvalStatusLabel(item.supplierApprovalStatus) }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Supplier product code</span><div class="warehouse-readonly-value">{{ item.supplierProductCode || 'ΓÇö' }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Supplier product name</span><div class="warehouse-readonly-value">{{ item.supplierProductName || 'ΓÇö' }}</div></div>
+              </div>
+            </section>
+            <section class="supplier-form-section">
+              <h3>Purchase pack and order terms</h3>
+              <div class="form-grid supplier-form-grid">
+                <div class="form-field"><span class="supplier-detail-label">Base unit</span><div class="warehouse-readonly-value">{{ item.baseUnitOfMeasureName }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Purchase unit</span><div class="warehouse-readonly-value">{{ item.purchaseUnitOfMeasureName }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Base units per purchase unit</span><div class="warehouse-readonly-value">{{ item.conversionFactor | number:'1.0-4' }} {{ item.baseUnitOfMeasureSymbol }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Minimum order quantity</span><div class="warehouse-readonly-value">{{ item.minimumOrderQuantity | number:'1.0-4' }} {{ item.purchaseUnitOfMeasureSymbol }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Lead time</span><div class="warehouse-readonly-value">{{ item.leadTimeDays === null ? 'ΓÇö' : item.leadTimeDays + ' days' }}</div></div>
+                <div class="form-field"><span class="supplier-detail-label">Purchasing availability</span><div class="warehouse-readonly-value">{{ eligibilityLabel(item) }}</div></div>
+                <div class="form-field supplier-field-wide"><span class="supplier-detail-label">Notes</span><div class="warehouse-readonly-value">{{ item.notes || 'ΓÇö' }}</div></div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Purchase Prices: restricted independently of the directory -->
+        @if (canViewPrices()) {
+          <section class="form-card company-directory" aria-labelledby="supplier-price-heading">
+            <div class="form-card-header">
+              <div><h2 id="supplier-price-heading">Purchase prices</h2><p>Prices per {{ item.purchaseUnitOfMeasureName }} and quantity-based price tiers.</p></div>
+              <div class="category-detail-actions">
+                <button type="button" class="button button-secondary" [disabled]="isBusy()" (click)="startComparison(item)">
+                  <span class="material-symbols-rounded" aria-hidden="true">compare_arrows</span> Compare prices
+                </button>
+                @if (canUpdatePrices() && activePriceView() !== 'history') {
+                  <button type="button" class="button button-primary" [disabled]="!canAddPrice() || isBusy() || isLoadingPrices()" (click)="openPriceEditor()">
+                    <span class="material-symbols-rounded" aria-hidden="true">add</span> Set purchase price
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="supplier-price-toolbar">
+              <nav class="company-view-switch supplier-price-view-switch" aria-label="Purchase price views">
+                <button type="button" [class.is-active]="activePriceView() === 'current'" [attr.aria-current]="activePriceView() === 'current' ? 'page' : null"
+                  [disabled]="isBusy()" (click)="showPriceView('current')">Current prices</button>
+                <button type="button" [class.is-active]="activePriceView() === 'scheduled'" [attr.aria-current]="activePriceView() === 'scheduled' ? 'page' : null"
+                  [disabled]="isBusy()" (click)="showPriceView('scheduled')">Scheduled prices</button>
+                @if (canViewHistory()) {
+                  <button type="button" [class.is-active]="activePriceView() === 'history'" [attr.aria-current]="activePriceView() === 'history' ? 'page' : null"
+                    [disabled]="isBusy()" (click)="showPriceView('history')">Price history</button>
+                }
+              </nav>
+              @if (priceData(); as data) {
+                <span class="supplier-field-hint">Business date: {{ data.businessDate | date:'dd MMM yyyy' }} ┬╖ {{ data.currencyCode }}</span>
+              }
+            </div>
+
+            @if (activePriceView() === 'history') {
+              <form class="warehouse-directory-toolbar supplier-history-filters" novalidate role="search" aria-label="Filter price history"
+                (submit)="$event.preventDefault(); searchPriceHistory()">
+                <div class="category-filter-fields supplier-history-filter-fields">
+                  <div class="form-field"><label for="history-from">Effective from</label>
+                    <input #fromDate id="history-from" type="date" [value]="historyFrom()" (input)="historyFrom.set(fromDate.value)" /></div>
+                  <div class="form-field"><label for="history-to">Effective to</label>
+                    <input #toDate id="history-to" type="date" [value]="historyTo()" (input)="historyTo.set(toDate.value)" /></div>
+                  <div class="form-field"><label for="history-minimum">Minimum quantity</label>
+                    <input #historyQty id="history-minimum" type="number" min="0.0001" step="0.0001"
+                      [value]="historyMinimumQuantity() ?? ''" (input)="historyMinimumQuantity.set(historyQty.value === '' ? null : historyQty.valueAsNumber)" placeholder="Any quantity" /></div>
+                  <div class="form-field"><label for="history-currency">Currency</label>
+                    <input #historyCurrencyInput id="history-currency" type="text" maxlength="3"
+                      [value]="historyCurrency()" (input)="historyCurrency.set(historyCurrencyInput.value)" placeholder="All currencies" /></div>
+                  <div class="warehouse-directory-actions">
+                    <button type="submit" class="button button-primary" [disabled]="isBusy() || isLoadingPrices()">Search</button>
+                    <button type="button" class="button button-secondary" [disabled]="isBusy()" (click)="clearPriceHistoryFilters()">Clear</button>
+                  </div>
+                </div>
+              </form>
+            }
+
+            <div class="warehouse-directory-body">
+              @if (isLoadingPrices()) {
+                <div class="company-empty-state" role="status"><span class="button-spinner" aria-hidden="true"></span><p>Loading purchase prices...</p></div>
+              } @else if (pricesError()) {
+                <div class="state-card" role="status"><span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+                  <div><h2>Unable to load purchase prices</h2><button type="button" class="button button-secondary supplier-retry" (click)="loadPrices()">Retry</button></div>
+                </div>
+              } @else if (!prices().length) {
+                <div class="company-empty-state">
+                  <span class="material-symbols-rounded" aria-hidden="true">{{ activePriceView() === 'history' ? 'history' : 'sell' }}</span>
+                  <strong>{{ activePriceView() === 'history' ? 'No matching price history' : activePriceView() === 'scheduled' ? 'No scheduled prices' : 'No current purchase prices' }}</strong>
+                  @if (activePriceView() !== 'history' && canAddPrice()) {
+                    <button type="button" class="button button-primary" [disabled]="isBusy()" (click)="openPriceEditor()">Set purchase price</button>
+                  }
+                </div>
+              } @else {
+                <div class="warehouse-table-scroll">
+                  <table class="warehouse-directory-table supplier-price-table">
+                    <thead><tr>
+                      <th scope="col">Minimum quantity</th><th scope="col">Price per purchase unit</th><th scope="col">Price per base unit</th>
+                      <th scope="col">Effective from</th>
+                      @if (activePriceView() === 'history') {
+                        <th scope="col">Recorded by / on</th><th scope="col">Reason</th>
+                      } @else if (canUpdatePrices()) { <th scope="col">Action</th> }
+                    </tr></thead>
+                    <tbody>
+                      @for (price of prices(); track price.id) {
+                        <tr>
+                          <td>{{ price.minimumQuantity | number:'1.0-4' }} {{ item.purchaseUnitOfMeasureSymbol }}</td>
+                          <td>
+                            @if (price.isWithdrawn) { <span class="status-badge status-inactive">Withdrawn</span> }
+                            @else { <strong>{{ price.currencyCode }} {{ price.purchasePrice | number:'1.2-4' }}</strong> }
+                          </td>
+                          <td>{{ price.pricePerBaseUnit === null ? 'ΓÇö' : price.currencyCode + ' ' + (price.pricePerBaseUnit | number:'1.2-4') }}</td>
+                          <td>{{ price.effectiveFrom | date:'dd MMM yyyy' }}</td>
+                          @if (activePriceView() === 'history') {
+                            <td>{{ price.createdByName || 'ΓÇö' }}<small class="supplier-cell-secondary">{{ price.createdAtUtc | date:'dd MMM yyyy, h:mm a' }}</small></td>
+                            <td>{{ price.reason || 'ΓÇö' }}</td>
+                          } @else if (canUpdatePrices()) {
+                            <td><div class="supplier-price-row-actions">
+                              <button type="button" class="button button-secondary category-row-action" [disabled]="!canAddPrice() || isBusy()"
+                                (click)="openPriceEditor(price)">{{ price.isWithdrawn ? 'Set price' : 'Update' }}</button>
+                              @if (!price.isWithdrawn) {
+                                <button type="button" class="button button-secondary category-row-action" [disabled]="isBusy()" (click)="openPriceEditor(price, true)">Withdraw</button>
+                              }
+                            </div></td>
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              <div class="warehouse-directory-pagination">
+                <div class="warehouse-directory-count" aria-live="polite">{{ priceTotalCount() | number:'1.0-0' }} {{ priceTotalCount() === 1 ? 'record' : 'records' }}</div>
+                <div class="warehouse-directory-page-controls">
+                  <label for="price-page-size">Rows per page</label>
+                  <select #pricePageSelect id="price-page-size" [value]="pricePageSize()" (change)="changePricePageSize(+pricePageSelect.value)">
+                    <option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option>
+                  </select>
+                  <span>Page {{ pricePageNumber() }} of {{ priceTotalPages() || 1 }}</span>
+                  <button type="button" class="button button-secondary" [disabled]="!hasPreviousPricePage() || isLoadingPrices() || isBusy()" (click)="changePricePage(pricePageNumber() - 1)">Previous</button>
+                  <button type="button" class="button button-secondary" [disabled]="!hasNextPricePage() || isLoadingPrices() || isBusy()" (click)="changePricePage(pricePageNumber() + 1)">Next</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        }
+      }
+    }
+
+    <!-- Supplier Price Comparison -->
+    @if (activeView() === 'compare' && canViewPrices()) {
+      <section class="form-card company-directory" aria-labelledby="comparison-heading">
+        <div class="form-card-header">
+          <div><h2 id="comparison-heading">Compare supplier prices</h2><p>Compare estimated purchase totals for the quantity you need.</p></div>
+        </div>
+        <form class="warehouse-directory-toolbar" novalidate (submit)="$event.preventDefault(); searchComparison()">
+          <div class="category-filter-fields supplier-comparison-fields">
+            <div class="form-field">
+              <label for="compare-quantity">Required quantity ({{ comparisonSource()?.baseUnitOfMeasureSymbol || baseUnit()?.symbol || 'base units' }}) <span class="required">*</span></label>
+              <input #compareQuantity id="compare-quantity" type="number" min="0.0001" step="0.0001"
+                [value]="requestedBaseQuantity() ?? ''" (input)="requestedBaseQuantity.set(compareQuantity.value === '' ? null : compareQuantity.valueAsNumber); clearComparisonResult()" />
+            </div>
+            <div class="form-field">
+              <label for="compare-rounding">Purchase quantity</label>
+              <select #rounding id="compare-rounding" [value]="roundToWholePurchaseUnits() ? 'whole' : 'fractional'"
+                (change)="roundToWholePurchaseUnits.set(rounding.value === 'whole'); clearComparisonResult()">
+                <option value="whole">Whole purchase packs</option><option value="fractional">Allow partial packs</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="compare-sort">Sort by</label>
+              <select #compareSort id="compare-sort" [value]="comparisonSortBy()"
+                (change)="comparisonSortBy.set(compareSort.value === 'unitprice' ? 'unitprice' : compareSort.value === 'leadtime' ? 'leadtime' : compareSort.value === 'supplier' ? 'supplier' : compareSort.value === 'quantity' ? 'quantity' : compareSort.value === 'preferred' ? 'preferred' : 'total'); clearComparisonResult()">
+                <option value="total">Estimated total</option><option value="unitprice">Price per base unit</option>
+                <option value="leadtime">Lead time</option><option value="supplier">Supplier name</option>
+                <option value="quantity">Supplied quantity</option><option value="preferred">Preferred supplier</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="compare-sort-dir">Direction</label>
+              <select #compareOrder id="compare-sort-dir" [value]="comparisonSortDirection()"
+                (change)="comparisonSortDirection.set(compareOrder.value === 'desc' ? 'desc' : 'asc'); clearComparisonResult()">
+                <option value="asc">Ascending</option><option value="desc">Descending</option>
+              </select>
+            </div>
+            <button type="submit" class="button button-primary"
+              [disabled]="isBusy() || isLoadingComparison() || isLoadingVariantDetails() || (!comparisonSource() && (!selectedVariant() || !baseUnit()))">
+              <span class="material-symbols-rounded" aria-hidden="true">compare_arrows</span> Compare
+            </button>
+          </div>
+          <small class="supplier-field-hint">Quantities include applicable minimum orders and pack sizes. Estimated totals exclude taxes, freight and other charges.</small>
+        </form>
+        <div class="warehouse-directory-body">
+          @if (isLoadingComparison()) {
+            <div class="company-empty-state" role="status"><span class="button-spinner" aria-hidden="true"></span><p>Comparing supplier prices...</p></div>
+          } @else if (comparisonError()) {
+            <div class="state-card" role="status"><span class="material-symbols-rounded" aria-hidden="true">error_outline</span>
+              <div><h2>Unable to compare prices</h2><button type="button" class="button button-secondary supplier-retry" (click)="searchComparison()">Retry</button></div>
+            </div>
+          } @else if (comparisonResult(); as result) {
+            <div class="supplier-comparison-summary" aria-live="polite">
+              <span><strong>{{ result.eligibleMappingCount | number:'1.0-0' }}</strong> eligible purchase packs</span>
+              <span><strong>{{ result.unquotedMappingCount | number:'1.0-0' }}</strong> without an applicable price</span>
+              @if (result.quantityOutOfRangeCount) { <span><strong>{{ result.quantityOutOfRangeCount | number:'1.0-0' }}</strong> outside the quantity range</span> }
+              <span>Business date: {{ result.businessDate | date:'dd MMM yyyy' }} ┬╖ {{ result.currencyCode }}</span>
+            </div>
+            @if (!result.items.length) {
+              <div class="company-empty-state"><span class="material-symbols-rounded" aria-hidden="true">compare_arrows</span>
+                <strong>No applicable quotations</strong><p>Try a different quantity or check supplier product prices.</p>
+              </div>
+            } @else {
+              <div class="warehouse-table-scroll">
+                <table class="warehouse-directory-table supplier-comparison-table">
+                  <thead><tr>
+                    <th scope="col">Supplier</th><th scope="col">Purchase pack</th><th scope="col">Order quantity</th>
+                    <th scope="col">Price per purchase unit</th><th scope="col">Price per base unit</th>
+                    <th scope="col">Estimated total</th><th scope="col">Lead time</th><th scope="col">Action</th>
+                  </tr></thead>
+                  <tbody>
+                    @for (quote of result.items; track quote.supplierProductId) {
+                      <tr>
+                        <td><strong>{{ quote.supplierName }}</strong><small class="supplier-cell-secondary">{{ quote.supplierCode }}</small>
+                          @if (quote.isPreferred) { <span class="supplier-preferred-label"><span class="material-symbols-rounded" aria-hidden="true">star</span> Preferred</span> }
+                        </td>
+                        <td>1 {{ quote.purchaseUnitOfMeasureName }}<small class="supplier-cell-secondary">{{ quote.conversionFactor | number:'1.0-4' }} {{ quote.baseUnitOfMeasureSymbol }}</small></td>
+                        <td><strong>{{ quote.purchaseQuantity | number:'1.0-4' }} {{ quote.purchaseUnitOfMeasureSymbol }}</strong>
+                          <small class="supplier-cell-secondary">{{ quote.suppliedBaseQuantity | number:'1.0-4' }} {{ quote.baseUnitOfMeasureSymbol }} supplied</small>
+                          @if (quote.excessBaseQuantity > 0) { <small class="supplier-cell-secondary">{{ quote.excessBaseQuantity | number:'1.0-4' }} {{ quote.baseUnitOfMeasureSymbol }} extra</small> }
+                          <small class="supplier-cell-secondary">Minimum {{ quote.minimumOrderQuantity | number:'1.0-4' }} {{ quote.purchaseUnitOfMeasureSymbol }}</small>
+                        </td>
+                        <td>{{ quote.currencyCode }} {{ quote.purchasePrice | number:'1.2-4' }}
+                          <small class="supplier-cell-secondary">Tier: {{ quote.minimumPriceQuantity | number:'1.0-4' }}+ {{ quote.purchaseUnitOfMeasureSymbol }}</small>
+                        </td>
+                        <td>{{ quote.currencyCode }} {{ quote.pricePerBaseUnit | number:'1.2-4' }}</td>
+                        <td class="supplier-comparison-total"><strong>{{ quote.currencyCode }} {{ quote.estimatedTotal | number:'1.2-4' }}</strong></td>
+                        <td>{{ quote.leadTimeDays === null ? 'ΓÇö' : quote.leadTimeDays + ' days' }}</td>
+                        <td><button type="button" class="button button-secondary category-row-action" [disabled]="isBusy()" (click)="openSupplierProduct(quote.supplierProductId)">View details</button></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+            <div class="warehouse-directory-pagination">
+              <div class="warehouse-directory-count">{{ result.totalCount | number:'1.0-0' }} {{ result.totalCount === 1 ? 'quotation' : 'quotations' }}</div>
+              <div class="warehouse-directory-page-controls">
+                <label for="comparison-page-size">Rows per page</label>
+                <select #comparisonPageSelect id="comparison-page-size" [value]="comparisonPageSize()" (change)="changeComparisonPageSize(+comparisonPageSelect.value)">
+                  <option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option>
+                </select>
+                <span>Page {{ comparisonPageNumber() }} of {{ result.totalPages || 1 }}</span>
+                <button type="button" class="button button-secondary" [disabled]="!hasPreviousComparisonPage() || isLoadingComparison() || isBusy()" (click)="changeComparisonPage(comparisonPageNumber() - 1)">Previous</button>
+                <button type="button" class="button button-secondary" [disabled]="!hasNextComparisonPage() || isLoadingComparison() || isBusy()" (click)="changeComparisonPage(comparisonPageNumber() + 1)">Next</button>
+              </div>
+            </div>
+          } @else {
+            <div class="company-empty-state"><span class="material-symbols-rounded" aria-hidden="true">compare_arrows</span>
+              <strong>Compare supplier quotations</strong><p>Select a product, enter the required quantity and select Compare.</p>
+            </div>
+          }
+        </div>
+      </section>
+    }
+  }
+
+  <!-- Confirmation Dialog -->
+  <dialog #actionDialog class="supplier-confirmation-dialog" aria-labelledby="supplier-action-title"
+    aria-describedby="supplier-action-description" (cancel)="onActionDialogCancel($event)">
+    @if (pendingAction(); as action) {
+      <header class="supplier-confirmation-header">
+        <span class="supplier-confirmation-icon material-symbols-rounded" aria-hidden="true">{{ action.action === 'preferred' || action.action === 'clear-preferred' ? 'star' : action.action === 'activate' ? 'check_circle' : 'block' }}</span>
+        <h2 id="supplier-action-title">{{ actionLabel(action.action) }}</h2>
+      </header>
+      <div class="supplier-confirmation-body">
+        <p id="supplier-action-description"><strong>{{ action.item.productName }}</strong> from <strong>{{ action.item.supplierName }}</strong></p>
+        @switch (action.action) {
+          @case ('activate') { <p>Make this supplier product active. Purchasing still requires an approved supplier and available product and units.</p> }
+          @case ('deactivate') { <p>This product mapping will be unavailable for new purchases. Existing prices and history will be retained, and its preferred status will be removed.</p> }
+          @case ('preferred') {
+            @if (action.previousPreferred; as previous) {
+              <p>Replace the current preferred purchase pack from <strong>{{ previous.supplierName }}</strong> ({{ previous.purchaseUnitOfMeasureName }}) with this one?</p>
+            } @else { <p>Mark this purchase pack as the preferred supplier option for the selected product variant.</p> }
+          }
+          @case ('clear-preferred') { <p>Remove the preferred status without deactivating the supplier product.</p> }
+        }
+      </div>
+      <footer class="supplier-confirmation-actions">
+        <button type="button" class="button button-secondary" autofocus [disabled]="isSaving()" (click)="cancelAction()">Cancel</button>
+        <button type="button" class="button button-primary" [class.supplier-button-danger]="action.action === 'deactivate'"
+          [disabled]="isSaving()" (click)="confirmAction()">
+          @if (isSaving()) { <span class="button-spinner" aria-hidden="true"></span> }
+          {{ action.action === 'activate' ? 'Activate' : action.action === 'deactivate' ? 'Deactivate' : action.action === 'preferred' ? 'Set preferred' : 'Remove preference' }}
+        </button>
+      </footer>
+    }
+  </dialog>
+
+  <!-- Purchase Price Dialog -->
+  <dialog #priceDialog class="supplier-confirmation-dialog supplier-price-dialog" aria-labelledby="supplier-price-dialog-title"
+    (cancel)="onPriceDialogCancel($event)">
+    @if (priceEditor(); as editor) {
+      <header class="supplier-confirmation-header">
+        <span class="supplier-confirmation-icon material-symbols-rounded" aria-hidden="true">{{ editor.withdraw ? 'block' : 'sell' }}</span>
+        <h2 id="supplier-price-dialog-title">{{ editor.withdraw ? 'Withdraw purchase price' : 'Set purchase price' }}</h2>
+      </header>
+      <form [formGroup]="priceForm" (ngSubmit)="savePrice()">
+        <div class="supplier-confirmation-body">
+          <p><strong>{{ selectedSupplierProduct()?.productName }}</strong> ┬╖ {{ selectedSupplierProduct()?.supplierName }}</p>
+          <p>{{ editor.withdraw ? 'The selected price tier will stop applying on the effective date. Its history will be retained.' : 'Set the price for one purchase unit. The price is active from the effective date and applies to the selected quantity tier.' }}</p>
+          <fieldset class="supplier-form-fields" [disabled]="isSaving()">
+            <div class="form-grid supplier-price-form-grid">
+              @if (!editor.withdraw) {
+                <div class="form-field">
+                  <label for="price-editor-amount">Purchase price ({{ editor.currencyCode }}) <span class="required">*</span></label>
+                  <input id="price-editor-amount" type="number" min="0" step="0.0001" formControlName="purchasePrice" placeholder="0.00" />
+                  <small class="supplier-field-hint">Per {{ selectedSupplierProduct()?.purchaseUnitOfMeasureName }}</small>
+                </div>
+              }
+              <div class="form-field">
+                <label for="price-editor-quantity">Minimum quantity <span class="required">*</span></label>
+                <input id="price-editor-quantity" type="number" min="0.0001" step="0.0001" formControlName="minimumQuantity" [readonly]="editor.withdraw" />
+                <small class="supplier-field-hint">In {{ selectedSupplierProduct()?.purchaseUnitOfMeasureSymbol }}</small>
+              </div>
+              <div class="form-field">
+                <label for="price-editor-date">Effective from <span class="required">*</span></label>
+                <input id="price-editor-date" type="date" [min]="editor.businessDate" formControlName="effectiveFrom" />
+              </div>
+              <div class="form-field supplier-field-wide">
+                <label for="price-editor-reason">Reason @if (editor.withdraw) { <span class="required">*</span> } @else { <span class="supplier-field-hint">(optional)</span> }</label>
+                <textarea id="price-editor-reason" maxlength="500" rows="3" formControlName="reason" placeholder="Enter the reason for this price change"></textarea>
+              </div>
+            </div>
+          </fieldset>
+        </div>
+        <footer class="supplier-confirmation-actions">
+          <button type="button" class="button button-secondary" [disabled]="isSaving()" (click)="cancelPriceEditor()">Cancel</button>
+          <button type="submit" class="button button-primary" [class.supplier-button-danger]="editor.withdraw" [disabled]="isSaving()">
+            @if (isSaving()) { <span class="button-spinner" aria-hidden="true"></span> }
+            {{ editor.withdraw ? 'Withdraw price' : 'Save price' }}
+          </button>
+        </footer>
+      </form>
+    }
+  </dialog>
+</section>

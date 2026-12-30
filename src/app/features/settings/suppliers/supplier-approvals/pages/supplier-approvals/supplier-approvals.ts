@@ -12,9 +12,10 @@ import {
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize, Observable, Subscription } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { SupplierApprovalStatus } from '../../../supplier-directory/models/supplier.model';
 import {
@@ -77,6 +78,11 @@ export class SupplierApprovals {
   private readonly permissionService = inject(EffectivePermissionService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly routeQuery = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap
+  });
 
   // =========================================================
   // Workspace and Permissions
@@ -237,6 +243,11 @@ export class SupplierApprovals {
       const permissionSignature = this.permissionSignature();
       const canView = this.canView();
       const canViewGroups = this.canViewGroups();
+      const query = this.routeQuery();
+      const supplierParam = query.get('supplierId');
+      const companyParam = query.get('companyId');
+      const requestedSupplierId = supplierParam === null ? null : Number(supplierParam);
+      const requestedCompanyId = companyParam === null ? null : Number(companyParam);
 
       untracked(() => {
         this.resetWorkspace();
@@ -245,7 +256,22 @@ export class SupplierApprovals {
             permissionStatus !== 'ready' || !this.isValidId(companyId)) return;
 
         this.requestScope.set({ companyId, sessionGeneration, permissionSignature });
-        this.loadApprovals();
+
+        // A link from Supplier Directory targets one supplier, not the pending queue.
+        if (supplierParam !== null &&
+            this.isValidId(requestedSupplierId) &&
+            requestedCompanyId === companyId) {
+          this.openSupplier(requestedSupplierId);
+        } else {
+          if (supplierParam !== null || companyParam !== null) {
+            this.notificationService.warning(
+              'This approval link is invalid or belongs to another company.',
+              { title: 'Supplier approval unavailable' }
+            );
+          }
+
+          this.loadApprovals();
+        }
 
         if (canViewGroups) this.loadGroupOptions();
       });
@@ -272,6 +298,19 @@ export class SupplierApprovals {
 
   showDirectory(): void {
     if (this.isChangingStatus() || this.pendingAction()) return;
+
+    const query = this.routeQuery();
+
+    if (query.has('supplierId') || query.has('companyId')) {
+      // Remove the direct selection so refresh does not reopen the supplier.
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { supplierId: null, companyId: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      });
+      return;
+    }
 
     this.cancelRequest(this.detailsRequest);
     this.cancelRequest(this.historyRequest);

@@ -1,4 +1,3 @@
-
 import { inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 
@@ -18,7 +17,7 @@ import {
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/services/auth.service';
 import { WorkspaceContextService } from '../workspace/services/workspace-context.service';
-import { getRoutePermission } from './permission-registry';
+import { getRoutePermission, PermissionCodes } from './permission-registry';
 
 interface EffectivePermissionsResponse {
   companyId: number;
@@ -39,9 +38,11 @@ export const permissionGuard: CanActivateFn = (
   const workspace =
     inject(WorkspaceContextService);
 
-  if (!auth.isAuthenticated()) {
+  if (!auth.hasSessionIdentity()) {
     return router.createUrlTree(['/login']);
   }
+
+  const sessionGeneration = auth.getSessionGeneration();
 
   const path =
     state.url.split(/[?#]/, 1)[0]
@@ -139,6 +140,7 @@ export const permissionGuard: CanActivateFn = (
 
         if (
           !auth.isAuthenticated() ||
+          auth.getSessionGeneration() !== sessionGeneration ||
           !workspace.isInitialized() ||
           workspace.companyId() !== companyId ||
           (
@@ -171,12 +173,19 @@ export const permissionGuard: CanActivateFn = (
           return true;
         }
 
-        return (
-          requirement !== null &&
-          response.permissionCodes.includes(
-            requirement.code
-          )
-        );
+        if (
+          requirement === null ||
+          !response.permissionCodes.includes(requirement.code)
+        ) {
+          return false;
+        }
+
+        // The assignment directory requires both role and user viewing access.
+        if (path === '/settings/users-access-control/role-assignments') {
+          return response.permissionCodes.includes(PermissionCodes.users.view);
+        }
+
+        return true;
 
       }),
 

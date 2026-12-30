@@ -83,122 +83,113 @@
     <div class="divider"></div>
 
 
-    <div class="user-menu-wrapper">
-
+    <div class="user-menu-wrapper" #userMenuWrapper (focusout)="onMenuFocusOut($event)">
       <button
+        #userMenuTrigger
         class="user-menu"
+        [class.user-menu--open]="isUserMenuOpen()"
         type="button"
-        aria-haspopup="true"
-        aria-controls="user-account-menu"
+        [attr.aria-label]="'Account menu for ' + (currentUser?.fullName || 'User')"
+        [attr.aria-controls]="isUserMenuOpen() ? 'user-account-menu' : null"
         [attr.aria-expanded]="isUserMenuOpen()"
+        [disabled]="isSigningOut()"
         (click)="toggleUserMenu()"
       >
-
-        <div class="user-avatar">
-          {{ userInitials }}
-        </div>
+        <div class="user-avatar" aria-hidden="true">{{ userInitials }}</div>
 
         <div class="user-details">
-
-          <strong>
-            {{ currentUser?.fullName || 'User' }}
-          </strong>
-
-          <span>
-            {{ primaryRole }}
-          </span>
-
+          <strong>{{ currentUser?.fullName || 'User' }}</strong>
+          <span [attr.title]="workspaceRoleDetails">{{ workspaceRoleCaption }}</span>
         </div>
 
         <span
           class="material-symbols-rounded dropdown-icon"
           [class.dropdown-icon--open]="isUserMenuOpen()"
           aria-hidden="true"
-        >
-          keyboard_arrow_down
-        </span>
-
+        >keyboard_arrow_down</span>
       </button>
 
-
       @if (isUserMenuOpen()) {
-
-        <div
-          id="user-account-menu"
-          class="user-dropdown"
-        >
+        <section id="user-account-menu" class="user-dropdown" aria-label="Account details and actions">
 
           <div class="user-dropdown__profile">
-
-            <div class="user-dropdown__avatar">
-              {{ userInitials }}
-            </div>
-
+            <div class="user-dropdown__avatar" aria-hidden="true">{{ userInitials }}</div>
             <div class="user-dropdown__identity">
-
-              <strong>
-                {{ currentUser?.fullName || 'User' }}
-              </strong>
-
-              <span>
-                {{ currentUser?.email || '' }}
-              </span>
-
-              <div class="user-dropdown__role">
-                {{ primaryRole }}
-              </div>
-
+              <strong>{{ currentUser?.fullName || 'User' }}</strong>
+              @if (currentUser?.email) {
+                <span>{{ currentUser?.email }}</span>
+              }
             </div>
-
           </div>
 
+          <div class="user-dropdown__workspace">
+            <div class="user-dropdown__workspace-heading">
+              <span class="material-symbols-rounded user-dropdown__workspace-icon" aria-hidden="true">
+                {{ isPlatformWorkspace ? 'admin_panel_settings' : 'business' }}
+              </span>
+              <div class="user-dropdown__workspace-copy">
+                <span class="user-dropdown__label">{{ workspaceCaption }}</span>
+                <strong>{{ workspaceName }}</strong>
+              </div>
+            </div>
+
+            <div class="user-dropdown__role-list">
+              @if (isPlatformWorkspace) {
+                <span class="user-dropdown__role">{{ accountRoles }}</span>
+              } @else {
+                @for (role of (workspaceRoleNames ?? []); track role) {
+                  <span class="user-dropdown__role">{{ role }}</span>
+                } @empty {
+                  <span class="user-dropdown__role-state">{{ workspaceRoleDetails }}</span>
+                }
+              }
+            </div>
+          </div>
+
+          @if (!isPlatformWorkspace) {
+            <div class="user-dropdown__account-role">
+              <span>Account roles</span>
+              <strong>{{ accountRoles }}</strong>
+            </div>
+          }
 
           <div class="user-dropdown__divider"></div>
 
+          <!-- These account pages are not yet present in the application routes. -->
+          <div class="user-dropdown__actions">
+            <button type="button" class="user-dropdown__item" disabled>
+              <span class="material-symbols-rounded" aria-hidden="true">person</span>
+              <span class="user-dropdown__item-label">My Profile</span>
+              <span class="user-dropdown__item-status">Coming soon</span>
+            </button>
+            <button type="button" class="user-dropdown__item" disabled>
+              <span class="material-symbols-rounded" aria-hidden="true">manage_accounts</span>
+              <span class="user-dropdown__item-label">Account Settings</span>
+              <span class="user-dropdown__item-status">Coming soon</span>
+            </button>
+          </div>
 
-          <button
-            type="button"
-            class="user-dropdown__item"
-          >
-            <span class="material-symbols-rounded">
-              person
-            </span>
-
-            <span>My Profile</span>
-          </button>
-
-
-          <button
-            type="button"
-            class="user-dropdown__item"
-          >
-            <span class="material-symbols-rounded">
-              manage_accounts
-            </span>
-
-            <span>Account Settings</span>
-          </button>
-
-
-          <div class="user-dropdown__divider"></div>
-
-
-          <button
-            type="button"
-            class="user-dropdown__item user-dropdown__item--danger"
-            (click)="logout()"
-          >
-            <span class="material-symbols-rounded">
-              logout
-            </span>
-
-            <span>Sign Out</span>
-          </button>
-
-        </div>
-
+          <div class="user-dropdown__footer">
+            <button
+              type="button"
+              class="user-dropdown__signout"
+              [disabled]="isSigningOut()"
+              [attr.aria-busy]="isSigningOut()"
+              (click)="logout()"
+            >
+              <span class="user-dropdown__signout-icon">
+                <span class="material-symbols-rounded" aria-hidden="true">logout</span>
+              </span>
+              <span class="user-dropdown__signout-label">
+                {{ isSigningOut() ? 'Signing out…' : 'Sign Out' }}
+              </span>
+              @if (isSigningOut()) {
+                <span class="user-dropdown__spinner" aria-hidden="true"></span>
+              }
+            </button>
+          </div>
+        </section>
       }
-
     </div>
 
   </div>

@@ -1,4 +1,3 @@
-
 import {
   HttpClient,
   HttpErrorResponse
@@ -17,16 +16,23 @@ import {
   finalize,
   shareReplay,
   tap,
-  throwError
+  throwError,
+  timeout
 } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 
 import { WorkspaceContextService } from '../../workspace/services/workspace-context.service';
+import { NotificationService } from '../../notifications/notification.service';
 
 import { AuthUser } from '../models/auth-user.model';
 import { LoginRequest } from '../models/login-request.model';
 import { LoginResponse } from '../models/login-response.model';
+import {
+  ForgotPasswordRequest,
+  ResetPasswordRequest,
+  PasswordRecoveryResponse
+} from '../models/password-recovery.model';
 import { TokenService } from './token.service';
 
 @Injectable({
@@ -46,8 +52,10 @@ export class AuthService {
   private readonly workspaceContext =
     inject(WorkspaceContextService);
 
+  private readonly notifications = inject(NotificationService);
+
   private readonly authApiUrl =
-    `${environment.apiBaseUrl}/auth`;
+    `${environment.apiBaseUrl.replace(/\/+$/, '')}/auth`;
 
   // =========================================================
   // Authentication Lifecycle State
@@ -146,6 +154,8 @@ export class AuthService {
           }
         )
         .pipe(
+          // Do not accept authentication state after a timed-out login.
+          timeout({ first: 20_000 }),
           tap(response => {
 
             this.assertCurrentGeneration(
@@ -175,6 +185,28 @@ export class AuthService {
   }
 
   // =========================================================
+  // Password Recovery
+  // =========================================================
+
+  requestPasswordReset(
+    request: ForgotPasswordRequest
+  ): Observable<PasswordRecoveryResponse> {
+    return this.http.post<PasswordRecoveryResponse>(
+      `${this.authApiUrl}/forgot-password`,
+      request
+    ).pipe(timeout({ first: 20_000 }));
+  }
+
+  resetPassword(
+    request: ResetPasswordRequest
+  ): Observable<PasswordRecoveryResponse> {
+    return this.http.post<PasswordRecoveryResponse>(
+      `${this.authApiUrl}/reset-password`,
+      request
+    ).pipe(timeout({ first: 20_000 }));
+  }
+
+  // =========================================================
   // Centralized Refresh Token Coordination
   // =========================================================
 
@@ -200,6 +232,7 @@ export class AuthService {
           }
         )
         .pipe(
+          timeout({ first: 20_000 }),
 
           tap(response => {
 
@@ -217,10 +250,15 @@ export class AuthService {
               previousUserId &&
               previousUserId !== response.userId
             ) {
-              this.workspaceContext
-                .clearPersistedSelection();
-
-              this.workspaceContext.clear();
+              this.clearLocalSession();
+              this.notifications.warning(
+                'The signed-in account changed. Sign in again before continuing.',
+                { title: 'Session changed' }
+              );
+              throw new HttpErrorResponse({
+                status: 401,
+                statusText: 'Session identity changed'
+              });
             }
 
             this.storeAuthentication(response);
@@ -249,7 +287,14 @@ export class AuthService {
                 error.status === 401
               )
             ) {
+              const hadIdentity = this.tokenService.hasStoredUser();
               this.clearLocalSession();
+              if (hadIdentity) {
+                this.notifications.warning(
+                  'Your session has expired. Sign in again to continue.',
+                  { title: 'Session expired' }
+                );
+              }
             }
 
             return throwError(() => error);
@@ -345,6 +390,15 @@ export class AuthService {
 
   isAuthenticated(): boolean {
     return this.tokenService.isAuthenticated();
+  }
+
+  /**
+   * Local session identity only; the server must authorize every request.
+   * Token expiry is handled by the HTTP interceptor before sending a request.
+   */
+  hasSessionIdentity(): boolean {
+    this.sessionGenerationSignal();
+    return !!this.tokenService.getAccessToken() && this.tokenService.hasStoredUser();
   }
 
   getCurrentUser(): AuthUser | null {

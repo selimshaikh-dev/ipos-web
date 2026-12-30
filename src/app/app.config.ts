@@ -1,14 +1,10 @@
-
 import {
   ApplicationConfig,
   provideBrowserGlobalErrorListeners,
   provideZoneChangeDetection
 } from '@angular/core';
 
-import {
-  provideRouter,
-  withDebugTracing
-} from '@angular/router';
+import { provideRouter } from '@angular/router';
 
 import {
   provideHttpClient,
@@ -26,10 +22,7 @@ export const appConfig: ApplicationConfig = {
       eventCoalescing: true
     }),
 
-    provideRouter(
-      routes,
-      withDebugTracing()
-    ),
+    provideRouter(routes),
 
     provideHttpClient(
       withInterceptors([

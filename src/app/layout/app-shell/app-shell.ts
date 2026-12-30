@@ -1,4 +1,3 @@
-
 import {
   Component,
   DestroyRef,
@@ -28,10 +27,6 @@ import { Header } from '../header/header';
 import { Footer } from '../footer/footer';
 
 import {
-  NotificationContainer
-} from '../../shared/components/notification-container/notification-container';
-
-import {
   AuthService
 } from '../../core/auth/services/auth.service';
 
@@ -58,8 +53,7 @@ import type {
     RouterOutlet,
     Sidebar,
     Header,
-    Footer,
-    NotificationContainer
+    Footer
   ],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.scss'

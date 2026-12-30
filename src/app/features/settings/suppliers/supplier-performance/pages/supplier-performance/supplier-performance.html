@@ -1,0 +1,241 @@
+<section class="company-profile-page warehouse-management-page supplier-performance-page">
+  <header class="page-header">
+    <div class="page-heading">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Settings</span><span class="breadcrumb-separator">/</span>
+        <span>Suppliers</span><span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current" aria-current="page">Supplier Performance</span>
+      </nav>
+      <h1>Supplier Performance</h1>
+      <p>Review supplier purchasing activity, purchase pack coverage and configured lead times.</p>
+    </div>
+    @if (companyId() !== null && permissionStatus() === 'ready' && canView()) {
+      <div class="page-actions">
+        <button class="button button-secondary" type="button" [disabled]="loading()" (click)="refresh()">
+          <span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (companyId() === null) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">business</span>
+      <div><h2>Company selection required</h2><p>Select a company to view supplier performance.</p></div>
+    </div>
+  } @else if (permissionStatus() === 'error') {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">lock_reset</span>
+      <div><h2>Company access unavailable</h2><p>Reload the page to check your access.</p></div>
+    </div>
+  } @else if (permissionStatus() !== 'ready') {
+    <div class="state-card" role="status">Checking company access...</div>
+  } @else if (!canView()) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+      <div><h2>Access restricted</h2><p>You do not have permission to view supplier performance.</p></div>
+    </div>
+  } @else {
+    <article class="form-card report-card">
+      <header class="form-card-header">
+        <div>
+          <h2>Performance overview</h2>
+          <p>Company-wide supplier activity and purchasing readiness</p>
+        </div>
+        @if (businessDate()) {
+          <span class="report-caption">Business date: {{businessDate() | date:'dd MMM yyyy'}}</span>
+        }
+      </header>
+      <form class="form-card-body report-filters" [formGroup]="filters" (ngSubmit)="applyFilters()" novalidate>
+        <div class="form-field search-field">
+          <label for="performance-search">Supplier name or code</label>
+          <input id="performance-search" formControlName="search" placeholder="Search by supplier name or code" maxlength="150">
+        </div>
+        <div class="form-field">
+          <label for="performance-from">Date from <span class="required">*</span></label>
+          <input id="performance-from" type="date" formControlName="dateFrom" [max]="businessDate()" min="0001-01-02" required>
+        </div>
+        <div class="form-field">
+          <label for="performance-to">Date to <span class="required">*</span></label>
+          <input id="performance-to" type="date" formControlName="dateTo" [max]="businessDate()" min="0001-01-02" required>
+        </div>
+        <div class="form-field">
+          <label for="performance-currency">Currency</label>
+          <select id="performance-currency" formControlName="currencyCode">
+            @for (currency of currencies(); track currency) {
+              <option [value]="currency">{{currency}}</option>
+            }
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="performance-type">Supplier status</label>
+          <select id="performance-type" formControlName="supplierStatus">
+            <option value="all">All suppliers</option>
+            <option value="approved">Active and approved</option>
+            <option value="inactive">Inactive</option>
+            <option value="other">Active, not approved</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="performance-sort">Sort by</label>
+          <select id="performance-sort" formControlName="sortBy">
+            <option value="name">Supplier name</option>
+            <option value="invoiceamount">Invoice amount</option>
+            <option value="purchasepacks">Eligible purchase packs</option>
+            <option value="lastactivity">Last activity</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="performance-direction">Direction</label>
+          <select id="performance-direction" formControlName="sortDirection">
+            <option value="desc">Descending</option>
+            <option value="asc">Ascending</option>
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button class="button button-primary" type="submit" [disabled]="loading() || !businessDate()">
+            <span class="material-symbols-rounded" aria-hidden="true">filter_alt</span> Apply filters
+          </button>
+          <button class="button button-secondary" type="button" [disabled]="loading()" (click)="clearFilters()">Clear</button>
+        </div>
+      </form>
+
+      @if (report(); as data) {
+        <div class="performance-summary">
+          <div class="summary-section-heading">Supplier coverage</div>
+          <div class="balance-summary">
+            <div class="summary-item">
+              <div class="summary-icon"><span class="material-symbols-rounded" aria-hidden="true">groups</span></div>
+              <div><span>Total suppliers</span><strong>{{data.totalSuppliers | number}}</strong></div>
+            </div>
+            <div class="summary-item approved-summary">
+              <div class="summary-icon"><span class="material-symbols-rounded" aria-hidden="true">verified</span></div>
+              <div><span>Active and approved</span><strong>{{data.approvedActiveSuppliers | number}}</strong></div>
+            </div>
+            <div class="summary-item">
+              <div class="summary-icon"><span class="material-symbols-rounded" aria-hidden="true">receipt_long</span></div>
+              <div><span>Suppliers with activity</span><strong>{{data.suppliersWithActivity | number}}</strong></div>
+            </div>
+            <div class="summary-item">
+              <div class="summary-icon"><span class="material-symbols-rounded" aria-hidden="true">inventory_2</span></div>
+              <div><span>Eligible purchase packs</span><strong>{{data.eligiblePurchasePacks | number}}</strong></div>
+            </div>
+          </div>
+          <div class="summary-section-heading activity-heading">
+            <span>Posted purchasing activity</span>
+            <span class="report-caption">{{data.dateFrom | date:'dd MMM yyyy'}} – {{data.dateTo | date:'dd MMM yyyy'}}</span>
+          </div>
+          <div class="balance-summary activity-summary">
+            <div class="summary-item">
+              <div class="summary-icon"><span class="material-symbols-rounded" aria-hidden="true">receipt_long</span></div>
+              <div><span>Purchase invoices</span><strong>{{data.currencyCode}} {{data.invoiceAmount | number:'1.2-4'}}</strong><span class="document-count">{{data.invoiceCount | number}} posted invoices</span></div>
+            </div>
+            <div class="summary-item">
+              <div class="summary-icon return-icon"><span class="material-symbols-rounded" aria-hidden="true">assignment_return</span></div>
+              <div><span>Purchase returns</span><strong>{{data.currencyCode}} {{data.returnAmount | number:'1.2-4'}}</strong><span class="document-count">{{data.returnCount | number}} posted returns</span></div>
+            </div>
+            <div class="summary-item approved-summary">
+              <div class="summary-icon"><span class="material-symbols-rounded" aria-hidden="true">payments</span></div>
+              <div><span>Supplier payments</span><strong>{{data.currencyCode}} {{data.paymentAmount | number:'1.2-4'}}</strong><span class="document-count">{{data.paymentCount | number}} posted payments</span></div>
+            </div>
+          </div>
+          <p class="report-note">Supplier status and purchase pack counts reflect current setup. Activity uses the selected period and currency and excludes documents reversed on or before the end date.</p>
+        </div>
+      }
+    </article>
+
+    <article class="form-card company-directory" [attr.aria-busy]="loading()">
+      <header class="form-card-header">
+        <div><h2>Supplier performance</h2><p>Configured lead times are purchasing terms, not measured delivery times.</p></div>
+        @if (report(); as data) {
+          <span class="report-caption">{{data.dateFrom | date:'dd MMM yyyy'}} – {{data.dateTo | date:'dd MMM yyyy'}} · {{data.currencyCode}}</span>
+        }
+      </header>
+      @if (loading()) {
+        <div class="supplier-skeleton" role="status">
+            <span class="supplier-visually-hidden">Loading supplier performance...</span>
+            @for (row of [1, 2, 3, 4]; track row) {
+              <div class="supplier-skeleton-row supplier-skeleton-row--6" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            }
+          </div>
+      } @else if (loadFailed()) {
+        <div class="company-empty-state">
+          <span class="material-symbols-rounded" aria-hidden="true">sync_problem</span>
+          <strong>Unable to load report</strong>
+          <button class="button button-secondary" type="button" (click)="refresh()">Retry</button>
+        </div>
+      } @else if (report(); as data) {
+        @if (!data.items.length) {
+          <div class="company-empty-state">
+            <span class="material-symbols-rounded" aria-hidden="true">receipt_long</span>
+            <strong>{{data.totalCount ? 'No suppliers on this page' : 'No matching suppliers'}}</strong>
+            <p>{{data.totalCount ? 'Return to the previous page.' : 'Try a different supplier status or search.'}}</p>
+          </div>
+        } @else {
+          <div class="warehouse-table-scroll" role="region" aria-label="Supplier performance details" tabindex="0">
+            <table class="warehouse-directory-table performance-table">
+              <thead>
+                <tr>
+                  <th scope="col">Supplier</th>
+                  <th scope="col" class="amount-cell">Purchase packs</th>
+                  <th scope="col" class="amount-cell">Configured lead time</th>
+                  <th scope="col" class="amount-cell">Invoices ({{data.currencyCode}})</th>
+                  <th scope="col" class="amount-cell">Returns ({{data.currencyCode}})</th>
+                  <th scope="col" class="amount-cell">Payments ({{data.currencyCode}})</th>
+                  <th scope="col">Last activity</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of data.items; track item.supplierId) {
+                  <tr>
+                    <td>
+                      <strong>{{item.supplierName}}</strong>
+                      <div class="supplier-meta">
+                        <span>{{item.supplierCode}}</span>
+                        <span class="status-badge" [class.status-active]="supplierStatusClass(item) === 'status-active'" [class.status-inactive]="supplierStatusClass(item) === 'status-inactive'" [class.status-pending]="supplierStatusClass(item) === 'status-pending'" [class.status-neutral]="supplierStatusClass(item) === 'status-neutral'">{{supplierStatusLabel(item)}}</span>
+                      </div>
+                    </td>
+                    <td class="amount-cell">
+                      <strong>{{item.eligiblePurchasePacks | number}}</strong>
+                      <span class="table-detail">{{item.preferredPurchasePacks | number}} preferred</span>
+                    </td>
+                    <td class="amount-cell">
+                      @if (item.averageConfiguredLeadTimeDays !== null) {
+                        <strong>{{item.averageConfiguredLeadTimeDays | number:'1.0-2'}} days</strong>
+                        <span class="table-detail">{{item.leadTimeConfiguredPacks}} of {{item.eligiblePurchasePacks}} packs</span>
+                      } @else {
+                        <span class="table-detail">Not configured</span>
+                      }
+                    </td>
+                    <td class="amount-cell"><strong>{{item.invoiceAmount | number:'1.2-4'}}</strong><span class="table-detail">{{item.invoiceCount | number}} invoices</span></td>
+                    <td class="amount-cell"><strong>{{item.returnAmount | number:'1.2-4'}}</strong><span class="table-detail">{{item.returnCount | number}} returns</span></td>
+                    <td class="amount-cell"><strong>{{item.paymentAmount | number:'1.2-4'}}</strong><span class="table-detail">{{item.paymentCount | number}} payments</span></td>
+                    <td class="nowrap">
+                      @if (item.lastActivityDate) {
+                        {{item.lastActivityDate | date:'dd MMM yyyy'}}
+                      } @else {
+                        <span class="table-detail">No activity</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <footer class="warehouse-directory-pagination">
+          <span class="warehouse-directory-count">{{data.totalCount | number}} {{data.totalCount === 1 ? 'supplier' : 'suppliers'}}</span>
+          <div class="warehouse-directory-page-controls">
+            <label for="performance-page-size">Rows per page</label>
+            <select id="performance-page-size" #sizeInput [value]="pageSize()" (change)="changePageSize(sizeInput.value)">
+              <option value="20">20</option><option value="50">50</option><option value="100">100</option>
+            </select>
+            <span>Page {{data.pageNumber}} of {{data.totalPages || 1}}</span>
+            <button class="button button-secondary" type="button" [disabled]="data.pageNumber <= 1" (click)="previousPage()">Previous</button>
+            <button class="button button-secondary" type="button" [disabled]="data.pageNumber >= data.totalPages" (click)="changePage(data.pageNumber + 1)">Next</button>
+          </div>
+        </footer>
+      }
+    </article>
+  }
+</section>

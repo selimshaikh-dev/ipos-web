@@ -1,0 +1,240 @@
+<section class="company-profile-page warehouse-management-page supplier-ledger-page">
+  <header class="page-header">
+    <div class="page-heading">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Settings</span><span class="breadcrumb-separator">/</span>
+        <span>Suppliers</span><span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current" aria-current="page">Supplier Ledger</span>
+      </nav>
+      <h1>Supplier Ledger</h1>
+      <p>Review supplier balances, financial transactions and opening balance approvals.</p>
+    </div>
+    @if (companyId() !== null && permissionStatus() === 'ready' && canView() && activeView() !== 'create' && activeView() !== 'review') {
+      <div class="page-actions">
+        <button class="button button-secondary" type="button" [disabled]="busy()" (click)="refresh()">
+          <span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (companyId() === null) {
+    <div class="state-card" role="status"><span class="material-symbols-rounded" aria-hidden="true">business</span><div><h2>Company selection required</h2><p>Select a company to view its supplier ledger.</p></div></div>
+  } @else if (permissionStatus() === 'error') {
+    <div class="state-card" role="status"><span class="material-symbols-rounded" aria-hidden="true">lock_reset</span><div><h2>Company access unavailable</h2><p>Reload the page to check your access.</p></div></div>
+  } @else if (permissionStatus() !== 'ready') {
+    <div class="state-card" role="status">Checking company access...</div>
+  } @else if (!canView()) {
+    <div class="state-card" role="status"><span class="material-symbols-rounded" aria-hidden="true">lock</span><div><h2>Access restricted</h2><p>You do not have permission to view supplier ledgers.</p></div></div>
+  } @else {
+    <nav class="company-view-switch" aria-label="Supplier ledger views">
+      <button type="button" [class.is-active]="activeView() === 'directory'" [disabled]="saving() || activeView() === 'create' || activeView() === 'review'" (click)="showDirectory()">
+        <span class="material-symbols-rounded" aria-hidden="true">view_list</span> Directory
+      </button>
+      <button type="button" [class.is-active]="activeView() === 'details' || activeView() === 'create'" [disabled]="!selectedSupplier() || saving() || activeView() === 'create' || activeView() === 'review'" (click)="showDetails()">
+        <span class="material-symbols-rounded" aria-hidden="true">menu_book</span> Ledger Details
+      </button>
+      <button type="button" [class.is-active]="activeView() === 'opening-balances' || activeView() === 'review'" [disabled]="saving() || activeView() === 'create' || activeView() === 'review'" (click)="showOpeningBalances()">
+        <span class="material-symbols-rounded" aria-hidden="true">fact_check</span> Opening Balances
+      </button>
+    </nav>
+
+    @if (activeView() === 'directory') {
+      <article class="form-card company-directory" [attr.aria-busy]="loading()">
+        <header class="form-card-header"><div><h2>Supplier directory</h2><p>Find a supplier by name or code to view its account.</p></div></header>
+        <form class="form-card-body ledger-search" (submit)="$event.preventDefault(); searchSuppliers()">
+          <div class="form-field"><label for="ledger-search">Supplier name or code</label>
+            <input id="ledger-search" #searchInput [value]="search()" (input)="search.set(searchInput.value)" placeholder="Search by supplier name or code" maxlength="200">
+          </div>
+          <button class="button button-primary" type="submit" [disabled]="loading()"><span class="material-symbols-rounded" aria-hidden="true">search</span> Search</button>
+          <button class="button button-secondary" type="button" [disabled]="loading()" (click)="search.set(''); searchSuppliers()">Clear</button>
+        </form>
+        @if (loading()) {
+          <div class="supplier-skeleton" role="status">
+            <span class="supplier-visually-hidden">Loading suppliers...</span>
+            @for (row of [1, 2, 3, 4]; track row) {
+              <div class="supplier-skeleton-row supplier-skeleton-row--4" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            }
+          </div>
+        } @else if (loadFailed()) {
+          <div class="company-empty-state"><strong>Unable to load the directory</strong><button class="button button-secondary" (click)="refresh()">Retry</button></div>
+        } @else if (supplierPage(); as page) {
+          @if (!page.items.length) {
+            <div class="company-empty-state"><span class="material-symbols-rounded" aria-hidden="true">search_off</span><strong>{{page.totalCount ? 'No suppliers on this page' : 'No matching suppliers'}}</strong><p>{{page.totalCount ? 'Return to the previous page.' : 'Try another supplier name or code.'}}</p></div>
+          } @else {
+            <div class="warehouse-table-scroll" role="region" aria-label="Supplier directory" tabindex="0">
+              <table class="warehouse-directory-table">
+                <thead><tr><th scope="col">Supplier name</th><th scope="col">Supplier code</th><th scope="col">Status</th><th scope="col" class="action-cell">Action</th></tr></thead>
+                <tbody>
+                  @for (item of page.items; track item.id) {
+                    <tr><td><button type="button" class="ledger-link" (click)="openSupplier(item)">{{item.name}}</button></td>
+                      <td>{{item.code}}</td><td><span class="status-badge" [class.status-active]="supplierStatus(item) === 'Approved'" [class.status-inactive]="supplierStatus(item) === 'Inactive' || supplierStatus(item) === 'Rejected'">{{supplierStatus(item)}}</span></td>
+                      <td class="action-cell"><button class="button button-secondary category-row-action" type="button" (click)="openSupplier(item)">View ledger <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></button></td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <footer class="warehouse-directory-pagination"><span>{{page.totalCount}} {{page.totalCount === 1 ? 'supplier' : 'suppliers'}}</span><div class="warehouse-directory-page-controls">
+            <label for="directory-page-size">Rows per page</label><select id="directory-page-size" #directorySize [value]="pageSize()" (change)="changePageSize(directorySize.value)"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select>
+            <span>Page {{page.pageNumber}} of {{page.totalPages || 1}}</span>
+            <button class="button button-secondary" [disabled]="page.pageNumber <= 1" (click)="loadSuppliers(page.pageNumber - 1)">Previous</button>
+            <button class="button button-secondary" [disabled]="page.pageNumber >= page.totalPages" (click)="loadSuppliers(page.pageNumber + 1)">Next</button>
+          </div></footer>
+        }
+      </article>
+    }
+
+    @if (activeView() === 'details') {
+      <button type="button" class="ledger-back" (click)="showDirectory()"><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Back to directory</button>
+      @if (selectedSupplier(); as supplier) {
+        <article class="form-card ledger-summary-header">
+          <div class="supplier-identity"><span class="supplier-icon material-symbols-rounded" aria-hidden="true">local_shipping</span><div><h2>{{supplier.name}}</h2><p>Code: {{supplier.code}} · {{supplierStatus(supplier)}}</p></div></div>
+          <div class="page-actions">
+            <button type="button" class="button button-secondary" (click)="showOpeningBalances(true)">Opening balance history</button>
+            @if (eligibleToSubmit()) { <button type="button" class="button button-primary" [disabled]="busy()" (click)="startOpeningBalance()"><span class="material-symbols-rounded" aria-hidden="true">add</span> Opening Balance</button> }
+          </div>
+        </article>
+      }
+      @if (loading()) { <div class="form-card supplier-skeleton" role="status">
+            <span class="supplier-visually-hidden">Loading supplier ledger...</span>
+            @for (row of [1, 2, 3, 4]; track row) {
+              <div class="supplier-skeleton-row supplier-skeleton-row--5" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+            }
+          </div> }
+      @else if (loadFailed()) { <div class="form-card company-empty-state"><strong>Unable to load the ledger</strong><button class="button button-secondary" (click)="refresh()">Retry</button></div> }
+      @else if (ledger(); as data) {
+        <article class="form-card ledger-card">
+          <header class="form-card-header"><div><h2>Account balance</h2><p>Company-wide ledger · Business date: {{data.businessDate | date:'dd MMM yyyy'}}</p></div></header>
+          <form class="form-card-body ledger-filters" [formGroup]="ledgerFilters" (ngSubmit)="applyLedgerFilters()">
+            <div class="form-field"><label for="ledger-from">Date from</label><input id="ledger-from" type="date" formControlName="dateFrom" [max]="data.businessDate"></div>
+            <div class="form-field"><label for="ledger-to">Date to</label><input id="ledger-to" type="date" formControlName="dateTo" [max]="data.businessDate"></div>
+            <div class="form-field"><label for="ledger-currency">Currency</label><select id="ledger-currency" formControlName="currencyCode">@for (currency of data.availableCurrencies; track currency) { <option [value]="currency">{{currency}}</option> }</select></div>
+            <button class="button button-primary" type="submit"><span class="material-symbols-rounded" aria-hidden="true">filter_alt</span> Apply filters</button>
+          </form>
+          <div class="ledger-balances">
+            <div><span>Opening balance</span><strong>{{data.currencyCode}} {{data.openingBalance | number:'1.2-4'}}</strong></div>
+            <div><span>Total debit</span><strong>{{data.currencyCode}} {{data.totalDebit | number:'1.2-4'}}</strong></div>
+            <div><span>Total credit</span><strong>{{data.currencyCode}} {{data.totalCredit | number:'1.2-4'}}</strong></div>
+            <div class="closing-balance"><span>Closing balance</span><strong>{{data.currencyCode}} {{data.closingBalance | number:'1.2-4'}}</strong><small>{{data.closingBalance > 0 ? 'Payable to supplier' : data.closingBalance < 0 ? 'Debit balance / recoverable' : 'Settled'}}</small></div>
+          </div>
+          <p class="ledger-note">Credit increases supplier payable. Debit reduces payable. Balances and totals reflect the selected date range and currency.</p>
+        </article>
+        <article class="form-card company-directory" [attr.aria-busy]="loading()">
+          <header class="form-card-header"><div><h2>Ledger transactions</h2><p>Posted financial activity for the selected period.</p></div><span class="ledger-note">{{data.currencyCode}}</span></header>
+          @if (!data.items.length) {
+            <div class="company-empty-state"><span class="material-symbols-rounded" aria-hidden="true">receipt_long</span><strong>{{data.totalCount ? 'No transactions on this page' : 'No transactions in this period'}}</strong><p>{{data.totalCount ? 'Return to the previous page.' : 'Try a different date range or review opening balance history.'}}</p></div>
+          } @else {
+            <div class="warehouse-table-scroll" role="region" aria-label="Ledger transactions" tabindex="0"><table class="warehouse-directory-table ledger-transactions">
+              <thead><tr><th scope="col">Date</th><th scope="col">Reference / Description</th><th scope="col">Type</th><th scope="col">Branch</th><th scope="col" class="amount-cell">Debit</th><th scope="col" class="amount-cell">Credit</th><th scope="col" class="amount-cell">Balance</th></tr></thead>
+              <tbody>@for (entry of data.items; track entry.id) {
+                <tr><td class="nowrap">{{entry.businessDate | date:'dd MMM yyyy'}}</td><td><strong>{{entry.referenceNumber}}</strong><small class="cell-secondary">{{entry.description || '—'}}</small></td><td>{{entryTypeLabel(entry.entryType)}}</td><td>{{entry.branchName || 'Company'}}</td><td class="amount-cell">{{entry.debitAmount | number:'1.2-4'}}</td><td class="amount-cell">{{entry.creditAmount | number:'1.2-4'}}</td><td class="amount-cell"><strong>{{entry.runningBalance | number:'1.2-4'}}</strong></td></tr>
+              }</tbody>
+            </table></div>
+          }
+          <footer class="warehouse-directory-pagination"><span>{{data.totalCount}} {{data.totalCount === 1 ? 'transaction' : 'transactions'}}</span><div class="warehouse-directory-page-controls">
+            <label for="ledger-page-size">Rows per page</label><select id="ledger-page-size" #ledgerSize [value]="pageSize()" (change)="changePageSize(ledgerSize.value)"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select>
+            <span>Page {{data.pageNumber}} of {{data.totalPages || 1}}</span>
+            <button class="button button-secondary" [disabled]="data.pageNumber <= 1" (click)="loadLedger(data.pageNumber - 1)">Previous</button>
+            <button class="button button-secondary" [disabled]="data.pageNumber >= data.totalPages" (click)="loadLedger(data.pageNumber + 1)">Next</button>
+          </div></footer>
+        </article>
+      }
+    }
+
+    @if (activeView() === 'opening-balances') {
+      <article class="form-card company-directory" [attr.aria-busy]="loading()">
+        <header class="form-card-header"><div><h2>Opening balance requests</h2><p>Review submitted balances and their approval history.</p></div>
+          <button type="button" class="button button-secondary" [disabled]="busy()" (click)="showDirectory()"><span class="material-symbols-rounded" aria-hidden="true">search</span> Find supplier</button>
+        </header>
+        <div class="form-card-body opening-filters">
+          <div class="form-field"><label for="opening-scope">Supplier</label><select id="opening-scope" #openingScope [value]="openingSupplierId() === null ? 'all' : 'selected'" [disabled]="busy()" (change)="showOpeningBalances(openingScope.value === 'selected')"><option value="all">All suppliers</option>@if (selectedSupplier(); as item) {<option value="selected">{{item.name}}</option>}</select></div>
+          <div class="form-field"><label for="opening-status">Approval status</label><select id="opening-status" #openingStatusSelect [disabled]="busy()" [value]="openingStatus() ?? 'all'" (change)="changeOpeningStatus(openingStatusSelect.value)"><option value="all">All statuses</option><option value="1">Pending approval</option><option value="2">Posted</option><option value="3">Rejected</option></select></div>
+        </div>
+        @if (loading()) { <div class="supplier-skeleton" role="status">
+            <span class="supplier-visually-hidden">Loading opening balances...</span>
+            @for (row of [1, 2, 3, 4]; track row) {
+              <div class="supplier-skeleton-row supplier-skeleton-row--6" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            }
+          </div> }
+        @else if (loadFailed()) { <div class="company-empty-state"><strong>Unable to load opening balances</strong><button class="button button-secondary" (click)="refresh()">Retry</button></div> }
+        @else if (openingPage(); as page) {
+          @if (!page.items.length) { <div class="company-empty-state"><span class="material-symbols-rounded" aria-hidden="true">fact_check</span><strong>{{page.totalCount ? 'No requests on this page' : 'No opening balance requests'}}</strong><p>{{page.totalCount ? 'Return to the previous page.' : 'Select another status or find a supplier to submit an opening balance.'}}</p></div> }
+          @else {
+            <div class="warehouse-table-scroll" role="region" aria-label="Opening balance requests" tabindex="0"><table class="warehouse-directory-table opening-table">
+              <thead><tr><th scope="col">Supplier / Reference</th><th scope="col">Business date</th><th scope="col" class="amount-cell">Amount</th><th scope="col">Status</th><th scope="col">Submitted by</th><th scope="col">Reviewed by / Remarks</th><th scope="col">Action</th></tr></thead>
+              <tbody>@for (item of page.items; track item.id) {
+                <tr><td><strong>{{item.supplierName}}</strong><small class="cell-secondary">{{item.supplierCode}} · {{item.referenceNumber}}</small><small class="cell-secondary">{{item.description}}</small></td>
+                  <td class="nowrap">{{item.businessDate | date:'dd MMM yyyy'}}</td><td class="amount-cell">{{item.currencyCode}} {{(item.creditAmount || item.debitAmount) | number:'1.2-4'}}<small class="cell-secondary">{{item.creditAmount > 0 ? 'Credit / payable' : 'Debit / advance'}}</small></td>
+                  <td><span class="status-badge" [class.status-active]="item.status === Status.Posted" [class.status-inactive]="item.status === Status.Rejected" [class.status-pending]="item.status === Status.PendingApproval">{{openingStatusLabel(item.status)}}</span></td>
+                  <td>{{item.submittedByName || 'User'}}<small class="cell-secondary">{{item.submittedAtUtc | date:'dd MMM yyyy, h:mm a'}}</small></td>
+                  <td>{{item.reviewedByName || '—'}} @if (item.reviewedAtUtc) {<small class="cell-secondary">{{item.reviewedAtUtc | date:'dd MMM yyyy, h:mm a'}}</small>} @if (item.reviewRemarks) {<small class="cell-secondary">{{item.reviewRemarks}}</small>}</td>
+                  <td><div class="row-actions">
+                    @if (mayReview(item, Status.Posted)) { <button class="button button-primary category-row-action" (click)="startReview(item, Status.Posted)">Approve</button> }
+                    @if (mayReview(item, Status.Rejected)) { <button class="button button-secondary category-row-action" (click)="startReview(item, Status.Rejected)">Reject</button> }
+                    @if (!mayReview(item, Status.Posted) && !mayReview(item, Status.Rejected)) {<span class="cell-secondary">—</span>}
+                  </div></td>
+                </tr>
+              }</tbody>
+            </table></div>
+          }
+          <footer class="warehouse-directory-pagination"><span>{{page.totalCount}} {{page.totalCount === 1 ? 'request' : 'requests'}}</span><div class="warehouse-directory-page-controls">
+            <label for="opening-page-size">Rows per page</label><select id="opening-page-size" #openingSize [value]="pageSize()" (change)="changePageSize(openingSize.value)"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select>
+            <span>Page {{page.pageNumber}} of {{page.totalPages || 1}}</span>
+            <button class="button button-secondary" [disabled]="page.pageNumber <= 1" (click)="loadOpeningBalances(page.pageNumber - 1)">Previous</button>
+            <button class="button button-secondary" [disabled]="page.pageNumber >= page.totalPages" (click)="loadOpeningBalances(page.pageNumber + 1)">Next</button>
+          </div></footer>
+        }
+      </article>
+    }
+
+    @if (activeView() === 'create') {
+      @if (selectedSupplier(); as supplier) {
+      <button type="button" class="ledger-back" [disabled]="saving()" (click)="cancelForm()"><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Back to ledger</button>
+      <article class="form-card">
+        <header class="form-card-header"><div><h2>Submit opening balance</h2><p>{{supplier.name}} · {{supplier.code}}</p></div></header>
+        <form [formGroup]="openingForm" (ngSubmit)="submitOpeningBalance()">
+          <fieldset class="form-card-body ledger-fieldset" [disabled]="saving()">
+            <div class="form-grid">
+              <div class="form-field"><label for="opening-date">Opening date <span class="required">*</span></label><input id="opening-date" type="date" formControlName="businessDate" [max]="businessDate()"></div>
+              <div class="form-field"><label for="opening-currency">Currency</label><input id="opening-currency" readonly [value]="companyCurrency()"></div>
+              <div class="form-field"><label for="opening-direction">Balance type <span class="required">*</span></label><select id="opening-direction" formControlName="direction"><option value="credit">Amount payable to supplier (credit)</option><option value="debit">Advance / amount recoverable (debit)</option></select></div>
+              <div class="form-field"><label for="opening-amount">Amount ({{companyCurrency()}}) <span class="required">*</span></label><input id="opening-amount" formControlName="amount" inputmode="decimal" placeholder="0.00" maxlength="16"></div>
+              <div class="form-field full-width"><label for="opening-reference">Source reference <span class="required">*</span></label><input id="opening-reference" formControlName="referenceNumber" maxlength="100" placeholder="Reference from previous accounts or opening statement"></div>
+              <div class="form-field full-width"><label for="opening-description">Description <span class="required">*</span></label><textarea id="opening-description" formControlName="description" rows="3" maxlength="1000" placeholder="Explain the opening balance"></textarea></div>
+            </div>
+            <div class="ledger-info"><span class="material-symbols-rounded" aria-hidden="true">info</span><span>Submission will not change the ledger. A different authorized user must approve the balance before it is posted.</span></div>
+          </fieldset>
+          <footer class="ledger-form-actions"><button class="button button-secondary" type="button" [disabled]="saving()" (click)="cancelForm()">Cancel</button><button class="button button-primary" type="submit" [disabled]="saving()">{{saving() ? 'Submitting...' : 'Submit for approval'}}</button></footer>
+        </form>
+      </article>
+    }
+
+      }
+
+    @if (activeView() === 'review') {
+      @if (selectedOpening(); as item) {
+      <button type="button" class="ledger-back" [disabled]="saving()" (click)="cancelForm()"><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span> Back to opening balances</button>
+      <article class="form-card">
+        <header class="form-card-header"><div><h2>{{reviewDecision() === Status.Posted ? 'Approve opening balance' : 'Reject opening balance'}}</h2><p>Review the submitted information before confirming your decision.</p></div><span class="status-badge status-pending">Pending approval</span></header>
+        <form [formGroup]="reviewForm" (ngSubmit)="reviewOpeningBalance()">
+          <fieldset class="form-card-body ledger-fieldset" [disabled]="saving()">
+            <dl class="review-grid">
+              <div><dt>Supplier</dt><dd>{{item.supplierName}} · {{item.supplierCode}}</dd></div>
+              <div><dt>Opening date</dt><dd>{{item.businessDate | date:'dd MMM yyyy'}}</dd></div>
+              <div><dt>Source reference</dt><dd>{{item.referenceNumber}}</dd></div>
+              <div><dt>Balance type</dt><dd>{{item.creditAmount > 0 ? 'Payable to supplier (credit)' : 'Advance / recoverable (debit)'}}</dd></div>
+              <div><dt>Amount</dt><dd>{{item.currencyCode}} {{(item.creditAmount || item.debitAmount) | number:'1.2-4'}}</dd></div>
+              <div><dt>Submitted by</dt><dd>{{item.submittedByName || 'User'}} · {{item.submittedAtUtc | date:'dd MMM yyyy, h:mm a'}}</dd></div>
+              <div class="full-width"><dt>Description</dt><dd>{{item.description}}</dd></div>
+            </dl>
+            <div class="form-field"><label for="review-remarks">Review remarks @if (reviewDecision() === Status.Rejected) {<span class="required">*</span>}</label><textarea id="review-remarks" formControlName="remarks" rows="3" maxlength="1000" placeholder="Enter review remarks"></textarea></div>
+            <div class="ledger-info"><span class="material-symbols-rounded" aria-hidden="true">info</span><span>{{reviewDecision() === Status.Posted ? 'Approval posts this balance permanently to the supplier ledger.' : 'Rejection records your decision without posting any ledger entry.'}}</span></div>
+          </fieldset>
+          <footer class="ledger-form-actions"><button type="button" class="button button-secondary" [disabled]="saving()" (click)="cancelForm()">Cancel</button><button type="submit" class="button" [class.button-primary]="reviewDecision() === Status.Posted" [class.button-danger]="reviewDecision() === Status.Rejected" [disabled]="saving()">{{saving() ? 'Saving...' : reviewDecision() === Status.Posted ? 'Approve and post' : 'Confirm rejection'}}</button></footer>
+        </form>
+      </article>
+      }
+    }
+  }
+</section>

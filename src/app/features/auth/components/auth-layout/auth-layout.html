@@ -1,0 +1,48 @@
+<div class="login-page">
+  <aside class="brand-panel" aria-label="iPOS">
+    <div class="brand-panel__inner">
+      <div class="brand">
+        <div class="brand__logo-frame">
+          <img src="/images/branding/ipos-logo.png" alt="iPOS" class="brand__logo">
+        </div>
+        <span class="brand__caption">Enterprise Business Suite</span>
+      </div>
+
+      <div class="brand-message">
+        <h1>Manage your business <span>with confidence.</span></h1>
+        <p>Sales, inventory, purchasing and financial operations in one connected workspace.</p>
+        <ul class="business-features">
+          <li>
+            <span class="feature-icon material-symbols-rounded" aria-hidden="true">point_of_sale</span>
+            <div><strong>Retail &amp; operations</strong><span>Manage stores and day-to-day transactions.</span></div>
+          </li>
+          <li>
+            <span class="feature-icon material-symbols-rounded" aria-hidden="true">inventory_2</span>
+            <div><strong>Inventory &amp; purchasing</strong><span>Keep products, stock and suppliers organized.</span></div>
+          </li>
+          <li>
+            <span class="feature-icon material-symbols-rounded" aria-hidden="true">admin_panel_settings</span>
+            <div><strong>Controlled access</strong><span>Work within your assigned company and role.</span></div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="brand-panel__footer">Integrated Point of Sale &amp; Business Management</div>
+    </div>
+  </aside>
+
+  <main class="login-panel" aria-labelledby="authTitle">
+    <div class="login-panel__content">
+      <div class="mobile-brand">
+        <img src="/images/branding/ipos-logo.png" alt="iPOS">
+      </div>
+
+      <ng-content></ng-content>
+
+      <footer class="login-footer">
+        <span>© {{ currentYear }} iPOS. All rights reserved.</span>
+        <span class="secure-label"><span class="material-symbols-rounded" aria-hidden="true">shield</span> Authorized access only</span>
+      </footer>
+    </div>
+  </main>
+</div>

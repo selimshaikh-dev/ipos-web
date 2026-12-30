@@ -1,449 +1,154 @@
 <section class="dashboard">
-
   <div class="welcome-panel">
     <div class="welcome-copy">
       <h1>{{ greeting }}, {{ userName }}!</h1>
-      <p>Here's what is happening with your business today.</p>
+      <p>{{ companyName() || 'Company workspace' }}</p>
     </div>
 
     <div class="welcome-meta">
       <div class="meta-item">
-        <span class="material-symbols-rounded">calendar_month</span>
-
+        <span class="material-symbols-rounded" aria-hidden="true">calendar_month</span>
         <div>
-          <strong>{{ businessDate }}</strong>
-          <span>Business Day</span>
-        </div>
-      </div>
-
-      <div class="meta-item">
-        <span class="system-dot"></span>
-
-        <div>
-          <strong>System Online</strong>
-          <span>All systems operational</span>
+          <strong>{{ currentDate }}</strong>
+          <span>Today</span>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="stats-grid">
-    @for (stat of stats; track stat.label) {
+  <section class="overview-heading">
+    <div>
+      <h2>{{ overviewTitle() }}</h2>
+      <p>{{ canViewApprovals() && !hasOverviewMetrics() ? 'Active supplier onboarding and approval status' : 'Current company operations' }}</p>
+    </div>
+    <button type="button" class="overview-refresh" (click)="refreshOverview()"
+      [disabled]="isLoadingOverview() || permissionStatus() !== 'ready'">
+      <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+      Refresh
+    </button>
+  </section>
 
-      <article class="stat-card">
-
-        <div class="stat-top">
-          <div class="stat-icon" [class]="stat.type">
-            <span class="material-symbols-rounded">
-              {{ stat.icon }}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            class="more-button"
-            [attr.aria-label]="'More options for ' + stat.label"
-          >
-            <span class="material-symbols-rounded">more_horiz</span>
-          </button>
-        </div>
-
-        <div class="stat-label">
-          {{ stat.label }}
-        </div>
-
-        <div class="stat-value">
-          {{ stat.value }}
-        </div>
-
-        <div
-          class="stat-trend"
-          [class.down]="stat.direction === 'down'"
-          [class.neutral]="stat.direction === 'neutral'"
-        >
-          @if (stat.direction !== 'neutral') {
-            <span class="material-symbols-rounded">
-              {{ stat.direction === 'down' ? 'south' : 'north' }}
-            </span>
-          }
-
-          <strong>{{ stat.trend }}</strong>
-
-          <span class="comparison">
-            {{ stat.comparison }}
-          </span>
-        </div>
-
-      </article>
-
-    }
-  </div>
-
-  <div class="analytics-grid">
-
-    <article class="panel sales-panel">
-
-      <div class="panel-header">
-        <div>
-          <h2>Sales Trend</h2>
-          <p>Revenue performance for the last 7 days</p>
-        </div>
-
-        <button
-          class="filter-button"
-          type="button"
-          aria-label="Select sales trend period"
-        >
-          Last 7 Days
-
-          <span class="material-symbols-rounded">
-            keyboard_arrow_down
-          </span>
-        </button>
-      </div>
-
-      <div class="chart-wrap">
-
-        <svg
-          class="sales-chart"
-          viewBox="0 0 700 260"
-          preserveAspectRatio="none"
-          role="img"
-          aria-label="Sales trend chart for the last seven days"
-        >
-          <defs>
-            <linearGradient
-              id="salesArea"
-              x1="0"
-              x2="0"
-              y1="0"
-              y2="1"
-            >
-              <stop
-                offset="0%"
-                stop-color="#2563eb"
-                stop-opacity=".22"
-              />
-
-              <stop
-                offset="100%"
-                stop-color="#2563eb"
-                stop-opacity="0"
-              />
-            </linearGradient>
-          </defs>
-
-          <line
-            x1="45"
-            y1="45"
-            x2="680"
-            y2="45"
-            class="grid-line"
-          />
-
-          <line
-            x1="45"
-            y1="105"
-            x2="680"
-            y2="105"
-            class="grid-line"
-          />
-
-          <line
-            x1="45"
-            y1="165"
-            x2="680"
-            y2="165"
-            class="grid-line"
-          />
-
-          <line
-            x1="45"
-            y1="225"
-            x2="680"
-            y2="225"
-            class="grid-line"
-          />
-
-          <path
-            class="chart-area"
-            d="
-              M45 196
-              C100 190, 120 180, 150 187
-              S225 175, 255 148
-              S330 155, 360 142
-              S430 113, 465 108
-              S535 97, 570 87
-              S640 60, 680 48
-              L680 225
-              L45 225
-              Z
-            "
-          />
-
-          <path
-            class="chart-line"
-            d="
-              M45 196
-              C100 190, 120 180, 150 187
-              S225 175, 255 148
-              S330 155, 360 142
-              S430 113, 465 108
-              S535 97, 570 87
-              S640 60, 680 48
-            "
-          />
-
-          <circle cx="45" cy="196" r="4" />
-          <circle cx="150" cy="187" r="4" />
-          <circle cx="255" cy="148" r="4" />
-          <circle cx="360" cy="142" r="4" />
-          <circle cx="465" cy="108" r="4" />
-          <circle cx="570" cy="87" r="4" />
-          <circle cx="680" cy="48" r="4" />
-        </svg>
-
-        <div class="chart-labels">
-          <span>Sep 1</span>
-          <span>Sep 2</span>
-          <span>Sep 3</span>
-          <span>Sep 4</span>
-          <span>Sep 5</span>
-          <span>Sep 6</span>
-          <span>Sep 7</span>
-        </div>
-
-      </div>
-
-    </article>
-
-    <article class="panel">
-
-      <div class="panel-header">
-        <div>
-          <h2>Sales by Payment Method</h2>
-          <p>Today's collection breakdown</p>
-        </div>
-      </div>
-
-      <div class="payment-content">
-
-        <div class="donut">
-          <div class="donut-inner">
-            <strong>৳125,430</strong>
-            <span>Total Sales</span>
-          </div>
-        </div>
-
-        <div class="payment-list">
-          @for (payment of paymentMethods; track payment.name) {
-
-            <div class="payment-row">
-              <span class="payment-name">
-                <span class="payment-dot"></span>
-                {{ payment.name }}
-              </span>
-
-              <strong>
-                {{ payment.percent }}%
-              </strong>
-            </div>
-
-          }
-        </div>
-
-      </div>
-
-    </article>
-
-    <article class="panel">
-
-      <div class="panel-header">
-        <div>
-          <h2>Top Products</h2>
-          <p>This month's best sellers</p>
-        </div>
-
-        <button
-          type="button"
-          class="text-button"
-        >
-          View All
-        </button>
-      </div>
-
-      <div class="product-list">
-        @for (
-          product of topProducts;
-          track product.name;
-          let index = $index
-        ) {
-
-          <div class="product-row">
-
-            <span class="product-rank">
-              {{ index + 1 }}
-            </span>
-
-            <div class="product-copy">
-              <strong>
-                {{ product.name }}
-              </strong>
-
-              <span>
-                General Product
-              </span>
-            </div>
-
-            <strong class="product-qty">
-              {{ product.quantity }}
-            </strong>
-
-          </div>
-
+  @if (!companyId() || permissionStatus() !== 'ready') {
+    <section class="workspace-card dashboard-state" role="status">
+      <span class="material-symbols-rounded" aria-hidden="true">business</span>
+      <h3>{{ !companyId() ? 'Select a company workspace' : permissionStatus() === 'error' ? 'Company access unavailable' : 'Checking company access' }}</h3>
+    </section>
+  } @else {
+    @if (hasOverviewMetrics()) {
+      <div class="overview-grid" [attr.aria-busy]="isLoadingOverview()">
+        @if (canViewProducts()) {
+          <a routerLink="/settings/catalog/products" class="metric-card">
+            <span class="metric-icon material-symbols-rounded" aria-hidden="true">inventory_2</span>
+            <span class="metric-label">Active products</span>
+            <strong>{{ (overview()?.products?.value | number:'1.0-0') ?? '—' }}</strong>
+            <span class="metric-footer">Product catalog <span class="material-symbols-rounded">arrow_forward</span></span>
+          </a>
+        }
+        @if (canViewSuppliers()) {
+          <a routerLink="/settings/suppliers/supplier-directory" class="metric-card">
+            <span class="metric-icon material-symbols-rounded" aria-hidden="true">local_shipping</span>
+            <span class="metric-label">Active supplier profiles</span>
+            <strong>{{ (overview()?.suppliers?.value | number:'1.0-0') ?? '—' }}</strong>
+            <span class="metric-footer">Supplier directory <span class="material-symbols-rounded">arrow_forward</span></span>
+          </a>
+        }
+        @if (canViewBranches()) {
+          <a routerLink="/settings/organization/branch-management" class="metric-card">
+            <span class="metric-icon material-symbols-rounded" aria-hidden="true">storefront</span>
+            <span class="metric-label">Active branches</span>
+            <strong>{{ (overview()?.branches?.value?.active | number:'1.0-0') ?? '—' }}</strong>
+            <span class="metric-footer">Branch management <span class="material-symbols-rounded">arrow_forward</span></span>
+          </a>
         }
       </div>
+    }
 
-    </article>
-
-  </div>
-
-  <div class="tables-grid">
-
-    <article class="panel table-panel">
-
-      <div class="panel-header">
-        <div>
-          <h2>Recent Sales</h2>
-          <p>Latest completed transactions</p>
+    @if (canViewApprovals()) {
+      <section class="approval-overview" [attr.aria-busy]="isLoadingOverview()" aria-label="Supplier approval status">
+        <div class="approval-metric pending">
+          <span class="metric-icon metric-icon-amber material-symbols-rounded" aria-hidden="true">pending_actions</span>
+          <div><span class="metric-label">Pending approval</span><strong>{{ (overview()?.approvals?.value?.total | number:'1.0-0') ?? '—' }}</strong></div>
         </div>
-
-        <button
-          class="text-button"
-          type="button"
-        >
-          View All
-        </button>
-      </div>
-
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Invoice</th>
-              <th>Date & Time</th>
-              <th>Customer</th>
-              <th>Items</th>
-              <th>Total</th>
-              <th>Payment</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            @for (sale of recentSales; track sale.invoice) {
-
-              <tr>
-                <td class="invoice">
-                  {{ sale.invoice }}
-                </td>
-
-                <td>
-                  {{ sale.date }}
-                </td>
-
-                <td>
-                  {{ sale.customer }}
-                </td>
-
-                <td>
-                  {{ sale.items }}
-                </td>
-
-                <td class="money">
-                  {{ sale.total }}
-                </td>
-
-                <td>
-                  {{ sale.payment }}
-                </td>
-
-                <td>
-                  <span class="status completed">
-                    <span></span>
-                    {{ sale.status }}
-                  </span>
-                </td>
-              </tr>
-
-            }
-          </tbody>
-        </table>
-      </div>
-
-    </article>
-
-    <article class="panel table-panel">
-
-      <div class="panel-header">
-        <div>
-          <h2>Stock Alerts</h2>
-          <p>Items requiring attention</p>
+        <div class="approval-metric approved">
+          <span class="metric-icon metric-icon-green material-symbols-rounded" aria-hidden="true">verified</span>
+          <div><span class="metric-label">Approved suppliers</span><strong>{{ (overview()?.approved?.value | number:'1.0-0') ?? '—' }}</strong></div>
         </div>
+        <div class="approval-metric rejected">
+          <span class="metric-icon metric-icon-red material-symbols-rounded" aria-hidden="true">cancel</span>
+          <div><span class="metric-label">Rejected suppliers</span><strong>{{ (overview()?.rejected?.value | number:'1.0-0') ?? '—' }}</strong></div>
+        </div>
+        <div class="approval-metric not-submitted">
+          <span class="metric-icon metric-icon-neutral material-symbols-rounded" aria-hidden="true">draft</span>
+          <div><span class="metric-label">Not submitted</span><strong>{{ (overview()?.notSubmitted?.value | number:'1.0-0') ?? '—' }}</strong></div>
+        </div>
+      </section>
+    }
 
-        <button
-          class="text-button"
-          type="button"
-        >
-          View All
-        </button>
-      </div>
-
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Product</th>
-              <th>Current Stock</th>
-              <th>Reorder Level</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            @for (item of stockAlerts; track item.product) {
-
-              <tr>
-                <td class="product-name">
-                  {{ item.product }}
-                </td>
-
-                <td>
-                  {{ item.stock }}
-                </td>
-
-                <td>
-                  {{ item.reorder }}
-                </td>
-
-                <td>
-                  <span
-                    class="status stock-status"
-                    [class.critical]="item.status === 'Critical'"
-                  >
-                    <span></span>
-                    {{ item.status }}
-                  </span>
-                </td>
-              </tr>
-
+    <div class="overview-panels" [class.single-panel]="!canViewApprovals() || !canViewBranches()">
+      @if (canViewApprovals()) {
+        <section class="workspace-card approvals-panel">
+          <header class="workspace-card-header overview-panel-header">
+            <div><h2>Supplier approval queue</h2><p>Active suppliers awaiting review · Up to 5 records</p></div>
+            <a routerLink="/settings/suppliers/supplier-approvals" class="overview-link">View all <span class="material-symbols-rounded">arrow_forward</span></a>
+          </header>
+          @if (overview()?.approvals?.value; as approvals) {
+            @if (approvals.items.length) {
+              <div class="overview-table-wrap">
+                <table class="overview-table">
+                  <thead><tr><th scope="col">Supplier</th><th scope="col">Code</th><th scope="col">Status</th></tr></thead>
+                  <tbody>
+                    @for (supplier of approvals.items; track supplier.id) {
+                      <tr>
+                        <td>{{ supplier.name }}</td><td>{{ supplier.code }}</td>
+                        <td><span class="pending-badge">Pending</span></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <div class="dashboard-state">
+                <span class="material-symbols-rounded" aria-hidden="true">task_alt</span>
+                <h3>No pending supplier approvals</h3>
+              </div>
             }
-          </tbody>
-        </table>
-      </div>
+          } @else {
+            <div class="dashboard-state"><p>{{ isLoadingOverview() ? 'Loading approvals…' : 'Approval data unavailable' }}</p></div>
+          }
+        </section>
+      }
 
-    </article>
-
-  </div>
-
+      @if (canViewBranches()) {
+        <section class="workspace-card branch-panel">
+          <header class="workspace-card-header">
+            <h2>Branch network</h2><p>Current operating status</p>
+          </header>
+          @if (overview()?.branches?.value; as branches) {
+            <div class="branch-summary">
+              <div class="branch-total">
+                <strong>{{ (branches.active + branches.inactive) | number:'1.0-0' }}</strong>
+                <span>Total branches</span>
+              </div>
+              <div class="branch-progress" role="img"
+                [attr.aria-label]="branches.active + ' active and ' + branches.inactive + ' inactive branches'">
+                <span [style.width.%]="activeBranchRatio()"></span>
+              </div>
+              <div class="branch-legend">
+                <span><i class="legend-dot active-dot"></i> Active <strong>{{ branches.active }}</strong></span>
+                <span><i class="legend-dot inactive-dot"></i> Inactive <strong>{{ branches.inactive }}</strong></span>
+              </div>
+              <a routerLink="/settings/organization/branch-management" class="overview-link branch-link">
+                Manage branches <span class="material-symbols-rounded">arrow_forward</span>
+              </a>
+            </div>
+          } @else {
+            <div class="dashboard-state"><p>{{ isLoadingOverview() ? 'Loading branches…' : 'Branch data unavailable' }}</p></div>
+          }
+        </section>
+      }
+    </div>
+    @if (!canViewProducts() && !canViewSuppliers() && !canViewApprovals() && !canViewBranches()) {
+      <section class="workspace-card dashboard-state"><h3>No operational metrics available for your assigned permissions</h3></section>
+    }
+  }
 </section>

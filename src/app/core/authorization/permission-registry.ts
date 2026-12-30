@@ -205,6 +205,43 @@ export const PermissionCodes = {
     reopen: 'supplier.approval.reopen'
   },
 
+  // Supplier Products & Prices Management - Company Scope
+  supplierProducts: {
+    view: 'supplier.product.view',
+    create: 'supplier.product.create',
+    update: 'supplier.product.update',
+    activate: 'supplier.product.activate',
+    deactivate: 'supplier.product.deactivate',
+    priceView: 'supplier.product.price.view',
+    priceUpdate: 'supplier.product.price.update',
+    priceHistoryView: 'supplier.product.price.history.view',
+    preferredUpdate: 'supplier.product.preferred.update'
+  },
+
+  // Supplier Ledger - Company Scope
+  supplierLedger: {
+    view: 'supplier.ledger.view',
+    openingBalanceSubmit: 'supplier.ledger.opening-balance.submit',
+    openingBalanceApprove: 'supplier.ledger.opening-balance.approve',
+    openingBalanceReject: 'supplier.ledger.opening-balance.reject'
+  },
+
+  // Supplier Outstanding Payables - Company Scope
+  supplierOutstandingPayables: {
+    view: 'supplier.outstanding-payables.view'
+  },
+
+  // Supplier Statements - Company Scope
+  supplierStatements: {
+    view: 'supplier.statements.view',
+    export: 'supplier.statements.export'
+  },
+
+  // Supplier Performance - Company Scope
+  supplierPerformance: {
+    view: 'supplier.performance.view'
+  },
+
   // User Management
   users: {
     view: 'user.view',
@@ -427,6 +464,36 @@ export const RoutePermissionRegistry: Readonly<
     scope: 'company'
   },
 
+  // Suppliers / Supplier Products & Prices - Company Scope
+  '/settings/suppliers/supplier-products': {
+    code: PermissionCodes.supplierProducts.view,
+    scope: 'company'
+  },
+
+  // Suppliers / Supplier Ledger - Company Scope
+  '/settings/suppliers/supplier-ledger': {
+    code: PermissionCodes.supplierLedger.view,
+    scope: 'company'
+  },
+
+  // Suppliers / Outstanding Payables - Company Scope
+  '/settings/suppliers/supplier-outstanding-payables': {
+    code: PermissionCodes.supplierOutstandingPayables.view,
+    scope: 'company'
+  },
+
+  // Suppliers / Supplier Statements - Company Scope
+  '/settings/suppliers/supplier-statements': {
+    code: PermissionCodes.supplierStatements.view,
+    scope: 'company'
+  },
+
+  // Suppliers / Supplier Performance - Company Scope
+  '/settings/suppliers/supplier-performance': {
+    code: PermissionCodes.supplierPerformance.view,
+    scope: 'company'
+  },
+
   // Users & Access Control / User Management
   '/settings/users-access-control/user-management': {
     code: PermissionCodes.users.view,
@@ -442,6 +509,12 @@ export const RoutePermissionRegistry: Readonly<
   // Users & Access Control / Company / Branch Access
   '/settings/users-access-control/company-branch-access': {
     code: PermissionCodes.organizationAccess.view,
+    scope: 'company'
+  },
+
+  // Users & Access Control / Role Assignments
+  '/settings/users-access-control/role-assignments': {
+    code: PermissionCodes.roles.view,
     scope: 'company'
   }
 
