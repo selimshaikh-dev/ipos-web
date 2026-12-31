@@ -1,0 +1,323 @@
+<section class="purchase-requisitions-page">
+  <header class="page-header">
+    <div class="page-heading">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Purchases</span><span class="breadcrumb-separator" aria-hidden="true">/</span>
+        <span class="breadcrumb-current" aria-current="page">Purchase Requisitions</span>
+      </nav>
+      <h1>Purchase Requisitions</h1>
+      <p>Manage internal purchase requests, approval decisions and requisition history.</p>
+    </div>
+    @if (branchId() && permissionStatus() === 'ready' && canView()) {
+      <div class="page-actions page-header-actions">
+        <span class="workspace-label"><span class="material-symbols-rounded" aria-hidden="true">storefront</span>{{branchName() || 'Selected branch'}}</span>
+        @if (mode() === 'list') {
+          <button class="button button-secondary" type="button" [disabled]="listLoading()" (click)="loadList()">
+            <span class="material-symbols-rounded" aria-hidden="true">refresh</span>Refresh
+          </button>
+          @if (canCreate()) {
+            <button class="button button-primary" type="button" (click)="startCreate()">
+              <span class="material-symbols-rounded" aria-hidden="true">add</span>New requisition
+            </button>
+          }
+        }
+      </div>
+    }
+  </header>
+
+  @if (!companyId() || !branchId()) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded state-icon" aria-hidden="true">storefront</span>
+      <div><h2>Branch selection required</h2><p>Select an authorized branch to manage purchase requisitions.</p></div>
+    </div>
+  } @else if (permissionStatus() === 'error') {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded state-icon" aria-hidden="true">lock_reset</span>
+      <div><h2>Branch access unavailable</h2><p>Refresh the application to check your access.</p></div>
+    </div>
+  } @else if (permissionStatus() !== 'ready') {
+    <div class="form-card requisition-skeleton-card" role="status" aria-label="Checking branch permissions">
+      <div class="skeleton skeleton-heading"></div><div class="skeleton skeleton-line"></div><div class="requisition-skeleton-row"><span></span><span></span><span></span><span></span><span></span></div>
+    </div>
+  } @else if (!canView()) {
+    <div class="state-card" role="status">
+      <span class="material-symbols-rounded state-icon" aria-hidden="true">lock</span>
+      <div><h2>Access restricted</h2><p>You do not have permission to view purchase requisitions.</p></div>
+    </div>
+  } @else {
+
+    <!-- View Navigation -->
+    <nav class="company-view-switch" aria-label="Purchase requisition views">
+      <button type="button" [class.is-active]="mode() === 'list'"
+        [attr.aria-current]="mode() === 'list' ? 'page' : null"
+        [disabled]="saving() || action() !== null"
+        (click)="showDirectory()">
+        <span class="material-symbols-rounded" aria-hidden="true">view_list</span>
+        Directory
+      </button>
+      <button type="button" [class.is-active]="mode() === 'detail'"
+        [attr.aria-current]="mode() === 'detail' ? 'page' : null"
+        [disabled]="mode() !== 'list' || !hasSelectedRequisition() || saving() || action() !== null"
+        (click)="showDetails()">
+        <span class="material-symbols-rounded" aria-hidden="true">description</span>
+        Requisition Details
+      </button>
+      @if (mode() === 'create' || mode() === 'edit') {
+        <button type="button" class="is-active" aria-current="page" [disabled]="saving()">
+          <span class="material-symbols-rounded" aria-hidden="true">edit_note</span>
+          {{mode() === 'create' ? 'New Requisition' : 'Edit Draft'}}
+        </button>
+      }
+    </nav>
+
+    @if (mode() === 'list') {
+    <article class="form-card company-directory">
+      <header class="form-card-header">
+        <div><h2>Requisition directory</h2><p>Find requests by reference, purpose, product or status.</p></div>
+        @if (list(); as data) {
+          <span class="count-label">{{data.totalCount | number}} matching {{data.totalCount === 1 ? 'request' : 'requests'}}</span>
+        }
+      </header>
+      <form class="filters" [formGroup]="filters" (ngSubmit)="applyFilters()" novalidate>
+        <div class="form-field field-search">
+          <label for="pr-search">Search requisitions</label>
+          <div class="input-icon"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="pr-search" formControlName="search" placeholder="Reference, purpose, product or SKU" maxlength="100"></div>
+        </div>
+        <div class="form-field"><label for="pr-status">Status</label>
+          <select id="pr-status" formControlName="status"><option value="">All statuses</option>
+            @for (status of statuses; track status.value) { <option [value]="status.value">{{status.label}}</option> }
+          </select>
+        </div>
+        <div class="form-field"><label for="pr-priority">Priority</label>
+          <select id="pr-priority" formControlName="priority"><option value="">All priorities</option>
+            @for (priority of priorities; track priority.value) { <option [value]="priority.value">{{priority.label}}</option> }
+          </select>
+        </div>
+        <div class="form-field"><label for="pr-from">Date from</label><input id="pr-from" type="date" formControlName="dateFrom"></div>
+        <div class="form-field"><label for="pr-to">Date to</label><input id="pr-to" type="date" formControlName="dateTo"></div>
+        <div class="filter-actions">
+          <button class="button button-primary" type="submit" [disabled]="listLoading()"><span class="material-symbols-rounded" aria-hidden="true">filter_alt</span>Apply filters</button>
+          <button class="button button-secondary" type="button" [disabled]="listLoading()" (click)="clearFilters()">Clear</button>
+        </div>
+      </form>
+      @if (listLoading()) {
+        <div class="requisition-skeleton" role="status" aria-label="Loading requisitions">
+          @for (row of [1,2,3,4,5]; track row) { <div class="requisition-skeleton-row"><span></span><span></span><span></span><span></span><span></span></div> }
+        </div>
+      } @else if (listFailed()) {
+        <div class="company-empty-state" role="status"><span class="material-symbols-rounded state-icon" aria-hidden="true">cloud_off</span>
+          <h3>Unable to load requisitions</h3><p>Check your connection and try again.</p>
+          <button type="button" class="button button-secondary" (click)="loadList()">Try again</button>
+        </div>
+      } @else if (list(); as data) {
+        @if (data.items.length) {
+          <div class="warehouse-table-scroll" tabindex="0" aria-label="Purchase requisitions table">
+            <table class="warehouse-directory-table">
+              <thead><tr><th scope="col">Requisition / Purpose</th><th scope="col">Warehouse</th><th scope="col">Requested / Required</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Requested by</th><th scope="col" class="amount-cell">Lines</th><th scope="col" class="amount-cell">Action</th></tr></thead>
+              <tbody>
+                @for (item of data.items; track item.id) {
+                  <tr>
+                    <td class="reference-cell"><button class="requisition-link" type="button" (click)="openDetail(item.id)">{{item.requisitionNumber}}</button><span class="cell-secondary purpose-text" [attr.title]="item.purpose">{{item.purpose}}</span></td>
+                    <td>{{item.warehouseName}}</td>
+                    <td><span class="cell-primary">{{item.businessDate | date:'dd MMM yyyy'}}</span><span class="cell-secondary">By {{item.requiredDate | date:'dd MMM yyyy'}}</span></td>
+                    <td><span class="priority" [attr.data-priority]="item.priority">{{priorityLabel(item.priority)}}</span></td>
+                    <td><span class="status-badge" [attr.data-status]="item.status">{{statusLabel(item.status)}}</span></td>
+                    <td>{{item.requestedByName || 'User unavailable'}}<span class="cell-secondary">{{item.requestedAtUtc | date:'dd MMM, h:mm a'}}</span></td>
+                    <td class="amount-cell numeric">{{item.lineCount}}</td>
+                    <td class="amount-cell"><button class="button button-secondary category-row-action" type="button" (click)="openDetail(item.id)" [attr.aria-label]="'View ' + item.requisitionNumber">View <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="company-empty-state" role="status">
+            <span class="material-symbols-rounded state-icon" aria-hidden="true">assignment</span>
+            <strong>No requisitions found</strong><p>Change your filters or create a requisition for this branch.</p>
+            @if (canCreate()) { <button class="button button-primary" type="button" (click)="startCreate()"><span class="material-symbols-rounded" aria-hidden="true">add</span>New requisition</button> }
+          </div>
+        }
+        <footer class="warehouse-directory-pagination">
+          <span>{{data.totalCount | number}} {{data.totalCount === 1 ? 'request' : 'requests'}}</span>
+          <div class="warehouse-directory-page-controls">
+            <label for="pr-page-size">Rows per page</label><select id="pr-page-size" [value]="data.pageSize.toString()" (change)="changePageSize($any($event.target).value)"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select>
+            <span>Page {{data.pageNumber || 1}} of {{data.totalPages || 1}}</span>
+            <button class="button button-secondary category-row-action" type="button" [disabled]="data.pageNumber <= 1" (click)="changePage(data.pageNumber-1)">Previous</button>
+            <button class="button button-secondary category-row-action" type="button" [disabled]="data.pageNumber >= data.totalPages" (click)="changePage(data.pageNumber+1)">Next</button>
+          </div>
+        </footer>
+      }
+    </article>
+  } @else if (mode() === 'detail') {
+    <button class="requisition-link back-link" type="button" [disabled]="saving()" (click)="back()"><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>Back to requisitions</button>
+    @if (detailLoading()) {
+      <div class="form-card requisition-skeleton-card" role="status" aria-label="Loading requisition"><div class="skeleton skeleton-heading"></div><div class="skeleton skeleton-line"></div><div class="requisition-skeleton-row"><span></span><span></span><span></span><span></span><span></span></div><div class="requisition-skeleton-row"><span></span><span></span><span></span><span></span><span></span></div></div>
+    } @else if (detailFailed()) {
+      <div class="state-card" role="status"><span class="material-symbols-rounded state-icon" aria-hidden="true">cloud_off</span><div><h2>Requisition unavailable</h2><p>Try loading the requisition again.</p></div><button class="button button-secondary" type="button" (click)="reloadDetail()">Try again</button></div>
+    } @else if (detail(); as data) {
+      <article class="form-card document-card">
+        <header class="form-card-header document-header">
+          <div class="document-title"><span class="document-icon material-symbols-rounded" aria-hidden="true">assignment</span><div>
+            <div class="title-row"><h2>{{data.document.requisitionNumber}}</h2><span class="status-badge" [attr.data-status]="data.document.status">{{statusLabel(data.document.status)}}</span></div>
+            <p>{{data.branchName}} · {{data.document.warehouseName}}</p>
+          </div></div>
+          <div class="page-actions">
+            <button class="button button-secondary" type="button" [disabled]="saving() || action() !== null" (click)="reloadDetail()"><span class="material-symbols-rounded" aria-hidden="true">refresh</span>Refresh</button>
+            @if (mayEdit()) { <button class="button button-secondary" type="button" [disabled]="saving() || action() !== null" (click)="startEdit()"><span class="material-symbols-rounded" aria-hidden="true">edit</span>Edit draft</button> }
+            @for (item of availableActions(); track item) {
+              <button type="button" class="button" [class.button-primary]="item === Action.Submit || item === Action.Approve" [class.button-danger]="item === Action.Reject || item === Action.Cancel" [class.button-secondary]="item === Action.Reopen" [disabled]="saving() || action() !== null" (click)="beginAction(item)">{{actionLabel(item)}}</button>
+            }
+          </div>
+        </header>
+        <dl class="document-facts">
+          <div><dt>Requisition date</dt><dd>{{data.document.businessDate | date:'dd MMM yyyy'}}</dd></div>
+          <div><dt>Required by</dt><dd>{{data.document.requiredDate | date:'dd MMM yyyy'}}</dd></div>
+          <div><dt>Priority</dt><dd><span class="priority" [attr.data-priority]="data.document.priority">{{priorityLabel(data.document.priority)}}</span></dd></div>
+          <div><dt>Requested by</dt><dd>{{data.document.requestedByName || 'User unavailable'}}</dd></div>
+          <div><dt>Submitted at</dt><dd>{{data.submittedAtUtc ? (data.submittedAtUtc | date:'dd MMM yyyy, h:mm a') : '—'}}</dd></div>
+          <div><dt>Reviewed by</dt><dd>{{data.reviewedByName || '—'}}</dd></div>
+          <div><dt>Reviewed at</dt><dd>{{data.reviewedAtUtc ? (data.reviewedAtUtc | date:'dd MMM yyyy, h:mm a') : '—'}}</dd></div>
+          <div><dt>Product lines</dt><dd>{{data.lines.length}}</dd></div>
+          <div class="fact-wide"><dt>Purpose</dt><dd class="wrap-text">{{data.document.purpose}}</dd></div>
+          @if (data.notes) { <div class="fact-wide"><dt>Notes</dt><dd class="wrap-text">{{data.notes}}</dd></div> }
+          @if (data.reviewRemarks) { <div class="fact-wide"><dt>Review remarks</dt><dd class="wrap-text">{{data.reviewRemarks}}</dd></div> }
+        </dl>
+      </article>
+
+      @if (action(); as decision) {
+        <article class="form-card confirmation-card">
+          <header class="form-card-header"><div><h2>{{actionLabel(decision)}}</h2><p>{{actionDescription(decision)}}</p></div><button type="button" class="button button-secondary category-row-action" (click)="closeAction()" [disabled]="saving()">Close</button></header>
+          <div class="form-card-body">
+            @if (decision !== Action.Submit) {
+              <div class="form-field"><label for="pr-review-remarks">Remarks @if (actionRequiresRemarks()) { <span class="required">*</span> }</label>
+                <textarea id="pr-review-remarks" rows="3" [formControl]="actionRemarks" maxlength="1000" placeholder="Enter decision remarks" [readonly]="saving()"></textarea>
+              </div>
+            }
+            <div class="confirmation-actions"><button class="button button-secondary" type="button" [disabled]="saving()" (click)="closeAction()">Back</button>
+              <button class="button" [class.button-danger]="decision === Action.Reject || decision === Action.Cancel" [class.button-primary]="decision !== Action.Reject && decision !== Action.Cancel" type="button" [disabled]="saving()" (click)="confirmAction()">{{saving() ? 'Saving…' : actionLabel(decision)}}</button>
+            </div>
+          </div>
+        </article>
+      }
+
+      <article class="form-card company-directory">
+        <header class="form-card-header"><div><h2>Requested products</h2><p>Quantities in requested and base units.</p></div><span class="count-label">{{data.lines.length}} {{data.lines.length === 1 ? 'line' : 'lines'}}</span></header>
+        @if (data.lines.length) {
+          <div class="warehouse-table-scroll" tabindex="0" aria-label="Requested products">
+            <table class="warehouse-directory-table"><thead><tr><th scope="col">Product / SKU</th><th scope="col">Requested unit</th><th scope="col" class="amount-cell">Quantity</th><th scope="col" class="amount-cell">Conversion</th><th scope="col" class="amount-cell">Base quantity</th><th scope="col">Notes</th></tr></thead>
+              <tbody>@for (line of data.lines; track line.lineKey) {
+                <tr><td><span class="cell-primary">{{line.productName}}</span><span class="cell-secondary">{{line.sku}}</span></td>
+                  <td>{{line.requestedUnitName}}</td><td class="amount-cell numeric">{{line.requestedQuantity | number:'1.0-4'}}</td>
+                  <td class="amount-cell numeric">{{line.conversionFactor | number:'1.0-4'}}</td>
+                  <td class="amount-cell numeric"><strong>{{line.baseQuantity | number:'1.0-4'}}</strong><span class="cell-secondary">{{line.baseUnitName}}</span></td><td class="wrap-text">{{line.notes || '—'}}</td>
+                </tr>
+              }</tbody>
+            </table>
+          </div>
+        } @else { <div class="company-empty-state compact"><span class="material-symbols-rounded state-icon" aria-hidden="true">inventory_2</span><strong>No product lines</strong><p>Add products to the draft before submitting.</p></div> }
+      </article>
+
+      <article class="form-card company-directory">
+        <header class="form-card-header"><div><h2>Approval history</h2><p>Recorded workflow decisions and remarks.</p></div></header>
+        <div class="warehouse-table-scroll" tabindex="0" aria-label="Approval history">
+          <table class="warehouse-directory-table history-table"><thead><tr><th scope="col">Revision</th><th scope="col">Previous status</th><th scope="col">New status</th><th scope="col">Performed by</th><th scope="col">Date & time</th><th scope="col">Remarks</th></tr></thead>
+            <tbody>@for (event of data.history; track event.revision) {
+              <tr><td class="numeric">{{event.revision}}</td><td>{{statusLabel(event.previousStatus)}}</td>
+                <td><span class="status-badge" [attr.data-status]="event.status">{{statusLabel(event.status)}}</span></td>
+                <td>{{event.performedByName || 'User unavailable'}}</td><td>{{event.performedAtUtc | date:'dd MMM yyyy, h:mm a'}}</td><td class="wrap-text">{{event.remarks || '—'}}</td></tr>
+            } @empty { <tr><td colspan="6">No workflow history available.</td></tr> }</tbody>
+          </table>
+        </div>
+      </article>
+    }
+  } @else {
+    <button class="requisition-link back-link" type="button" [disabled]="saving()" (click)="back()"><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>{{mode() === 'edit' ? 'Back to details' : 'Back to requisitions'}}</button>
+    @if (discardRequested()) {
+      <article class="form-card confirmation-card"><header class="form-card-header"><div><h2>Discard unsaved changes?</h2><p>Your edits have not been saved.</p></div></header><div class="form-card-body confirmation-actions"><button class="button button-secondary" type="button" (click)="keepEditing()">Keep editing</button><button class="button button-danger" type="button" (click)="discard()">Discard changes</button></div></article>
+    }
+    <article class="form-card company-directory">
+      <header class="form-card-header"><div><h2>{{mode() === 'create' ? 'New purchase requisition' : 'Edit ' + (detail()?.document.requisitionNumber || 'draft')}}</h2><p>Specify the destination, required date and reason for purchase.</p></div><span class="status-badge" data-status="1">Draft</span></header>
+      @if (lookupFailed() && !lookups()) {
+        <div class="company-empty-state" role="status"><span class="material-symbols-rounded state-icon" aria-hidden="true">cloud_off</span><h3>Unable to load purchase options</h3><button class="button button-secondary" type="button" (click)="loadLookups()">Try again</button></div>
+      } @else if (!lookups()) {
+        <div class="requisition-skeleton" role="status" aria-label="Loading warehouse options"><div class="requisition-skeleton-row"><span></span><span></span><span></span><span></span><span></span></div><div class="requisition-skeleton-row"><span></span><span></span><span></span><span></span><span></span></div></div>
+      } @else if (lookups(); as lookup) {
+        <form [formGroup]="draft" (ngSubmit)="saveDraft()" novalidate>
+          <fieldset class="document-form form-card-body" [disabled]="saving()">
+          <div class="form-field"><label for="pr-warehouse">Destination warehouse <span class="required">*</span></label>
+            <select id="pr-warehouse" formControlName="warehouseId" required>
+              <option value="">Select warehouse</option>
+              @for (warehouse of lookup.warehouses; track warehouse.id) { <option [value]="warehouse.id">{{warehouse.name}} · {{warehouse.code}}</option> }
+            </select>
+          </div>
+          <div class="form-field"><label for="pr-business-date">Requisition date <span class="required">*</span></label><input id="pr-business-date" type="date" formControlName="businessDate" required [max]="lookup.businessDate" [readonly]="mode() === 'edit' || saving()"></div>
+          <div class="form-field"><label for="pr-required-date">Required by <span class="required">*</span></label><input id="pr-required-date" type="date" formControlName="requiredDate" required [min]="draft.controls.businessDate.value" [readonly]="saving()"></div>
+          <div class="form-field"><label for="pr-draft-priority">Priority <span class="required">*</span></label><select id="pr-draft-priority" formControlName="priority" required>@for (priority of priorities; track priority.value) { <option [value]="priority.value">{{priority.label}}</option> }</select></div>
+          <div class="form-field form-wide"><label for="pr-purpose">Purpose <span class="required">*</span></label><input id="pr-purpose" formControlName="purpose" required maxlength="500" placeholder="e.g. Replenishment for upcoming promotion" [readonly]="saving()"></div>
+          <div class="form-field form-full"><label for="pr-notes">Notes</label><textarea id="pr-notes" formControlName="notes" maxlength="1000" rows="2" placeholder="Additional instructions (optional)" [readonly]="saving()"></textarea></div>
+          </fieldset>
+        </form>
+        @if (!lookup.warehouses.length) { <div class="inline-note">No active warehouses are configured for this branch. Configure a warehouse before saving.</div> }
+      }
+    </article>
+
+    <article class="form-card company-directory">
+      <header class="form-card-header"><div><h2>Product selection</h2><p>Search active products available in this branch.</p></div></header>
+      <form class="product-search" (submit)="$event.preventDefault(); searchProducts()">
+        <div class="form-field"><label for="pr-product-search">Search product name, code or SKU</label><div class="input-icon"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="pr-product-search" [formControl]="productSearch" maxlength="100" placeholder="Search product catalog" [readonly]="saving()"></div></div>
+        <button class="button button-primary" type="submit" [disabled]="lookupLoading() || saving()"><span class="material-symbols-rounded" aria-hidden="true">search</span>Search</button>
+      </form>
+      @if (lookupLoading()) {
+        <div class="requisition-skeleton" role="status" aria-label="Searching products">@for (row of [1,2,3]; track row) { <div class="requisition-skeleton-row"><span></span><span></span><span></span><span></span><span></span></div> }</div>
+      } @else if (lookupFailed()) {
+        <div class="company-empty-state compact" role="status"><h3>Product search unavailable</h3><button class="button button-secondary" type="button" (click)="loadLookups()">Try again</button></div>
+      } @else if (lookups(); as lookup) {
+        @if (lookup.products.length) {
+          <div class="warehouse-table-scroll product-picker-scroll" tabindex="0" aria-label="Product search results">
+            <table class="warehouse-directory-table product-table"><thead><tr><th scope="col">Product / SKU</th><th scope="col">Base unit</th><th scope="col" class="amount-cell">Purchase packs</th><th scope="col" class="amount-cell">Action</th></tr></thead>
+              <tbody>@for (product of lookup.products; track product.productVariantId) {
+                <tr><td><span class="cell-primary">{{product.productName}}</span><span class="cell-secondary">{{product.sku}}</span></td><td>{{product.baseUnitName}}</td><td class="amount-cell">{{product.packs.length}}</td>
+                  <td class="amount-cell"><button class="button category-row-action" [class.button-secondary]="hasProduct(product.productVariantId)" [class.button-outline]="!hasProduct(product.productVariantId)" type="button" [disabled]="saving()" (click)="selectProduct(product)">
+                    <span class="material-symbols-rounded" aria-hidden="true">{{hasProduct(product.productVariantId) ? 'refresh' : 'add'}}</span>{{hasProduct(product.productVariantId) ? 'Refresh units' : 'Add'}}
+                  </button></td></tr>
+              }</tbody>
+            </table>
+          </div>
+        } @else { <div class="company-empty-state compact"><span class="material-symbols-rounded state-icon" aria-hidden="true">search_off</span><strong>No matching products</strong><p>Try a different search.</p></div> }
+        <footer class="warehouse-directory-pagination"><span>{{lookup.totalCount | number}} matching products</span><div class="warehouse-directory-page-controls"><span>Page {{lookup.pageNumber}} of {{lookup.totalPages || 1}}</span>
+          <button type="button" class="button button-secondary category-row-action" [disabled]="lookup.pageNumber <= 1 || saving()" (click)="loadLookups(lookup.pageNumber-1)">Previous</button>
+          <button type="button" class="button button-secondary category-row-action" [disabled]="lookup.pageNumber >= lookup.totalPages || saving()" (click)="loadLookups(lookup.pageNumber+1)">Next</button>
+        </div></footer>
+      }
+    </article>
+
+    <article class="form-card company-directory">
+      <header class="form-card-header"><div><h2>Requested products</h2><p>Set the requested unit and quantity for each SKU.</p></div><span class="count-label">{{lines().length}} of 500 lines</span></header>
+      @if (lines().length) {
+        <div class="warehouse-table-scroll" tabindex="0" aria-label="Draft product lines">
+          <table class="warehouse-directory-table edit-table"><thead><tr><th scope="col">Product / SKU</th><th scope="col">Requested unit</th><th scope="col">Quantity</th><th scope="col" class="amount-cell">Base quantity</th><th scope="col">Line notes</th><th scope="col" class="action-cell">Action</th></tr></thead>
+            <tbody>@for (line of lines(); track line.lineKey) {
+              <tr><td><span class="cell-primary">{{line.productName}}</span><span class="cell-secondary">{{line.sku}}</span></td>
+                <td><select [attr.aria-label]="'Purchase unit for ' + line.sku" [value]="line.unitReviewRequired ? 'review' : (line.supplierProductId?.toString() || '')" [disabled]="saving()" (change)="setPack(line.lineKey, $any($event.target).value)">
+                  @if (line.unitReviewRequired) { <option value="review" disabled>Confirm purchase unit</option> }
+                  <option value="">{{line.baseUnitName}} (base unit)</option>
+                  @for (pack of line.packs; track pack.supplierProductId) { <option [value]="pack.supplierProductId">{{pack.unitOfMeasureName}} × {{pack.conversionFactor}} · {{pack.supplierName}}</option> }
+                </select><span class="cell-secondary">{{(selectedPack(line)?.conversionFactor || 1) | number:'1.0-4'}} {{line.baseUnitName}} per unit</span></td>
+                <td><input class="quantity-input" type="text" inputmode="decimal" [attr.aria-label]="'Requested quantity for ' + line.sku" [value]="line.quantity" [readonly]="saving()" [attr.aria-invalid]="baseQuantity(line) === null" (input)="setQuantity(line.lineKey, $any($event.target).value)"></td>
+                <td class="amount-cell numeric">@if (baseQuantity(line); as quantity) { <strong>{{quantity | number:'1.0-4'}}</strong> } @else { <span class="invalid-value">—</span> }<span class="cell-secondary">{{line.baseUnitName}}</span></td>
+                <td><input class="notes-input" [attr.aria-label]="'Notes for ' + line.sku" [value]="line.notes" maxlength="500" placeholder="Optional" [readonly]="saving()" (input)="setLineNotes(line.lineKey, $any($event.target).value)"></td>
+                <td><button type="button" class="icon-button" [attr.aria-label]="'Remove ' + line.sku" [disabled]="saving()" (click)="removeLine(line.lineKey)"><span class="material-symbols-rounded" aria-hidden="true">delete_outline</span></button></td>
+              </tr>
+            }</tbody>
+          </table>
+        </div>
+      } @else { <div class="company-empty-state"><span class="material-symbols-rounded state-icon" aria-hidden="true">inventory_2</span><strong>No products added</strong><p>Search the catalog above and add the items required for this requisition.</p></div> }
+      <div class="inline-note"><span class="material-symbols-rounded" aria-hidden="true">info</span>A draft may be saved without items. At least one valid product is required before submission for approval.</div>
+      <footer class="editor-footer"><span>{{dirty() ? 'Unsaved changes' : 'No unsaved changes'}}</span><div class="page-actions">
+        <button class="button button-secondary" type="button" [disabled]="saving()" (click)="back()">Cancel</button>
+        <button class="button button-primary" type="button" [disabled]="saving() || lookupLoading() || !lookups() || discardRequested()" (click)="saveDraft()"><span class="material-symbols-rounded" aria-hidden="true">save</span>{{saving() ? 'Saving…' : 'Save draft'}}</button>
+      </div></footer>
+    </article>
+  }
+  }
+</section>

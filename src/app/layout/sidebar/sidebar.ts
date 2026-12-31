@@ -406,15 +406,19 @@ export class Sidebar {
       label: 'Purchases',
       icon: 'shopping_cart',
       children: [
-        { label: 'Purchase Requisitions', icon: 'assignment' },
-        { label: 'Supplier Quotations', icon: 'request_quote' },
+        { label: 'Purchase Requisitions', icon: 'assignment', route: '/branch/purchases/purchase-requisitions', workspaceScope: 'branch', implemented: true },
+        { label: 'Request for Quotations (RFQ)', icon: 'request_quote' },
+        { label: 'Supplier Quotations', icon: 'description' },
+        { label: 'Purchase Agreements', icon: 'handshake' },
         { label: 'Purchase Orders', icon: 'shopping_basket' },
         { label: 'Purchase Approvals', icon: 'approval' },
-        { label: 'Goods Receiving', icon: 'move_to_inbox' },
-        { label: 'Purchase Invoices', icon: 'description' },
+        { label: 'Goods Receiving (GRN)', icon: 'move_to_inbox' },
+        { label: 'Direct Purchase', icon: 'add_shopping_cart' },
+        { label: 'Purchase Invoices', icon: 'receipt_long' },
+        { label: 'Landed Cost Management', icon: 'calculate' },
         { label: 'Purchase Returns', icon: 'assignment_return' },
         { label: 'Supplier Payments', icon: 'payments' },
-        { label: 'Purchase History', icon: 'history' }
+        { label: 'Purchase Reports', icon: 'analytics' }
       ]
     },
 

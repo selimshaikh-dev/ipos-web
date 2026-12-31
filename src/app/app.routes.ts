@@ -87,6 +87,18 @@ export const routes: Routes = [
         title: 'Dashboard | iPOS'
       },
       {
+        path: 'branch/purchases/purchase-requisitions',
+        loadComponent: () =>
+          import('./features/purchases/purchase-requisitions/pages/purchase-requisitions/purchase-requisitions')
+            .then(m => m.PurchaseRequisitions),
+        canActivate: [permissionGuard],
+        canDeactivate: [(component: { canDeactivate(): boolean }) => component.canDeactivate()],
+        data: {
+          workspaceScope: 'branch' satisfies WorkspaceRouteScope
+        },
+        title: 'Purchase Requisitions | iPOS'
+      },
+      {
         path: 'branch/dashboard',
         loadComponent: () =>
           import('./features/branch/pages/branch-dashboard/branch-dashboard')

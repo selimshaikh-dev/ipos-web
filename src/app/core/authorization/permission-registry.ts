@@ -242,6 +242,18 @@ export const PermissionCodes = {
     view: 'supplier.performance.view'
   },
 
+  // Purchase Requisitions - Branch Scope
+  purchaseRequisitions: {
+    view: 'purchase.requisition.view',
+    create: 'purchase.requisition.create',
+    update: 'purchase.requisition.update',
+    submit: 'purchase.requisition.submit',
+    approve: 'purchase.requisition.approve',
+    reject: 'purchase.requisition.reject',
+    reopen: 'purchase.requisition.reopen',
+    cancel: 'purchase.requisition.cancel'
+  },
+
   // User Management
   users: {
     view: 'user.view',
@@ -341,6 +353,12 @@ export interface PermissionRequirement {
 export const RoutePermissionRegistry: Readonly<
   Record<string, PermissionRequirement>
 > = {
+
+  // Purchases / Purchase Requisitions - Branch Scope
+  '/branch/purchases/purchase-requisitions': {
+    code: PermissionCodes.purchaseRequisitions.view,
+    scope: 'branch'
+  },
 
   // Organization / Branch Management
   '/settings/organization/branch-management': {
