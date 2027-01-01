@@ -10,11 +10,13 @@ import {
 } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, finalize } from 'rxjs';
 
 import {
+  PurchaseRequisitionBranch,
   PurchaseRequisition,
   PurchaseRequisitionAction,
   PurchaseRequisitionLineInput,
@@ -30,7 +32,7 @@ import { PurchaseRequisitionService } from '../../service/purchase-requisition.s
 import { NotificationService } from '../../../../../core/notifications/notification.service';
 import { WorkspaceContextService } from '../../../../../core/workspace/services/workspace-context.service';
 import { EffectivePermissionService } from '../../../../../core/authorization/effective-permission.service';
-import { PermissionCodes } from '../../../../../core/authorization/permission-registry';
+import { PermissionCode, PermissionCodes } from '../../../../../core/authorization/permission-registry';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
 
 interface PurchaseRequisitionRequestScope {
@@ -55,7 +57,7 @@ interface PurchaseRequisitionDraftLine {
 }
 
 type PurchaseRequisitionView = 'list' | 'detail' | 'create' | 'edit';
-type PurchaseRequisitionRequestChannel = 'list' | 'detail' | 'lookup' | 'write';
+type PurchaseRequisitionRequestChannel = 'branches' | 'list' | 'detail' | 'lookup' | 'write';
 
 @Component({
   selector: 'app-purchase-requisitions',
@@ -83,25 +85,43 @@ export class PurchaseRequisitions {
   // Workspace and Permissions
   // =========================================================
 
+  readonly companyScope = inject(ActivatedRoute).snapshot.data['workspaceScope'] === 'company';
   readonly companyId = this.workspaceContext.companyId;
-  readonly branchId = this.workspaceContext.branchId;
-  readonly branchName = this.workspaceContext.branchName;
-  readonly permissionStatus = this.permissionService.branchStatus;
-  readonly canView = computed(() => this.permissionService.hasBranchPermission(this.codes.view));
+  // Company directories do not depend on the globally selected branch.
+  readonly branchId = computed(() => this.companyScope ? 0 : this.workspaceContext.branchId());
+  readonly companyName = this.workspaceContext.companyName;
+  readonly branches = signal<PurchaseRequisitionBranch[]>([]);
+  readonly branchesLoading = signal(false);
+  readonly branchesFailed = signal(false);
+  readonly directoryBranchId = signal(0);
+  readonly documentBranchId = signal(0);
+  readonly choosingBranch = signal(false);
+  readonly branchName = computed(() => this.companyScope
+    ? (this.branches().find(x => x.id === this.documentBranchId())?.name ??
+        this.detail()?.branchName ?? this.list()?.items.find(x => x.branchId === this.documentBranchId())?.branchName ??
+        'Selected branch')
+    : this.workspaceContext.branchName());
+  readonly permissionStatus = this.companyScope ? this.permissionService.companyStatus : this.permissionService.branchStatus;
+
+  private hasPermission(code: PermissionCode): boolean {
+    return this.companyScope ? this.permissionService.hasCompanyPermission(code) :
+      this.permissionService.hasBranchPermission(code);
+  }
+  readonly canView = computed(() => this.hasPermission(this.codes.view));
   readonly canCreate = computed(() => this.canView() &&
-    this.permissionService.hasBranchPermission(this.codes.create));
+    this.hasPermission(this.codes.create));
   readonly canUpdate = computed(() => this.canView() &&
-    this.permissionService.hasBranchPermission(this.codes.update));
+    this.hasPermission(this.codes.update));
   readonly canSubmit = computed(() => this.canView() &&
-    this.permissionService.hasBranchPermission(this.codes.submit));
+    this.hasPermission(this.codes.submit));
   readonly canApprove = computed(() => this.canView() &&
-    this.permissionService.hasBranchPermission(this.codes.approve));
+    this.hasPermission(this.codes.approve));
   readonly canReject = computed(() => this.canView() &&
-    this.permissionService.hasBranchPermission(this.codes.reject));
+    this.hasPermission(this.codes.reject));
   readonly canReopen = computed(() => this.canView() &&
-    this.permissionService.hasBranchPermission(this.codes.reopen));
+    this.hasPermission(this.codes.reopen));
   readonly canCancel = computed(() => this.canView() &&
-    this.permissionService.hasBranchPermission(this.codes.cancel));
+    this.hasPermission(this.codes.cancel));
 
   private readonly permissionSignature = computed(() =>
     [this.canView(), this.canCreate(), this.canUpdate(), this.canSubmit(),
@@ -232,8 +252,9 @@ export class PurchaseRequisitions {
         this.resetScope();
         if (initialized && authenticated && ready && allowed &&
             typeof companyId === 'number' && companyId > 0 &&
-            typeof branchId === 'number' && branchId > 0) {
+            typeof branchId === 'number' && (this.companyScope || branchId > 0)) {
           this.scope = { companyId, branchId, generation, permissionSignature };
+          if (this.companyScope) this.loadBranches();
           this.loadList();
         }
       });
@@ -295,6 +316,8 @@ export class PurchaseRequisitions {
   }
 
   clearFilters(): void {
+    this.directoryBranchId.set(0);
+    this.choosingBranch.set(false);
     this.filters.reset({ search: '', status: '', priority: '', dateFrom: '', dateTo: '' });
     this.appliedQuery = this.defaultQuery(this.appliedQuery.pageSize);
     this.loadList();
@@ -313,13 +336,49 @@ export class PurchaseRequisitions {
     this.loadList();
   }
 
+  loadBranches(): void {
+    const scope = this.getScope();
+    if (!scope || !this.companyScope) return;
+    this.branchesFailed.set(false);
+    this.run('branches', this.requisitionService.getBranches(scope.companyId), this.branchesLoading,
+      data => {
+        if (!Array.isArray(data) || data.some(x => !Number.isSafeInteger(x.id) || x.id <= 0)) {
+          this.branches.set([]);
+          this.branchesFailed.set(true);
+          this.notificationService.error('The branch directory response could not be verified.');
+          return;
+        }
+        this.branches.set(data);
+        if (this.directoryBranchId() && !data.some(x => x.id === this.directoryBranchId())) {
+          this.directoryBranchId.set(0);
+          this.appliedQuery = { ...this.appliedQuery, pageNumber: 1 };
+          this.loadList();
+        }
+      }, () => { this.branchesFailed.set(true); this.branches.set([]); });
+  }
+
+  changeDirectoryBranch(value: string): void {
+    if (!this.companyScope || this.mode() !== 'list' || this.saving()) return;
+    const id = Number(value);
+    if (id !== 0 && !this.branches().some(x => x.id === id)) return;
+    this.directoryBranchId.set(id);
+    this.cancel('detail');
+    this.detail.set(null);
+    this.openedId = null;
+    this.choosingBranch.set(false);
+    this.appliedQuery = { ...this.appliedQuery, pageNumber: 1 };
+    this.loadList();
+  }
+
   loadList(): void {
     const scope = this.getScope();
     if (!scope) return;
+    const branchId = this.companyScope ? this.directoryBranchId() : scope.branchId;
     this.listFailed.set(false);
-    this.run('list', this.requisitionService.getRequisitions(scope.companyId, scope.branchId, this.appliedQuery),
+    this.run('list', this.requisitionService.getRequisitions(scope.companyId, branchId, this.appliedQuery, this.companyScope),
       this.listLoading, data => {
-        if (data.items.some(x => x.companyId !== scope.companyId || x.branchId !== scope.branchId)) {
+        if (data.items.some(x => x.companyId !== scope.companyId || !Number.isSafeInteger(x.branchId) || x.branchId <= 0 ||
+            (branchId > 0 && x.branchId !== branchId))) {
           this.list.set(null);
           this.listFailed.set(true);
           this.notificationService.error('The requisition list response could not be verified.');
@@ -338,9 +397,10 @@ export class PurchaseRequisitions {
   // Requisition Details
   // =========================================================
 
-  openDetail(id: number): void {
-    if (this.saving() || this.action() !== null) return;
-    const scope = this.getScope();
+  openDetail(id: number, branchId?: number): void {
+    if (this.saving() || this.dirty() || this.action() !== null || !Number.isSafeInteger(id) || id <= 0) return;
+    if (!this.selectDocumentBranch(id, branchId)) return;
+    const scope = this.getOperationScope();
     if (!scope) return;
     this.cancel('lookup');
     this.discardRequested.set(false);
@@ -349,7 +409,7 @@ export class PurchaseRequisitions {
     this.detail.set(null);
     this.action.set(null);
     this.detailFailed.set(false);
-    this.run('detail', this.requisitionService.getById(scope.companyId, scope.branchId, id), this.detailLoading, data => {
+    this.run('detail', this.requisitionService.getById(scope.companyId, scope.branchId, id, this.companyScope), this.detailLoading, data => {
       if (!this.matches(data, scope, id)) {
         this.detailFailed.set(true);
         this.notificationService.error('The requisition response could not be verified.');
@@ -367,8 +427,20 @@ export class PurchaseRequisitions {
   // Draft Editor
   // =========================================================
 
-  startCreate(): void {
-    if (!this.getScope() || !this.canCreate() || this.saving()) return;
+  startCreate(branch?: string): void {
+    if (!this.getScope() || !this.canCreate() || this.saving() || this.mode() !== 'list') return;
+    if (this.companyScope) {
+      const id = branch === undefined ? this.directoryBranchId() : Number(branch);
+      if (id <= 0 || !this.branches().some(x => x.id === id)) {
+        this.choosingBranch.set(true);
+        if (branch !== undefined) this.notificationService.warning('Select an active branch to continue.');
+        if (!this.branches().length && !this.branchesLoading()) this.loadBranches();
+        return;
+      }
+      this.documentBranchId.set(id);
+      this.choosingBranch.set(false);
+    }
+    this.cancel('detail');
     this.mode.set('create');
     this.detail.set(null);
     this.openedId = null;
@@ -498,10 +570,10 @@ export class PurchaseRequisitions {
   }
 
   loadLookups(page = 1): void {
-    const scope = this.getScope();
+    const scope = this.getOperationScope();
     if (!scope || !['create', 'edit'].includes(this.mode())) return;
     this.lookupFailed.set(false);
-    this.run('lookup', this.requisitionService.getLookups(scope.companyId, scope.branchId, this.lookupSearch, page),
+    this.run('lookup', this.requisitionService.getLookups(scope.companyId, scope.branchId, this.lookupSearch, page, this.companyScope),
       this.lookupLoading, data => {
         this.lookups.set(data);
         if (this.mode() === 'create' && !this.draft.controls.businessDate.value) {
@@ -600,7 +672,7 @@ export class PurchaseRequisitions {
   // =========================================================
 
   saveDraft(): void {
-    const scope = this.getScope();
+    const scope = this.getOperationScope();
     const mode = this.mode();
     const data = this.detail();
     const lookup = this.lookups();
@@ -642,8 +714,8 @@ export class PurchaseRequisitions {
     if (mode === 'edit' && !data) return;
     const request = mode === 'create'
       ? this.requisitionService.create(scope.companyId, scope.branchId, { ...common,
-          creationKey: this.creationKey, businessDate: value.businessDate })
-      : this.requisitionService.update(scope.companyId, scope.branchId, data!.document.id, { ...common, rowVersion: data!.rowVersion });
+          creationKey: this.creationKey, businessDate: value.businessDate }, this.companyScope)
+      : this.requisitionService.update(scope.companyId, scope.branchId, data!.document.id, { ...common, rowVersion: data!.rowVersion }, this.companyScope);
 
     this.run('write', request, this.saving, result => {
       if (!this.matches(result, scope, mode === 'edit' ? data!.document.id : undefined)) {
@@ -673,7 +745,7 @@ export class PurchaseRequisitions {
   closeAction(): void { if (!this.saving()) this.action.set(null); }
 
   confirmAction(): void {
-    const scope = this.getScope();
+    const scope = this.getOperationScope();
     const current = this.detail();
     const action = this.action();
     if (!scope || !current || action === null || this.saving() || !this.availableActions().includes(action)) return;
@@ -688,7 +760,7 @@ export class PurchaseRequisitions {
     }
     this.run('write', this.requisitionService.changeStatus(scope.companyId, scope.branchId, current.document.id, {
       rowVersion: current.rowVersion, action, remarks: action === this.Action.Submit ? null : remarks || null
-    }), this.saving, result => {
+    }, this.companyScope), this.saving, result => {
       if (!this.matches(result, scope, current.document.id)) {
         this.notificationService.error('The decision could not be verified. Reload the requisition.');
         return;
@@ -716,6 +788,25 @@ export class PurchaseRequisitions {
     return { search: '', status: null, priority: null, dateFrom: '', dateTo: '', pageNumber: 1, pageSize };
   }
 
+  private selectDocumentBranch(id: number, branchId?: number): boolean {
+    const scope = this.getScope();
+    if (!scope) return false;
+    if (!this.companyScope) return branchId === undefined || branchId === scope.branchId;
+    if (branchId === undefined) return this.openedId === id && this.documentBranchId() > 0;
+    const item = this.list()?.items.find(x => x.id === id && x.branchId === branchId && x.companyId === scope.companyId);
+    if (!item || !Number.isSafeInteger(branchId) || branchId <= 0) return false;
+    this.documentBranchId.set(branchId);
+    this.choosingBranch.set(false);
+    return true;
+  }
+
+  private getOperationScope(): PurchaseRequisitionRequestScope | null {
+    const scope = this.getScope();
+    if (!scope) return null;
+    const branchId = this.companyScope ? this.documentBranchId() : scope.branchId;
+    return Number.isSafeInteger(branchId) && branchId > 0 ? { ...scope, branchId } : null;
+  }
+
   private getScope(): PurchaseRequisitionRequestScope | null {
     const scope = this.scope;
     return scope && scope.companyId === this.companyId() && scope.branchId === this.branchId() &&
@@ -733,6 +824,7 @@ export class PurchaseRequisitions {
     this.requestIds.set(channel, (this.requestIds.get(channel) ?? 0) + 1);
     this.requests.get(channel)?.unsubscribe();
     this.requests.delete(channel);
+    if (channel === 'branches') this.branchesLoading.set(false);
     if (channel === 'list') this.listLoading.set(false);
     if (channel === 'detail') this.detailLoading.set(false);
     if (channel === 'lookup') this.lookupLoading.set(false);
@@ -770,7 +862,12 @@ export class PurchaseRequisitions {
 
   private resetScope(): void {
     this.scope = null;
-    for (const channel of ['list', 'detail', 'lookup', 'write'] as const) this.cancel(channel);
+    this.branches.set([]);
+    this.branchesFailed.set(false);
+    this.directoryBranchId.set(0);
+    this.documentBranchId.set(0);
+    this.choosingBranch.set(false);
+    for (const channel of ['branches', 'list', 'detail', 'lookup', 'write'] as const) this.cancel(channel);
     this.mode.set('list');
     this.list.set(null);
     this.detail.set(null);

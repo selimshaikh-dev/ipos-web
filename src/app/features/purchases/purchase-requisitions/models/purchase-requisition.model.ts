@@ -24,6 +24,7 @@ export interface PurchaseRequisitionListItem {
   id: number;
   companyId: number;
   branchId: number;
+  branchName?: string | null;
   warehouseId: number;
   warehouseName: string;
   requisitionNumber: string;
@@ -168,4 +169,10 @@ export interface ChangePurchaseRequisitionStatusRequest {
   rowVersion: string;
   action: PurchaseRequisitionAction;
   remarks: string | null;
+}
+
+export interface PurchaseRequisitionBranch {
+  id: number;
+  code: string;
+  name: string;
 }

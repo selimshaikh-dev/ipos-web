@@ -87,6 +87,18 @@ export const routes: Routes = [
         title: 'Dashboard | iPOS'
       },
       {
+        path: 'purchases/purchase-requisitions',
+        loadComponent: () =>
+          import('./features/purchases/purchase-requisitions/pages/purchase-requisitions/purchase-requisitions')
+            .then(m => m.PurchaseRequisitions),
+        canActivate: [permissionGuard],
+        canDeactivate: [(component: { canDeactivate(): boolean }) => component.canDeactivate()],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Purchase Requisitions | iPOS'
+      },
+      {
         path: 'branch/purchases/purchase-requisitions',
         loadComponent: () =>
           import('./features/purchases/purchase-requisitions/pages/purchase-requisitions/purchase-requisitions')
@@ -97,6 +109,106 @@ export const routes: Routes = [
           workspaceScope: 'branch' satisfies WorkspaceRouteScope
         },
         title: 'Purchase Requisitions | iPOS'
+      },
+      {
+        path: 'purchases/requests-for-quotation',
+        loadComponent: () =>
+          import('./features/purchases/requests-for-quotation/pages/requests-for-quotation/requests-for-quotation')
+            .then(m => m.RequestsForQuotation),
+        canActivate: [permissionGuard],
+        canDeactivate: [(component: { canDeactivate(): boolean }) => component.canDeactivate()],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Requests for Quotation | iPOS'
+      },
+      {
+        path: 'branch/purchases/requests-for-quotation',
+        loadComponent: () =>
+          import('./features/purchases/requests-for-quotation/pages/requests-for-quotation/requests-for-quotation')
+            .then(m => m.RequestsForQuotation),
+        canActivate: [permissionGuard],
+        canDeactivate: [(component: { canDeactivate(): boolean }) => component.canDeactivate()],
+        data: {
+          workspaceScope: 'branch' satisfies WorkspaceRouteScope
+        },
+        title: 'Requests for Quotation | iPOS'
+      },
+      {
+        path: 'purchases/supplier-quotations',
+        loadComponent: () =>
+          import('./features/purchases/supplier-quotations/pages/supplier-quotations/supplier-quotations')
+            .then(m => m.SupplierQuotations),
+        canActivate: [permissionGuard],
+        canDeactivate: [(component: { canDeactivate(): boolean }) => component.canDeactivate()],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope
+        },
+        title: 'Supplier Quotations | iPOS'
+      },
+      {
+        path: 'branch/purchases/supplier-quotations',
+        loadComponent: () =>
+          import('./features/purchases/supplier-quotations/pages/supplier-quotations/supplier-quotations')
+            .then(m => m.SupplierQuotations),
+        canActivate: [permissionGuard],
+        canDeactivate: [(component: { canDeactivate(): boolean }) => component.canDeactivate()],
+        data: {
+          workspaceScope: 'branch' satisfies WorkspaceRouteScope
+        },
+        title: 'Supplier Quotations | iPOS'
+      },
+      {
+        path: 'purchases/quotation-comparisons',
+        loadComponent: () =>
+          import('./features/purchases/quotation-comparisons/pages/quotation-comparisons/quotation-comparisons')
+            .then(m => m.QuotationComparisons),
+        canActivate: [permissionGuard],
+        canDeactivate: [(component: { canDeactivate(): boolean }) => component.canDeactivate()],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope,
+          awardDirectory: false
+        },
+        title: 'Quotation Comparison | iPOS'
+      },
+      {
+        path: 'branch/purchases/quotation-comparisons',
+        loadComponent: () =>
+          import('./features/purchases/quotation-comparisons/pages/quotation-comparisons/quotation-comparisons')
+            .then(m => m.QuotationComparisons),
+        canActivate: [permissionGuard],
+        canDeactivate: [(component: { canDeactivate(): boolean }) => component.canDeactivate()],
+        data: {
+          workspaceScope: 'branch' satisfies WorkspaceRouteScope,
+          awardDirectory: false
+        },
+        title: 'Quotation Comparison | iPOS'
+      },
+      {
+        path: 'purchases/quotation-awards',
+        loadComponent: () =>
+          import('./features/purchases/quotation-comparisons/pages/quotation-comparisons/quotation-comparisons')
+            .then(m => m.QuotationComparisons),
+        canActivate: [permissionGuard],
+        canDeactivate: [(component: { canDeactivate(): boolean }) => component.canDeactivate()],
+        data: {
+          workspaceScope: 'company' satisfies WorkspaceRouteScope,
+          awardDirectory: true
+        },
+        title: 'Quotation Awards | iPOS'
+      },
+      {
+        path: 'branch/purchases/quotation-awards',
+        loadComponent: () =>
+          import('./features/purchases/quotation-comparisons/pages/quotation-comparisons/quotation-comparisons')
+            .then(m => m.QuotationComparisons),
+        canActivate: [permissionGuard],
+        canDeactivate: [(component: { canDeactivate(): boolean }) => component.canDeactivate()],
+        data: {
+          workspaceScope: 'branch' satisfies WorkspaceRouteScope,
+          awardDirectory: true
+        },
+        title: 'Quotation Awards | iPOS'
       },
       {
         path: 'branch/dashboard',

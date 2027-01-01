@@ -39,6 +39,8 @@ import {
 
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/services/auth.service';
+import { NotificationService } from '../../../core/notifications/notification.service';
+import { AuthLayout } from '../components/auth-layout/auth-layout';
 
 interface AcceptInvitationResponse {
   message: string;
@@ -68,7 +70,8 @@ function passwordsMatch(
   standalone: true,
   imports: [
     ReactiveFormsModule,
-    RouterLink
+    RouterLink,
+    AuthLayout
   ],
   templateUrl: './accept-invitation.html',
   styleUrl: './accept-invitation.scss'
@@ -86,6 +89,7 @@ export class AcceptInvitation implements OnInit {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly notificationService = inject(NotificationService);
 
   private readonly apiUrl =
     `${environment.apiBaseUrl}/auth/invitations`;
@@ -95,9 +99,6 @@ export class AcceptInvitation implements OnInit {
   // =========================================================
   // PAGE STATE
   // =========================================================
-
-  protected readonly currentYear =
-    new Date().getFullYear();
 
   protected token = '';
 
@@ -109,10 +110,16 @@ export class AcceptInvitation implements OnInit {
   protected showPassword = false;
   protected showConfirmPassword = false;
 
-  protected errorMessage = '';
-
   private sessionState: InvitationSessionState =
     'checking';
+
+  protected get sessionUnavailable(): boolean {
+    return this.sessionState === 'unavailable';
+  }
+
+  protected get signedInEmail(): string {
+    return this.authService.getCurrentUser()?.email ?? '';
+  }
 
   // =========================================================
   // REACTIVE FORM
@@ -165,8 +172,10 @@ export class AcceptInvitation implements OnInit {
     ) {
       this.token = '';
 
-      this.errorMessage =
-        'This invitation link is invalid. Please request a new invitation.';
+      this.notificationService.error(
+        'This invitation link is invalid. Please request a new invitation.',
+        { title: 'Invitation unavailable' }
+      );
 
       this.isResolvingSession = false;
       return;
@@ -199,7 +208,6 @@ export class AcceptInvitation implements OnInit {
 
     this.isResolvingSession = true;
     this.sessionState = 'checking';
-    this.errorMessage = '';
 
     // Valid local authentication session.
     if (this.authService.isAuthenticated()) {
@@ -278,8 +286,10 @@ export class AcceptInvitation implements OnInit {
 
           this.sessionState = 'unavailable';
 
-          this.errorMessage =
-            'Unable to verify your authentication session. Please check the server connection and reopen the invitation link from your email.';
+          this.notificationService.error(
+            'Unable to verify your authentication session. Check the server connection and reopen the invitation link from your email.',
+            { title: 'Invitation unavailable' }
+          );
 
           this.changeDetector.markForCheck();
           return;
@@ -321,7 +331,6 @@ export class AcceptInvitation implements OnInit {
       return;
     }
 
-    this.errorMessage = '';
 
     // New users must provide a valid password.
     if (
@@ -330,6 +339,10 @@ export class AcceptInvitation implements OnInit {
     ) {
 
       this.invitationForm.markAllAsTouched();
+      this.notificationService.warning(
+        'Please enter and confirm a valid password.',
+        { title: 'Invitation acceptance' }
+      );
       return;
     }
 
@@ -375,19 +388,24 @@ export class AcceptInvitation implements OnInit {
         next: () => {
 
           this.isCompleted = true;
-          this.errorMessage = '';
 
           // Remove sensitive data from component state.
           this.token = '';
           this.invitationForm.reset();
+          this.notificationService.success(
+            'Your invitation has been accepted successfully.',
+            { title: 'Invitation accepted' }
+          );
           this.changeDetector.markForCheck();
 
         },
 
         error: (error: unknown) => {
 
-          this.errorMessage =
-            this.getErrorMessage(error);
+          this.notificationService.error(
+            this.getErrorMessage(error),
+            { title: 'Unable to accept invitation' }
+          );
           this.changeDetector.markForCheck();
 
         }

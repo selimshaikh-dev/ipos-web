@@ -1,0 +1,314 @@
+<div class="quotation-workspace">
+  <header class="page-header">
+    <div>
+      <div class="breadcrumb">Purchases <span>/</span> {{ awardDirectory ? 'Quotation Awards' : 'Quotation Comparison' }}</div>
+      <h1>{{ awardDirectory ? 'Quotation Awards' : 'Quotation Comparison' }}</h1>
+      <p>{{ awardDirectory ? 'Review and approve proposed supplier selections.' : 'Compare received offers and select suppliers for requested products.' }}</p>
+    </div>
+    <div class="header-actions">
+      <span class="workspace-label"><span class="material-symbols-rounded" aria-hidden="true">{{ companyScope ? 'corporate_fare' : 'storefront' }}</span>{{ companyScope ? companyName() : branchName() }}</span>
+      @if (ready() && mode() === 'list') {
+        <button class="btn" type="button" (click)="loadList()" [disabled]="listLoading()"><span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh</button>
+        @if (awardDirectory && canCompare()) {
+          <a class="btn primary" [routerLink]="comparisonLink">Compare quotations <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a>
+        } @else if (!awardDirectory && canViewAwards()) {
+          <a class="btn" [routerLink]="awardLink">View awards <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a>
+        }
+      }
+    </div>
+  </header>
+
+  <ng-template #skeleton>
+    <div class="skeleton-wrap" role="status" aria-label="Loading records">
+      @for (i of [1,2,3,4,5]; track i) {
+        <div class="skeleton-row"><span></span><span></span><span></span><span></span></div>
+      }
+    </div>
+  </ng-template>
+
+  @if (!ready()) {
+    <section class="panel">
+      @if (permissionStatus() === 'error') { <div class="empty"><h3>Workspace access unavailable</h3><p>Reload your workspace to restore access.</p></div> }
+      @else if (permissionStatus() === 'ready' && !canView()) { <div class="empty"><h3>Access unavailable</h3><p>You do not have permission to view this page.</p></div> }
+      @else if (permissionStatus() === 'ready') { <div class="empty"><h3>Select a workspace</h3><p>Choose an authorized company or branch.</p></div> }
+      @else { <ng-container *ngTemplateOutlet="skeleton"></ng-container> }
+    </section>
+  } @else if (mode() === 'list') {
+    <section class="panel">
+      <div class="panel-heading">
+        <div><h2>{{ awardDirectory ? 'Award directory' : 'RFQs available for comparison' }}</h2>
+          <p>{{ awardDirectory ? 'Find proposals and their approval history.' : 'Open an issued or closed RFQ to review all supplier responses.' }}</p></div>
+        @if (pageData(); as directory) { <span class="muted">{{ directory.totalCount | number }} records</span> }
+      </div>
+      <form class="filters" (ngSubmit)="applyFilters()">
+        @if (companyScope) {
+          <label class="field branch-field">Branch
+            <select name="branch" [ngModel]="branchFilter()" (ngModelChange)="changeBranch($event)" [disabled]="branchesLoading() || branchesFailed()">
+              <option [ngValue]="0">All branches</option>
+              @for (b of branches(); track b.id) { <option [ngValue]="b.id">{{ b.name }}</option> }
+            </select>
+            @if (branchesFailed()) { <button class="text-link" type="button" (click)="loadBranches()">Reload branches</button> }
+          </label>
+        }
+        <label class="field search-field">Search {{ awardDirectory ? 'awards' : 'RFQs' }}
+          <input name="search" type="search" maxlength="100" [placeholder]="awardDirectory ? 'Award, RFQ or supplier name' : 'RFQ, requisition, product or supplier name'" [ngModel]="search()" (ngModelChange)="search.set($event)">
+        </label>
+        @if (awardDirectory) {
+          <label class="field status-field">Status
+            <select name="status" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+              <option [ngValue]="null">All statuses</option>
+              @for (s of statuses; track s) { <option [ngValue]="s">{{ awardLabel(s) }}</option> }
+            </select>
+          </label>
+        }
+        <div class="filter-actions"><button class="btn primary" type="submit" [disabled]="listLoading()"><span class="material-symbols-rounded" aria-hidden="true">filter_alt</span> Apply</button><button class="btn" type="button" (click)="clearFilters()" [disabled]="listLoading()">Clear</button></div>
+      </form>
+      @if (listLoading()) { <ng-container *ngTemplateOutlet="skeleton"></ng-container> }
+      @else if (listFailed()) { <div class="empty"><span class="material-symbols-rounded empty-icon" aria-hidden="true">cloud_off</span><h3>Directory unavailable</h3><button class="btn" type="button" (click)="loadList()">Retry</button></div> }
+      @else if (pageData(); as directory) {
+        @if (!directory.items.length) {
+          <div class="empty"><span class="material-symbols-rounded empty-icon" aria-hidden="true">{{ awardDirectory ? 'fact_check' : 'compare_arrows' }}</span>
+            <h3>{{ awardDirectory ? 'No award proposals found' : 'No issued or closed RFQs found' }}</h3>
+            <p>{{ awardDirectory ? 'Change filters or open Quotation Comparison to propose a supplier selection.' : 'Change your search, or issue an RFQ and record the supplier offers.' }}</p>
+          </div>
+        } @else if (awardDirectory) {
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Award directory table">
+            <table class="directory-table"><thead><tr><th>Award / RFQ</th><th>Branch</th><th>Submitted</th><th>Status</th><th class="numeric">Suppliers</th><th class="numeric">Total (BDT)</th><th class="end">Action</th></tr></thead>
+              <tbody>@for (a of awards()?.items ?? []; track a.id) {
+                <tr><td><button type="button" class="text-link strong" (click)="openAward(a)">{{ a.awardNumber }}</button><span class="sub">{{ a.rfqNumber }} · Version {{ a.versionNumber }}</span></td>
+                  <td>{{ a.branchName }}</td><td>{{ a.businessDate | date:'dd MMM yyyy' }}</td>
+                  <td><span class="status" [attr.data-award]="a.status">{{ awardLabel(a.status) }}</span></td><td class="numeric">{{ a.supplierCount }}</td>
+                  <td class="numeric amount">{{ a.totalAmount | number:'1.2-2' }}</td><td class="end"><button type="button" class="btn small" (click)="openAward(a)">View <span aria-hidden="true">→</span></button></td></tr>
+              }</tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="table-scroll" tabindex="0" role="region" aria-label="RFQ comparison directory table">
+            <table class="directory-table"><thead><tr><th>RFQ / Requisition</th><th>Branch / Purpose</th><th>Deadline</th><th>Status</th><th class="numeric">Products</th><th>Responses</th><th class="end">Action</th></tr></thead>
+              <tbody>@for (r of comparisons()?.items ?? []; track r.rfqId) {
+                <tr><td><button class="text-link strong" type="button" (click)="openComparison(r)">{{ r.rfqNumber }}</button><span class="sub">{{ r.requisitionNumber }}</span></td>
+                  <td><strong>{{ r.branchName }}</strong><span class="sub purpose">{{ r.purpose }}</span></td><td>{{ r.quotationDeadline | date:'dd MMM yyyy' }}</td>
+                  <td><span class="status" [attr.data-rfq]="r.rfqStatus">{{ rfqLabel(r.rfqStatus) }}</span></td><td class="numeric">{{ r.productCount }}</td>
+                  <td><strong>{{ r.receivedOfferCount }} / {{ r.invitedSupplierCount }}</strong><span class="sub">{{ r.eligibleOfferCount }} valid received</span></td>
+                  <td class="end"><button type="button" class="btn small" (click)="openComparison(r)">Compare <span aria-hidden="true">→</span></button></td></tr>
+              }</tbody>
+            </table>
+          </div>
+        }
+        <footer class="panel-footer"><span class="muted">{{ directory.totalCount | number }} records</span><div class="pagination">
+          <label>Rows per page <select aria-label="Rows per page" [ngModel]="directory.pageSize" (ngModelChange)="changePageSize($event)"><option [ngValue]="20">20</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option></select></label>
+          <button class="btn small" type="button" [disabled]="directory.pageNumber <= 1" (click)="page(-1)">Previous</button><span>Page {{ directory.pageNumber }} of {{ directory.totalPages || 1 }}</span><button class="btn small" type="button" [disabled]="directory.pageNumber >= directory.totalPages" (click)="page(1)">Next</button>
+        </div></footer>
+      }
+    </section>
+  } @else {
+    <div class="detail-navigation"><button type="button" class="text-link" (click)="back()" [disabled]="saving()">← Back to {{ awardDirectory ? 'awards' : 'RFQs' }}</button>
+      <button class="btn small" type="button" (click)="reloadDetail()" [disabled]="detailLoading() || saving() || dirty() || uncertain()"><span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh</button></div>
+    @if (detailLoading()) { <section class="panel"><ng-container *ngTemplateOutlet="skeleton"></ng-container></section> }
+    @else if (detailFailed()) { <section class="panel empty"><h3>Record unavailable</h3><button class="btn" type="button" (click)="reloadDetail()">Retry</button></section> }
+    @else if (mode() === 'comparison') {
+      @if (comparison(); as c) {
+        <section class="panel detail-summary">
+          <div class="panel-heading">
+            <div><div class="document-title"><span class="doc-icon material-symbols-rounded" aria-hidden="true">request_quote</span><h2>{{ c.rfq.rfqNumber }}</h2><span class="status" [attr.data-rfq]="c.rfq.status">{{ rfqLabel(c.rfq.status) }}</span></div>
+              <p>{{ c.rfq.requisitionNumber }} · {{ c.rfq.branchName }} · {{ c.rfq.purpose }}</p></div>
+            <span class="muted">Business date: {{ c.businessDate | date:'dd MMM yyyy' }}</span>
+          </div>
+          <div class="metrics">
+            <div><span>Quotation deadline</span><strong>{{ c.rfq.quotationDeadline | date:'dd MMM yyyy' }}</strong></div>
+            <div><span>Required by</span><strong>{{ c.rfq.requiredDate | date:'dd MMM yyyy' }}</strong></div>
+            <div><span>Requested products</span><strong>{{ c.products.length }}</strong></div>
+            <div><span>Suppliers invited</span><strong>{{ c.suppliers.length }}</strong></div>
+            <div><span>Products fully allocated</span><strong>{{ allocation().covered }} / {{ c.products.length }}</strong><div class="progress-track"><div [style.width.%]="c.products.length ? allocation().covered/c.products.length*100 : 0"></div></div></div>
+          </div>
+          @if (activeAward(); as existing) {
+            <div class="context-line"><span class="material-symbols-rounded" aria-hidden="true">fact_check</span><span>Existing award <strong>{{ existing.awardNumber }}</strong> · {{ awardLabel(existing.status) }}</span>
+              <button class="btn small" type="button" (click)="openAward(existing)" [disabled]="dirty() || saving()">View award</button></div>
+          } @else if (c.rfq.status !== RfqStatus.Closed) {
+            <div class="context-line"><span class="material-symbols-rounded" aria-hidden="true">info</span><span>Compare offers now. Close the RFQ after receiving all offers before submitting an award.</span>
+              @if (canViewRfq() && !dirty()) { <a class="text-link" [routerLink]="rfqLink">Open RFQs</a> }</div>
+          }
+          @if (canViewAwards() && !activeChecked() && !activeLoading()) {
+            <div class="context-line"><span class="material-symbols-rounded" aria-hidden="true">info</span><span>Award status could not be verified.</span><button class="btn small" type="button" (click)="checkExisting()">Check status</button></div>
+          }
+        </section>
+        <section class="panel">
+          <nav class="tabbar" aria-label="Comparison sections">
+            <button type="button" [class.active]="detailTab() === 'products'" [attr.aria-pressed]="detailTab() === 'products'" (click)="detailTab.set('products')" [disabled]="uncertain() || saving()">Product allocation <span>{{ c.products.length }}</span></button>
+            <button type="button" [class.active]="detailTab() === 'suppliers'" [attr.aria-pressed]="detailTab() === 'suppliers'" (click)="detailTab.set('suppliers')" [disabled]="uncertain() || saving()">Supplier offers <span>{{ c.suppliers.length }}</span></button>
+            <button type="button" [class.active]="detailTab() === 'review'" [attr.aria-pressed]="detailTab() === 'review'" (click)="detailTab.set('review')" [disabled]="!preview() || saving()">Review allocation</button>
+          </nav>
+          @if (detailTab() === 'suppliers') {
+            <div class="panel-heading compact"><div><h2>Commercial terms</h2><p>Quoted total is the supplier's original offer, not the final allocated cost.</p></div></div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Supplier offer comparison"><table class="supplier-table"><thead><tr><th>Supplier / Quotation</th><th>Response</th><th>Validity</th><th>Delivery / Payment</th><th class="numeric">Products</th><th class="numeric">Freight + Other (BDT)</th><th class="numeric">Quoted total (BDT)</th><th class="end">Action</th></tr></thead>
+              <tbody>@for (s of c.suppliers; track s.supplierId) {
+                <tr><td><strong>{{ s.supplierName }}</strong><span class="sub">{{ s.supplierCode }} @if (s.offer) { · {{ s.offer.quotationNumber }} / V{{ s.offer.versionNumber }} }</span></td>
+                  <td><span class="status" [attr.data-response]="isEligible(s) ? 2 : s.state === Response.Received ? 3 : s.state">{{ responseLabel(s) }}</span>
+                    @if (s.state === Response.Received && !isEligible(s) && !s.hasDraft) { <span class="sub">Delivery or payment terms missing</span> }</td>
+                  @if (s.offer; as o) {
+                    <td>{{ o.validUntil | date:'dd MMM yyyy' }}</td><td>{{ o.deliveryLeadDays === null ? 'Not specified' : o.deliveryLeadDays + ' days' }}<span class="sub">{{ o.paymentTerms || 'Not specified' }}</span></td>
+                    <td class="numeric">{{ o.offeredLineCount }} / {{ c.products.length }}</td>
+                    <td class="numeric">{{ o.freightAmount + o.otherCharges | number:'1.2-2' }}</td><td class="numeric amount">{{ o.totalAmount | number:'1.2-2' }}</td>
+                    <td class="end">@if (o.coversAllRequestedLines && isEligible(s)) { <button class="btn small" type="button" [disabled]="!canEditAllocation()" (click)="selectFullSupplier(s)">Select all products</button> } @else { <span class="muted">—</span> }</td>
+                  } @else { <td colspan="6" class="muted">No quotation available</td> }
+                </tr>
+              }</tbody></table></div>
+          } @else if (detailTab() === 'products') {
+            <form class="filters compact" (ngSubmit)="$event.preventDefault()">
+              <label class="field search-field">Find product<input type="search" name="product" placeholder="Product name or SKU" [ngModel]="productSearch()" (ngModelChange)="setProductSearch($event)"></label>
+              <label class="field supplier-filter">Supplier<select name="supplier" [ngModel]="selectedSupplier()" (ngModelChange)="setSupplierFilter($event)"><option [ngValue]="null">All suppliers</option>@for (s of c.suppliers; track s.supplierId) { <option [ngValue]="s.supplierId">{{ s.supplierName }}</option> }</select></label>
+              <div class="filter-actions"><button class="btn" type="button" (click)="clearAllocation()" [disabled]="!canEditAllocation() || !dirty()">Clear allocation</button></div>
+            </form>
+            <div class="table-scroll allocation-scroll" tabindex="0" role="region" aria-label="Product offer allocation table">
+              <table class="allocation-table"><thead><tr><th>Product / Demand</th><th>Supplier / Offer</th><th class="numeric">Offered qty</th><th class="numeric">Unit price</th><th class="numeric">Unit incl. VAT*</th><th>Allocate qty</th></tr></thead>
+                <tbody>
+                  @for (p of visibleProducts(); track p.rfqLineId) {
+                    <tr class="product-divider"><td colspan="6"><div class="product-head">
+                      <div><strong>{{ p.productName }}</strong><span class="sub">{{ p.sku }} · {{ p.requestedUnit }}</span></div>
+                      <div class="product-count"><span>Requested <strong>{{ p.requestedQuantity | number:'1.0-4' }}</strong></span><span>Allocated <strong>{{ allocated(p) | number:'1.0-4' }}</strong></span><span class="coverage" [class.complete]="remaining(p) === 0" [class.over]="remaining(p) < 0">{{ remaining(p) < 0 ? 'Over by' : remaining(p) === 0 ? 'Complete' : 'Remaining' }} @if (remaining(p) !== 0) { <strong>{{ (remaining(p) < 0 ? -remaining(p) : remaining(p)) | number:'1.0-4' }}</strong> }</span></div>
+                    </div></td></tr>
+                    @for (o of p.offers; track o.quotationLineId) {
+                      @if (selectedSupplier() === null || selectedSupplier() === o.supplierId) {
+                        @if (supplierMap().get(o.supplierId); as s) {
+                          <tr><td class="offer-indent"><span class="muted">{{ s.offer?.quotationNumber || '—' }}</span></td>
+                            <td><strong>{{ s.supplierName }}</strong><span class="sub">{{ responseLabel(s) }} @if (o.isLowestEligibleUnitPrice && isEligible(s)) { · Lowest unit price }</span></td>
+                            <td class="numeric">{{ o.offeredQuantity | number:'1.0-4' }}</td><td class="numeric">{{ o.unitPrice | number:'1.2-4' }}<span class="sub">Disc. {{ o.discountPercent | number:'1.0-4' }}% · VAT {{ o.vatPercent | number:'1.0-4' }}% {{ o.taxMode === 2 ? 'incl.' : 'excl.' }}</span></td>
+                            <td class="numeric amount">{{ o.effectiveUnitPriceIncludingVat | number:'1.2-4' }}</td>
+                            <td><div class="qty-control"><input type="text" inputmode="decimal" maxlength="19" autocomplete="off" placeholder="0" [attr.aria-label]="'Allocate ' + p.productName + ' from ' + s.supplierName" [ngModel]="qtyFor(o)" (ngModelChange)="setQuantity(o,$event)" (blur)="validateQuantity(p,o)" [attr.aria-invalid]="quantityInvalid(p,o)" [disabled]="!isEligible(s) || !canEditAllocation()">
+                              <button type="button" class="btn small" (click)="fillRemaining(p,o)" [disabled]="!isEligible(s) || !canEditAllocation()" [attr.aria-label]="'Fill remaining quantity for ' + p.productName + ' from ' + s.supplierName">Fill</button></div></td></tr>
+                        }
+                      }
+                    } @empty { <tr><td colspan="6" class="empty-cell">No supplier has offered this product.</td></tr> }
+                  } @empty { <tr><td colspan="6" class="empty-cell">No matching products.</td></tr> }
+                </tbody></table>
+            </div>
+            <footer class="panel-footer"><span class="muted">* After discount and VAT; excludes freight and other charges.</span><div class="pagination"><button class="btn small" type="button" (click)="setProductPage(-1)" [disabled]="productPage() <= 1">Previous</button><span>{{ filteredProducts().length }} products · Page {{ productPage() }} of {{ productPages() }}</span><button class="btn small" type="button" (click)="setProductPage(1)" [disabled]="productPage() >= productPages()">Next</button></div></footer>
+          } @else if (preview(); as result) {
+            <div class="review-body">
+              <div class="review-grid">
+                <div class="review-main">
+                  <div class="section-heading"><h2>Selected suppliers</h2><span class="muted">{{ result.suppliers.length }} selected</span></div>
+                  <div class="table-scroll"><table class="review-table"><thead><tr><th>Supplier</th><th class="numeric">Net + VAT</th><th class="numeric">Freight + Other</th><th class="numeric">Total (BDT)</th></tr></thead><tbody>
+                    @for (s of result.suppliers; track s.supplierId) {
+                      <tr><td><strong>{{ s.supplierName }}</strong>@if (s.partialOffer) { <span class="sub">Partial quotation selected</span> } @if (s.hasPendingRevision) { <span class="sub">Revision pending</span> }</td>
+                        <td class="numeric">{{ s.netAmount + s.vatAmount | number:'1.2-2' }}</td><td class="numeric">{{ s.freightAmount + s.otherCharges | number:'1.2-2' }}</td><td class="numeric amount">{{ s.totalAmount | number:'1.2-2' }}</td></tr>
+                    }</tbody></table></div>
+                  <div class="review-fields">
+                    <label class="field">Selection justification <span class="required">*</span>
+                      <textarea rows="3" maxlength="1000" placeholder="Explain the decision, e.g. availability, price, delivery or payment terms" [ngModel]="justification()" (ngModelChange)="setJustification($event)" [disabled]="saving() || uncertain()"></textarea></label>
+                    @if (result.requiresCommercialConfirmation) {
+                      <label class="check-field"><input type="checkbox" [ngModel]="commercialConfirmed()" (ngModelChange)="setCommercial($event)" [disabled]="saving() || uncertain()"> <span>I have confirmed the price and full freight/other charges for the reduced order quantities with the suppliers.</span></label>
+                    }
+                  </div>
+                </div>
+                <aside class="cost-card"><h3>Allocation total <span class="muted">BDT</span></h3>
+                  <dl><div><dt>Gross amount</dt><dd>{{ result.grossAmount | number:'1.2-2' }}</dd></div><div><dt>Discount</dt><dd>− {{ result.discountAmount | number:'1.2-2' }}</dd></div>
+                    <div><dt>Net before VAT</dt><dd>{{ result.netAmount | number:'1.2-2' }}</dd></div><div><dt>VAT</dt><dd>{{ result.vatAmount | number:'1.2-2' }}</dd></div>
+                    <div><dt>Freight</dt><dd>{{ result.freightAmount | number:'1.2-2' }}</dd></div><div><dt>Other charges</dt><dd>{{ result.otherCharges | number:'1.2-2' }}</dd></div>
+                    <div class="grand-total"><dt>Total</dt><dd>৳ {{ result.totalAmount | number:'1.2-2' }}</dd></div></dl>
+                  <span class="status" [attr.data-award]="result.fullCoverage ? 2 : 1">{{ result.fullCoverage ? 'Full demand allocated' : 'Some quantities remain' }}</span>
+                </aside>
+              </div>
+              @if (!result.fullCoverage) {
+                <div class="section-heading remaining-heading"><h3>Unallocated quantities</h3><button class="text-link" type="button" (click)="detailTab.set('products')">Complete allocation</button></div>
+                <div class="table-scroll"><table><thead><tr><th>Product</th><th class="numeric">Requested</th><th class="numeric">Allocated</th><th class="numeric">Remaining</th></tr></thead><tbody>
+                  @for (row of result.coverage; track row.rfqLineId) { @if (row.remainingQuantity !== 0) {
+                    <tr><td>{{ productName(row.rfqLineId) }}</td><td class="numeric">{{ row.requestedQuantity | number:'1.0-4' }}</td><td class="numeric">{{ row.allocatedQuantity | number:'1.0-4' }}</td><td class="numeric">{{ row.remainingQuantity | number:'1.0-4' }}</td></tr>
+                  } }</tbody></table></div>
+              }
+            </div>
+          }
+          <footer class="action-footer">
+            @if (uncertain()) {
+              <span class="muted">Submission outcome unconfirmed.</span><div class="header-actions"><button class="btn" type="button" (click)="checkExisting()" [disabled]="activeLoading() || saving()">Verify award</button><button class="btn primary" type="button" (click)="send()" [disabled]="saving() || activeLoading()">Retry same submission</button></div>
+            } @else if (detailTab() === 'review' && preview()) {
+              <span class="muted">{{ canSend() ? 'Ready for independent approval' : submitHint() }}</span>
+              <div class="header-actions"><button class="btn" type="button" (click)="detailTab.set('products')" [disabled]="saving()">Edit allocation</button>
+                @if (canSubmit()) { <button class="btn primary" type="button" (click)="beginSubmit()" [disabled]="!canSend()"><span class="material-symbols-rounded" aria-hidden="true">send</span> Submit for approval</button> }</div>
+            } @else {
+              <div class="allocation-summary"><strong>{{ allocation().covered }} / {{ c.products.length }} products allocated</strong><span class="muted">{{ allocation().valid ? 'Review the calculated cost before submitting.' : 'Check quantities; use no more than the offered and requested amounts.' }}</span></div>
+              <button class="btn primary" type="button" (click)="calculate()" [disabled]="!canPreview()"><span class="material-symbols-rounded" aria-hidden="true">calculate</span> {{ previewLoading() ? 'Calculating…' : 'Review allocation' }}</button>
+            }
+          </footer>
+        </section>
+      }
+    } @else if (award(); as a) {
+      <section class="panel detail-summary">
+        <div class="panel-heading"><div><div class="document-title"><span class="doc-icon material-symbols-rounded" aria-hidden="true">verified_user</span><h2>{{ a.document.awardNumber }}</h2><span class="status" [attr.data-award]="a.document.status">{{ awardLabel(a.document.status) }}</span><span class="muted">Version {{ a.document.versionNumber }}</span></div><p>{{ a.document.rfqNumber }} · {{ a.document.branchName }}</p></div>
+          <div class="header-actions">
+            @if (allowedDecision(Status.Rejected)) { <button class="btn danger" type="button" (click)="beginDecision(Status.Rejected)" [disabled]="saving()">Reject</button> }
+            @if (allowedDecision(Status.Approved)) { <button class="btn primary" type="button" (click)="beginDecision(Status.Approved)" [disabled]="saving()"><span class="material-symbols-rounded" aria-hidden="true">check</span> Approve award</button> }
+            @if (allowedDecision(Status.Cancelled)) { <button class="btn danger" type="button" (click)="beginDecision(Status.Cancelled)" [disabled]="saving()">Cancel proposal</button> }
+          </div>
+        </div>
+        <div class="metrics">
+          <div><span>Submitted by</span><strong>{{ a.submittedByName }}</strong><span>{{ a.document.submittedAtUtc | date:'dd MMM yyyy, h:mm a' }}</span></div>
+          <div><span>Reviewed by</span><strong>{{ a.decidedByName || '—' }}</strong>@if (a.decidedAtUtc) { <span>{{ a.decidedAtUtc | date:'dd MMM yyyy, h:mm a' }}</span> }</div>
+          <div><span>Selected suppliers</span><strong>{{ a.document.supplierCount }}</strong></div>
+          <div><span>Allocated lines</span><strong>{{ a.document.productLineCount }}</strong></div>
+          <div><span>Proposal value (BDT)</span><strong class="blue-amount">{{ a.document.totalAmount | number:'1.2-2' }}</strong></div>
+        </div>
+        <div class="award-notes"><div><span>Selection justification</span><p>{{ a.justification }}</p></div>@if (a.decisionRemarks) { <div><span>Decision remarks</span><p>{{ a.decisionRemarks }}</p></div> }</div>
+        @if (a.document.status === Status.PendingApproval) {
+          <div class="context-line"><span class="material-symbols-rounded" aria-hidden="true">info</span><span>Pending independent review. The person who submitted this proposal cannot approve or reject it.</span></div>
+        }
+        @if (a.document.status === Status.Approved) {
+          <div class="context-line"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span><span>Supplier selection approved. A purchase order has not been created.</span></div>
+        }
+      </section>
+      <section class="panel">
+        <nav class="tabbar" aria-label="Award sections">
+          <button type="button" [class.active]="awardTab() === 'lines'" [attr.aria-pressed]="awardTab() === 'lines'" (click)="awardTab.set('lines')">Awarded products <span>{{ a.document.productLineCount }}</span></button>
+          <button type="button" [class.active]="awardTab() === 'history'" [attr.aria-pressed]="awardTab() === 'history'" (click)="awardTab.set('history')">Workflow history</button>
+        </nav>
+        @if (awardTab() === 'lines') {
+          <div class="totals-strip"><div><span>Gross</span><strong>{{ a.grossAmount | number:'1.2-2' }}</strong></div><div><span>Discount</span><strong>{{ a.discountAmount | number:'1.2-2' }}</strong></div><div><span>Net before VAT</span><strong>{{ a.netAmount | number:'1.2-2' }}</strong></div><div><span>VAT</span><strong>{{ a.vatAmount | number:'1.2-2' }}</strong></div><div><span>Freight + Other</span><strong>{{ a.freightAmount + a.otherCharges | number:'1.2-2' }}</strong></div><div><span>Total (BDT)</span><strong class="blue-amount">{{ a.document.totalAmount | number:'1.2-2' }}</strong></div></div>
+          <div class="filters compact"><label class="field search-field">Find product<input type="search" placeholder="Product name or SKU" [ngModel]="awardProductSearch()" (ngModelChange)="awardProductSearch.set($event)"></label>
+            <label class="field supplier-filter">Supplier<select [ngModel]="awardSupplier()" (ngModelChange)="awardSupplier.set($event)"><option [ngValue]="null">All suppliers</option>@for (s of a.suppliers; track s.supplierId) { <option [ngValue]="s.supplierId">{{ s.supplierName }}</option> }</select></label></div>
+          <div class="award-lines">
+            @for (s of filteredAwardSuppliers(); track s.supplierId) {
+              <div class="award-group">
+                <div class="group-heading"><div><h3>{{ s.supplierName }} <span class="muted">· {{ s.quotationNumber }} / V{{ s.quotationVersionNumber }}</span></h3><p>{{ s.deliveryLeadDays }} days · {{ s.paymentTerms }} · Valid until {{ s.validUntil | date:'dd MMM yyyy' }}</p>
+                  @if (s.partialOffer) { <span class="status" data-award="1">Partial offer · {{ a.commercialTermsConfirmed ? 'Terms confirmed' : 'Terms not confirmed' }}</span> }</div>
+                  <div class="group-total"><span class="muted">Supplier total (BDT)</span><strong>{{ s.totalAmount | number:'1.2-2' }}</strong><span class="muted">Includes {{ s.freightAmount + s.otherCharges | number:'1.2-2' }} charges</span></div>
+                </div>
+                <div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="'Awarded products for ' + s.supplierName"><table class="supplier-table"><thead><tr><th>Product / SKU</th><th class="numeric">Quantity</th><th class="numeric">Base qty</th><th class="numeric">Unit price</th><th class="numeric">Discount</th><th class="numeric">VAT</th><th class="numeric">Total (BDT)</th></tr></thead><tbody>
+                  @for (l of s.lines; track l.id) {
+                    <tr><td><strong>{{ l.productName }}</strong><span class="sub">{{ l.sku }}</span></td><td class="numeric">{{ l.quantity | number:'1.0-4' }}<span class="sub">{{ l.requestedUnit }}</span></td><td class="numeric">{{ l.baseQuantity | number:'1.0-4' }}<span class="sub">{{ l.baseUnit }}</span></td><td class="numeric">{{ l.unitPrice | number:'1.2-4' }}</td><td class="numeric">{{ l.discountPercent | number:'1.0-4' }}%</td><td class="numeric">{{ l.vatPercent | number:'1.0-4' }}%<span class="sub">{{ l.taxMode === 2 ? 'Inclusive' : 'Exclusive' }}</span></td><td class="numeric amount">{{ l.totalAmount | number:'1.2-2' }}</td></tr>
+                  }</tbody></table></div>
+              </div>
+            } @empty { <div class="empty"><p>No matching awarded products.</p></div> }
+          </div>
+        } @else {
+          <div class="table-scroll"><table><thead><tr><th>Activity</th><th>Performed by</th><th>Date & time</th><th>Remarks</th></tr></thead><tbody>
+            @for (h of a.history; track h.editVersion) {
+              <tr><td><span class="status" [attr.data-award]="h.status">{{ awardLabel(h.status) }}</span></td><td>{{ h.performedByName }}</td><td>{{ h.performedAtUtc | date:'dd MMM yyyy, h:mm a' }}</td><td class="remarks">{{ h.remarks }}</td></tr>
+            }</tbody></table></div>
+        }
+      </section>
+    }
+  }
+
+  @if (discardDialog()) {
+    <div class="modal-backdrop"><section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="discard-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="discardDialog.set(false)">
+      <div class="dialog-heading"><h2 id="discard-title">Discard allocation?</h2><button class="icon-button" type="button" aria-label="Close" (click)="discardDialog.set(false)">×</button></div>
+      <div class="dialog-body"><p>Unsaved quantities and selection justification will be lost. No supplier award will be created.</p></div>
+      <footer class="dialog-footer"><button type="button" cdkFocusInitial class="btn" (click)="discardDialog.set(false)">Keep editing</button><button class="btn danger-solid" type="button" (click)="returnToList()">Discard changes</button></footer>
+    </section></div>
+  }
+  @if (submitDialog() ? preview() : null; as result) {
+    <div class="modal-backdrop"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="submit-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="!saving() && submitDialog.set(false)">
+      <div class="dialog-heading"><h2 id="submit-title">Submit award proposal</h2><button class="icon-button" type="button" aria-label="Close" [disabled]="saving()" (click)="submitDialog.set(false)">×</button></div>
+      <div class="dialog-body"><p>{{ result.suppliers.length }} selected supplier(s) · {{ comparison()?.rfq?.rfqNumber }}</p><div class="confirm-value">৳ {{ result.totalAmount | number:'1.2-2' }}</div><p>The submitted quantities and commercial terms will be locked. A separate authorized reviewer must approve the proposal. This will not create a purchase order.</p></div>
+      <footer class="dialog-footer"><button type="button" cdkFocusInitial class="btn" [disabled]="saving()" (click)="submitDialog.set(false)">Back</button><button class="btn primary" type="button" [disabled]="saving() || !canSend()" (click)="send()">{{ saving() ? 'Submitting…' : 'Confirm submission' }}</button></footer>
+    </section></div>
+  }
+  @if (decision(); as action) {
+    <div class="modal-backdrop"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="decision-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="!saving() && decision.set(null)">
+      <div class="dialog-heading"><h2 id="decision-title">{{ decisionVerb(action) }}</h2><button class="icon-button" aria-label="Close" type="button" [disabled]="saving()" (click)="decision.set(null)">×</button></div>
+      <form (ngSubmit)="recordDecision()"><div class="dialog-body"><strong>{{ award()?.document?.awardNumber }}</strong><p>{{ action === Status.Approved ? 'Confirm the selected suppliers and commercial terms. Approval does not create a purchase order.' : 'This proposal will no longer be eligible for approval. A new proposal can be submitted.' }}</p>
+        <label class="field">Decision remarks <span class="required">*</span><textarea cdkFocusInitial name="remarks" rows="3" maxlength="1000" placeholder="Enter the reason for your decision" [ngModel]="decisionRemarks()" (ngModelChange)="decisionRemarks.set($event)" [disabled]="saving()" required></textarea></label></div>
+        <footer class="dialog-footer"><button type="button" class="btn" [disabled]="saving()" (click)="decision.set(null)">Back</button><button type="submit" class="btn" [class.primary]="action === Status.Approved" [class.danger-solid]="action !== Status.Approved" [disabled]="saving() || !decisionRemarks().trim()">{{ saving() ? 'Saving…' : decisionVerb(action) }}</button></footer></form>
+    </section></div>
+  }
+</div>

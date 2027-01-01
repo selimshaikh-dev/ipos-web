@@ -120,7 +120,21 @@ export class Sidebar {
       .filter((item): item is NavigationItem => item !== null);
   });
 
+  // Procurement uses the currently selected workspace; choosing a module must
+  // not implicitly move a Company user into a Branch workspace.
+  private resolveProcurementRoute(item: NavigationItem, mode: 'platform' | 'company' | 'branch'): NavigationItem {
+    if (mode !== 'branch' && (item.route === '/branch/purchases/purchase-requisitions' ||
+        item.route === '/branch/purchases/requests-for-quotation' ||
+        item.route === '/branch/purchases/supplier-quotations' ||
+        item.route === '/branch/purchases/quotation-comparisons' ||
+        item.route === '/branch/purchases/quotation-awards')) {
+      return { ...item, route: item.route.substring('/branch'.length), workspaceScope: 'company' };
+    }
+    return item;
+  }
+
   private getSuperAdminNavigation(item: NavigationItem): NavigationItem {
+    item = this.resolveProcurementRoute(item, this.workspaceMode());
     const children = item.children?.map(child => this.getSuperAdminNavigation(child));
 
     // A group is always expandable. Only authorized, implemented leaves are links.
@@ -177,6 +191,7 @@ export class Sidebar {
     mode: 'company' | 'branch'
   ): NavigationItem | null {
 
+    item = this.resolveProcurementRoute(item, mode);
     if (item.workspaceScope && item.workspaceScope !== mode) {
       return null;
     }
@@ -407,8 +422,10 @@ export class Sidebar {
       icon: 'shopping_cart',
       children: [
         { label: 'Purchase Requisitions', icon: 'assignment', route: '/branch/purchases/purchase-requisitions', workspaceScope: 'branch', implemented: true },
-        { label: 'Request for Quotations (RFQ)', icon: 'request_quote' },
-        { label: 'Supplier Quotations', icon: 'description' },
+        { label: 'Request for Quotations (RFQ)', icon: 'request_quote', route: '/branch/purchases/requests-for-quotation', workspaceScope: 'branch', implemented: true },
+        { label: 'Supplier Quotations', icon: 'description', route: '/branch/purchases/supplier-quotations', workspaceScope: 'branch', implemented: true },
+        { label: 'Quotation Comparison', icon: 'compare_arrows', route: '/branch/purchases/quotation-comparisons', workspaceScope: 'branch', implemented: true },
+        { label: 'Quotation Awards', icon: 'verified_user', route: '/branch/purchases/quotation-awards', workspaceScope: 'branch', implemented: true },
         { label: 'Purchase Agreements', icon: 'handshake' },
         { label: 'Purchase Orders', icon: 'shopping_basket' },
         { label: 'Purchase Approvals', icon: 'approval' },

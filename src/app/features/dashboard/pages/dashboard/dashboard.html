@@ -1,154 +1,214 @@
-<section class="dashboard">
-  <div class="welcome-panel">
-    <div class="welcome-copy">
-      <h1>{{ greeting }}, {{ userName }}!</h1>
-      <p>{{ companyName() || 'Company workspace' }}</p>
-    </div>
-
-    <div class="welcome-meta">
-      <div class="meta-item">
-        <span class="material-symbols-rounded" aria-hidden="true">calendar_month</span>
-        <div>
-          <strong>{{ currentDate }}</strong>
-          <span>Today</span>
-        </div>
+<section class="dashboard" [attr.aria-busy]="loading()">
+  <header class="dashboard-header">
+    <div class="heading">
+      <div class="workspace-context">
+        <span class="material-symbols-rounded" aria-hidden="true">{{ isBranch() ? 'storefront' : 'business' }}</span>
+        <span>{{ companyName() }} @if (isBranch()) { <span class="context-separator">/</span> {{ branchName() }} }</span>
       </div>
+      <h1>{{ isBranch() ? 'Branch Dashboard' : 'Company Dashboard' }}</h1>
+      <p>{{ greeting() }}, {{ userName() }}.</p>
     </div>
-  </div>
-
-  <section class="overview-heading">
-    <div>
-      <h2>{{ overviewTitle() }}</h2>
-      <p>{{ canViewApprovals() && !hasOverviewMetrics() ? 'Active supplier onboarding and approval status' : 'Current company operations' }}</p>
+    <div class="header-actions">
+      <div class="date-block">
+        <span class="material-symbols-rounded date-icon" aria-hidden="true">calendar_today</span>
+        <div><span class="today-date">{{ currentDate | date:'EEEE, dd MMM yyyy' }}</span>
+        @if (overview(); as data) {
+          <small>Updated {{ data.generatedAtUtc | date:'dd MMM, h:mm a' }}</small>
+        }</div>
+      </div>
+      <button class="ipos-btn ipos-btn--secondary refresh-button" type="button" (click)="refreshOverview()" [disabled]="loading()">
+        <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
+        Refresh
+      </button>
     </div>
-    <button type="button" class="overview-refresh" (click)="refreshOverview()"
-      [disabled]="isLoadingOverview() || permissionStatus() !== 'ready'">
-      <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
-      Refresh
-    </button>
-  </section>
+  </header>
 
-  @if (!companyId() || permissionStatus() !== 'ready') {
-    <section class="workspace-card dashboard-state" role="status">
-      <span class="material-symbols-rounded" aria-hidden="true">business</span>
-      <h3>{{ !companyId() ? 'Select a company workspace' : permissionStatus() === 'error' ? 'Company access unavailable' : 'Checking company access' }}</h3>
+  @if (loading()) {
+    <div class="skeleton-region" role="status" aria-label="Loading dashboard">
+      <span class="sr-only">Loading dashboard</span>
+      <div class="skeleton-grid">
+        @for (item of [1, 2, 3]; track item) {
+          <div class="skeleton-card"><div class="skeleton-tile"></div><div class="skeleton-line short"></div><div class="skeleton-line number"></div><div class="skeleton-line"></div></div>
+        }
+      </div>
+      <div class="skeleton-card skeleton-panel"><div class="skeleton-line short"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div>
+    </div>
+  } @else if (failed()) {
+    <section class="state-panel" role="status">
+      <span class="material-symbols-rounded state-icon error" aria-hidden="true">error_outline</span>
+      <h2>Dashboard unavailable</h2>
+      <p>We could not load your workspace information.</p>
+      <button class="ipos-btn ipos-btn--primary" type="button" (click)="refreshOverview()">Try again</button>
     </section>
-  } @else {
-    @if (hasOverviewMetrics()) {
-      <div class="overview-grid" [attr.aria-busy]="isLoadingOverview()">
-        @if (canViewProducts()) {
-          <a routerLink="/settings/catalog/products" class="metric-card">
-            <span class="metric-icon material-symbols-rounded" aria-hidden="true">inventory_2</span>
-            <span class="metric-label">Active products</span>
-            <strong>{{ (overview()?.products?.value | number:'1.0-0') ?? '—' }}</strong>
-            <span class="metric-footer">Product catalog <span class="material-symbols-rounded">arrow_forward</span></span>
-          </a>
-        }
-        @if (canViewSuppliers()) {
-          <a routerLink="/settings/suppliers/supplier-directory" class="metric-card">
-            <span class="metric-icon material-symbols-rounded" aria-hidden="true">local_shipping</span>
-            <span class="metric-label">Active supplier profiles</span>
-            <strong>{{ (overview()?.suppliers?.value | number:'1.0-0') ?? '—' }}</strong>
-            <span class="metric-footer">Supplier directory <span class="material-symbols-rounded">arrow_forward</span></span>
-          </a>
-        }
-        @if (canViewBranches()) {
-          <a routerLink="/settings/organization/branch-management" class="metric-card">
-            <span class="metric-icon material-symbols-rounded" aria-hidden="true">storefront</span>
-            <span class="metric-label">Active branches</span>
-            <strong>{{ (overview()?.branches?.value?.active | number:'1.0-0') ?? '—' }}</strong>
-            <span class="metric-footer">Branch management <span class="material-symbols-rounded">arrow_forward</span></span>
-          </a>
-        }
-      </div>
-    }
-
-    @if (canViewApprovals()) {
-      <section class="approval-overview" [attr.aria-busy]="isLoadingOverview()" aria-label="Supplier approval status">
-        <div class="approval-metric pending">
-          <span class="metric-icon metric-icon-amber material-symbols-rounded" aria-hidden="true">pending_actions</span>
-          <div><span class="metric-label">Pending approval</span><strong>{{ (overview()?.approvals?.value?.total | number:'1.0-0') ?? '—' }}</strong></div>
+  } @else if (overview(); as data) {
+    @if (hasReviewQueues()) {
+      <section class="dashboard-section" aria-labelledby="review-title">
+        <div class="section-heading">
+          <div><h2 id="review-title">Action Center</h2><p>Requests awaiting your review</p></div>
+          <div class="review-total" [class.has-pending]="(requisitionQueue()?.totalCount ?? 0) + (supplierQueue()?.totalCount ?? 0) > 0"><span class="material-symbols-rounded" aria-hidden="true">{{ (requisitionQueue()?.totalCount ?? 0) + (supplierQueue()?.totalCount ?? 0) > 0 ? 'pending_actions' : 'task_alt' }}</span><strong>{{ (requisitionQueue()?.totalCount ?? 0) + (supplierQueue()?.totalCount ?? 0) | number }}</strong> to review</div>
         </div>
-        <div class="approval-metric approved">
-          <span class="metric-icon metric-icon-green material-symbols-rounded" aria-hidden="true">verified</span>
-          <div><span class="metric-label">Approved suppliers</span><strong>{{ (overview()?.approved?.value | number:'1.0-0') ?? '—' }}</strong></div>
-        </div>
-        <div class="approval-metric rejected">
-          <span class="metric-icon metric-icon-red material-symbols-rounded" aria-hidden="true">cancel</span>
-          <div><span class="metric-label">Rejected suppliers</span><strong>{{ (overview()?.rejected?.value | number:'1.0-0') ?? '—' }}</strong></div>
-        </div>
-        <div class="approval-metric not-submitted">
-          <span class="metric-icon metric-icon-neutral material-symbols-rounded" aria-hidden="true">draft</span>
-          <div><span class="metric-label">Not submitted</span><strong>{{ (overview()?.notSubmitted?.value | number:'1.0-0') ?? '—' }}</strong></div>
+        <div class="queue-grid">
+          @if (requisitionQueue(); as queue) {
+            <article class="panel queue-panel" [class.queue-clear]="!queue.items.length">
+              <div class="panel-header">
+                <div class="panel-title"><span class="material-symbols-rounded" aria-hidden="true">assignment</span><h3>Purchase requisitions</h3><span class="count" [class.attention]="queue.totalCount > 0">{{ queue.totalCount | number }}</span></div>
+                <a class="text-link" [routerLink]="requisitionRoute()">Open directory <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a>
+              </div>
+              @if (queue.items.length) {
+                <div class="table-scroll">
+                  <table>
+                    <thead><tr><th scope="col">Reference / Purpose</th>@if (!isBranch()) { <th scope="col">Branch</th> }<th scope="col">Submitted</th></tr></thead>
+                    <tbody>
+                      @for (item of queue.items; track item.id) {
+                        <tr><td><strong class="reference">{{ item.reference }}</strong><span class="secondary">{{ item.title }}</span></td>@if (!isBranch()) { <td>{{ item.branchName || '—' }}</td> }<td class="date-cell">{{ item.submittedAtUtc | date:'dd MMM, h:mm a' }}</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <div class="panel-footer">{{ queue.items.length | number }} of {{ queue.totalCount | number }} awaiting review</div>
+              } @else {
+                <div class="queue-empty" [class.queue-pending]="queue.totalCount > 0"><span class="material-symbols-rounded" aria-hidden="true">{{ queue.totalCount ? 'pending_actions' : 'task_alt' }}</span><span>{{ queue.totalCount ? 'Open the directory to review pending requisitions.' : 'No requisitions awaiting your review' }}</span></div>
+              }
+            </article>
+          }
+          @if (supplierQueue(); as queue) {
+            <article class="panel queue-panel" [class.queue-clear]="!queue.items.length">
+              <div class="panel-header">
+                <div class="panel-title"><span class="material-symbols-rounded" aria-hidden="true">local_shipping</span><h3>Supplier approvals</h3><span class="count" [class.attention]="queue.totalCount > 0">{{ queue.totalCount | number }}</span></div>
+                <a class="text-link" routerLink="/settings/suppliers/supplier-approvals">Open directory <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a>
+              </div>
+              @if (queue.items.length) {
+                <div class="table-scroll">
+                  <table>
+                    <thead><tr><th scope="col">Supplier</th><th scope="col">Submitted</th><th scope="col" class="align-right">Action</th></tr></thead>
+                    <tbody>
+                      @for (item of queue.items; track item.id) {
+                        <tr><td><strong>{{ item.title }}</strong><span class="secondary">{{ item.reference }}</span></td><td class="date-cell">{{ item.submittedAtUtc | date:'dd MMM, h:mm a' }}</td><td class="align-right"><a class="text-link" routerLink="/settings/suppliers/supplier-approvals" [queryParams]="{ companyId: data.companyId, supplierId: item.id }">Review <span class="material-symbols-rounded" aria-hidden="true">chevron_right</span></a></td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <div class="panel-footer">{{ queue.items.length | number }} of {{ queue.totalCount | number }} awaiting review</div>
+              } @else {
+                <div class="queue-empty" [class.queue-pending]="queue.totalCount > 0"><span class="material-symbols-rounded" aria-hidden="true">{{ queue.totalCount ? 'pending_actions' : 'task_alt' }}</span><span>{{ queue.totalCount ? 'Open the directory to review pending suppliers.' : 'No suppliers awaiting your review' }}</span></div>
+              }
+            </article>
+          }
         </div>
       </section>
     }
 
-    <div class="overview-panels" [class.single-panel]="!canViewApprovals() || !canViewBranches()">
-      @if (canViewApprovals()) {
-        <section class="workspace-card approvals-panel">
-          <header class="workspace-card-header overview-panel-header">
-            <div><h2>Supplier approval queue</h2><p>Active suppliers awaiting review · Up to 5 records</p></div>
-            <a routerLink="/settings/suppliers/supplier-approvals" class="overview-link">View all <span class="material-symbols-rounded">arrow_forward</span></a>
-          </header>
-          @if (overview()?.approvals?.value; as approvals) {
-            @if (approvals.items.length) {
-              <div class="overview-table-wrap">
-                <table class="overview-table">
-                  <thead><tr><th scope="col">Supplier</th><th scope="col">Code</th><th scope="col">Status</th></tr></thead>
-                  <tbody>
-                    @for (supplier of approvals.items; track supplier.id) {
-                      <tr>
-                        <td>{{ supplier.name }}</td><td>{{ supplier.code }}</td>
-                        <td><span class="pending-badge">Pending</span></td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <div class="dashboard-state">
-                <span class="material-symbols-rounded" aria-hidden="true">task_alt</span>
-                <h3>No pending supplier approvals</h3>
-              </div>
+    @if (hasCompanyMetrics() || hasBranchMetrics()) {
+      <section class="dashboard-section" aria-labelledby="operation-title">
+        <div class="section-heading"><h2 id="operation-title">{{ isBranch() ? 'Branch operations' : 'Business overview' }}</h2></div>
+        @if (hasCompanyMetrics()) {
+          @let metrics = companyMetrics();
+          <div class="metric-grid">
+            @if (metrics.products !== null) {
+              <article class="metric-card">
+                <div class="metric-main"><div>
+                  <h3>Active products</h3>
+                  <strong class="metric-number">{{ metrics.products | number }}</strong>
+                </div><span class="metric-icon material-symbols-rounded" aria-hidden="true">inventory_2</span></div>
+                <div class="metric-footer"><a class="text-link" routerLink="/settings/catalog/products">Product catalog <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a></div>
+              </article>
             }
-          } @else {
-            <div class="dashboard-state"><p>{{ isLoadingOverview() ? 'Loading approvals…' : 'Approval data unavailable' }}</p></div>
-          }
-        </section>
-      }
-
-      @if (canViewBranches()) {
-        <section class="workspace-card branch-panel">
-          <header class="workspace-card-header">
-            <h2>Branch network</h2><p>Current operating status</p>
-          </header>
-          @if (overview()?.branches?.value; as branches) {
-            <div class="branch-summary">
-              <div class="branch-total">
-                <strong>{{ (branches.active + branches.inactive) | number:'1.0-0' }}</strong>
-                <span>Total branches</span>
-              </div>
-              <div class="branch-progress" role="img"
-                [attr.aria-label]="branches.active + ' active and ' + branches.inactive + ' inactive branches'">
-                <span [style.width.%]="activeBranchRatio()"></span>
-              </div>
-              <div class="branch-legend">
-                <span><i class="legend-dot active-dot"></i> Active <strong>{{ branches.active }}</strong></span>
-                <span><i class="legend-dot inactive-dot"></i> Inactive <strong>{{ branches.inactive }}</strong></span>
-              </div>
-              <a routerLink="/settings/organization/branch-management" class="overview-link branch-link">
-                Manage branches <span class="material-symbols-rounded">arrow_forward</span>
-              </a>
-            </div>
-          } @else {
-            <div class="dashboard-state"><p>{{ isLoadingOverview() ? 'Loading branches…' : 'Branch data unavailable' }}</p></div>
-          }
-        </section>
-      }
-    </div>
-    @if (!canViewProducts() && !canViewSuppliers() && !canViewApprovals() && !canViewBranches()) {
-      <section class="workspace-card dashboard-state"><h3>No operational metrics available for your assigned permissions</h3></section>
+            @if (metrics.suppliers !== null) {
+              <article class="metric-card">
+                <div class="metric-main"><div>
+                  <h3>Active supplier profiles</h3>
+                  <strong class="metric-number">{{ metrics.suppliers | number }}</strong>
+                </div><span class="metric-icon material-symbols-rounded" aria-hidden="true">local_shipping</span></div>
+                <div class="metric-footer"><a class="text-link" routerLink="/settings/suppliers/supplier-directory">Supplier directory <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a></div>
+              </article>
+            }
+            @if (metrics.branches; as branches) {
+              <article class="metric-card">
+                <div class="metric-main"><div>
+                  <h3>Active branches</h3>
+                  <div class="metric-value-row"><strong class="metric-number">{{ branches.active | number }}</strong><span class="metric-denominator">/ {{ branches.active + branches.inactive | number }}</span></div>
+                </div><span class="metric-icon material-symbols-rounded" aria-hidden="true">storefront</span></div>
+                <p class="metric-note">{{ branches.inactive | number }} inactive</p>
+                <div class="metric-footer"><a class="text-link" routerLink="/settings/organization/branch-management">Branch management <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a></div>
+              </article>
+            }
+          </div>
+        }
+        @if (hasBranchMetrics()) {
+          <app-branch-dashboard-operations [metrics]="branchMetrics()" />
+        }
+      </section>
     }
+
+    @if (summaries().length) {
+      <section class="dashboard-section" aria-labelledby="workflow-title">
+        <div class="section-heading"><div><h2 id="workflow-title">Workflow overview</h2><p>Current status of authorized records</p></div></div>
+        <div class="summary-grid">
+          @for (summary of summaries(); track summary.key) {
+            <article class="panel summary-panel">
+              <div class="panel-header">
+                <div class="panel-title"><span class="material-symbols-rounded" aria-hidden="true">{{ summary.icon }}</span><h3>{{ summary.title }}</h3></div>
+                <a class="icon-link" [routerLink]="summary.route" [attr.aria-label]="'Open ' + summary.title"><span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a>
+              </div>
+              <div class="summary-body">
+                <div class="summary-total"><div><span>Total records</span><strong>{{ summary.total | number }}</strong></div></div>
+                <div class="distribution-track" aria-hidden="true">
+                  @if (summary.total > 0) {
+                    @for (item of summary.items; track item.label) {
+                      @if (item.count > 0) {
+                        <span class="distribution-segment" [attr.data-tone]="item.tone" [style.flex-grow]="item.count"></span>
+                      }
+                    }
+                  }
+                </div>
+                <div class="status-list">
+                  @for (item of summary.items; track item.label) {
+                    <div class="status-row" [class.status-zero]="item.count === 0"><span class="status-name"><span class="status-dot" [attr.data-tone]="item.tone"></span>{{ item.label }}</span><span class="status-count" [attr.data-tone]="item.tone">{{ item.count | number }}</span></div>
+                  }
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    @if (!hasContent() && !hasReviewQueues()) {
+      <section class="state-panel no-metrics">
+        <span class="material-symbols-rounded state-icon" aria-hidden="true">space_dashboard</span>
+        <h2>{{ data.roleNames.length ? 'No dashboard metrics assigned' : 'No roles assigned in this workspace' }}</h2>
+        @if (!isBranch() && canEnterBranch()) {
+          <p>Open an assigned branch to access your authorized branch operations.</p>
+          <a class="ipos-btn ipos-btn--primary" routerLink="/branch/dashboard">Open branch workspace</a>
+        } @else {
+          <p>Contact your administrator if you need access to business operations.</p>
+        }
+      </section>
+    }
+
+    @if (accessible(); as branches) {
+      @if (availableBranches().length > 0) {
+        <section class="panel workspace-panel" aria-labelledby="branches-title">
+          <div class="panel-header">
+            <div class="panel-title"><span class="material-symbols-rounded" aria-hidden="true">storefront</span><h3 id="branches-title">Your branch workspaces</h3></div>
+            <a class="text-link" routerLink="/branch/dashboard">Open branch <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></a>
+          </div>
+          <div class="branch-list">
+            @for (branch of availableBranches(); track branch.id) {
+              <button type="button" class="branch-item" (click)="openBranch(branch.id)"><span class="branch-icon material-symbols-rounded" aria-hidden="true">storefront</span><span class="branch-info"><strong>{{ branch.name }}</strong><small>{{ branch.code }}</small></span><span class="material-symbols-rounded branch-arrow" aria-hidden="true">chevron_right</span></button>
+            }
+          </div>
+          @if (branches.totalCount > availableBranches().length) {
+            <div class="panel-footer">Use the workspace selector to access other assigned branches.</div>
+          }
+        </section>
+      }
+    }
+  } @else {
+    <section class="state-panel">
+      <span class="material-symbols-rounded state-icon" aria-hidden="true">domain</span>
+      <h2>Select an authorized workspace</h2>
+      <p>Choose your company or branch from the workspace selector.</p>
+    </section>
   }
 </section>

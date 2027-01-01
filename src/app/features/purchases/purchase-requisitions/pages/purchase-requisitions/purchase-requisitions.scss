@@ -885,3 +885,26 @@ td.wrap-text {
     flex-direction: column;
   }
 }
+/* Company procurement branch selection does not alter the global workspace. */
+.procurement-branch-picker {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--purchase-border);
+}
+.procurement-branch-picker .form-field {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+@media (min-width: 1360px) {
+  .filters.company-scope {
+    grid-template-columns: minmax(130px, 1fr) minmax(180px, 1.7fr) repeat(4, minmax(105px, 1fr));
+  }
+}
+@media (max-width: 1359px) and (min-width: 761px) {
+  .filters.company-scope {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

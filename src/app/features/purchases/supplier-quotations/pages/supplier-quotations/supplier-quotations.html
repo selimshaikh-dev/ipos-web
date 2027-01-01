@@ -1,0 +1,280 @@
+<div class="quotation-workspace">
+  <header class="page-header">
+    <div>
+      <div class="breadcrumb">Purchases <span>/</span> Supplier Quotations</div>
+      <h1>Supplier Quotations</h1>
+      <p>Record and review supplier offers against issued RFQs.</p>
+    </div>
+    <div class="header-actions">
+      <span class="workspace-label"><span class="material-symbols-rounded" aria-hidden="true">{{ companyScope ? 'corporate_fare' : 'storefront' }}</span>{{ companyScope ? companyName() : branchName() }}</span>
+      @if (ready() && mode() === 'list') {
+        <button type="button" class="btn" (click)="loadList()" [disabled]="listLoading()"><span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh</button>
+        @if (canCreate()) { <button type="button" class="btn primary" (click)="startCreate()"><span class="material-symbols-rounded" aria-hidden="true">add</span> New quotation</button> }
+      }
+    </div>
+  </header>
+  <ng-template #skeleton>
+    <div class="skeleton-wrap" role="status" aria-label="Loading quotations">
+      @for (i of [1,2,3,4]; track i) {
+        <div class="skeleton-row"><span></span><span></span><span></span><span></span></div>
+      }
+    </div>
+  </ng-template>
+  @if (!ready()) {
+    <section class="panel">
+      @if (permissionStatus() === 'error') {
+        <div class="empty"><h3>Workspace access unavailable</h3><p>Reload the workspace to restore access.</p></div>
+      } @else if (permissionStatus() === 'ready' && !canView()) {
+        <div class="empty"><h3>Access unavailable</h3><p>You do not have permission to view supplier quotations in this workspace.</p></div>
+      } @else if (permissionStatus() === 'ready') {
+        <div class="empty"><h3>Select a workspace</h3><p>Choose an authorized company or branch to continue.</p></div>
+      } @else { <ng-container *ngTemplateOutlet="skeleton"></ng-container> }
+    </section>
+  } @else if (mode() === 'list') {
+    <section class="panel">
+      <div class="panel-heading">
+        <div><h2>Quotation directory</h2><p>Find supplier offers by reference, RFQ or supplier.</p></div>
+        @if (list(); as pageData) { <span class="muted">{{ pageData.totalCount | number }} quotations</span> }
+      </div>
+      <form class="filters" (ngSubmit)="applyFilters()">
+        @if (companyScope) {
+          <label class="field">Branch
+            <select name="branch" [ngModel]="directoryBranch()" (ngModelChange)="selectBranch($event)" [disabled]="branchesLoading() || branchesFailed()">
+              <option [ngValue]="0">All branches</option>
+              @for (b of branches(); track b.id) { <option [ngValue]="b.id">{{ b.name }}</option> }
+            </select>
+            @if (branchesFailed()) { <button type="button" class="text-link" (click)="loadBranches()">Reload branches</button> }
+          </label>
+        }
+        <label class="field search-field">Search quotations
+          <input name="search" type="search" placeholder="Quotation, RFQ or supplier" [ngModel]="filters().search" (ngModelChange)="updateFilter('search', $event)" maxlength="150">
+        </label>
+        <label class="field">Status
+          <select name="status" [ngModel]="filters().status" (ngModelChange)="updateFilter('status', $event)">
+            <option value="">All statuses</option>
+            @for (s of statuses; track s.value) { <option [value]="s.value">{{ s.label }}</option> }
+          </select>
+        </label>
+        <label class="field">Date from<input name="dateFrom" type="date" [ngModel]="filters().dateFrom" (ngModelChange)="updateFilter('dateFrom', $event)"></label>
+        <label class="field">Date to<input name="dateTo" type="date" [ngModel]="filters().dateTo" (ngModelChange)="updateFilter('dateTo', $event)"></label>
+        <div class="filter-actions">
+          <button type="submit" class="btn primary" [disabled]="listLoading()">Apply</button>
+          <button type="button" class="btn" (click)="clearFilters()" [disabled]="listLoading()">Clear</button>
+        </div>
+      </form>
+      @if (listLoading()) { <ng-container *ngTemplateOutlet="skeleton"></ng-container> }
+      @else if (listFailed()) { <div class="empty"><h3>Quotation directory unavailable</h3><button class="btn" type="button" (click)="loadList()">Retry</button></div> }
+      @else if (list(); as data) {
+        @if (data.items.length) {
+          <div class="table-scroll"><table class="directory-table">
+            <thead><tr><th>Quotation / reference</th><th>Supplier</th><th>RFQ / branch</th><th>Quotation / validity</th><th>Status</th><th class="numeric">Total (BDT)</th><th class="numeric">Products</th><th class="end">Action</th></tr></thead>
+            <tbody>
+              @for (item of data.items; track item.id) {
+                <tr>
+                  <td><button type="button" class="text-link strong" (click)="openDetail(item)">{{ item.quotationNumber }}</button><span class="sub">{{ item.externalReference }} · Version {{ item.versionNumber }}</span></td>
+                  <td><strong>{{ item.supplierName }}</strong><span class="sub">{{ item.supplierCode }}</span></td>
+                  <td>{{ item.rfqNumber }}<span class="sub">{{ item.branchName }}</span></td>
+                  <td>{{ item.quotationDate | date:'dd MMM yyyy' }}<span class="sub">Until {{ item.validUntil | date:'dd MMM yyyy' }}</span></td>
+                  <td><span class="status" [attr.data-status]="item.status">{{ statusLabel(item.status) }}</span></td>
+                  <td class="numeric amount">{{ item.totalAmount | number:'1.2-2' }}</td><td class="numeric">{{ item.lineCount }}</td>
+                  <td class="end"><button type="button" class="btn small" (click)="openDetail(item)">View <span aria-hidden="true">→</span></button></td>
+                </tr>
+              }
+            </tbody>
+          </table></div>
+        } @else {
+          <div class="empty"><h3>No supplier quotations found</h3><p>Change the filters or record an offer from an issued RFQ.</p>@if (canCreate()) { <button type="button" class="btn primary" (click)="startCreate()">New quotation</button> }</div>
+        }
+        <footer class="panel-footer">
+          <span class="muted">{{ data.totalCount | number }} records</span>
+          <div class="pagination">
+            <label>Rows per page <select aria-label="Rows per page" [ngModel]="data.pageSize" (ngModelChange)="changePageSize($event)"><option [ngValue]="20">20</option><option [ngValue]="50">50</option><option [ngValue]="100">100</option></select></label>
+            <span>Page {{ data.pageNumber }} of {{ data.totalPages || 1 }}</span>
+            <button class="btn small" type="button" (click)="page(-1)" [disabled]="data.pageNumber <= 1">Previous</button>
+            <button class="btn small" type="button" (click)="page(1)" [disabled]="data.pageNumber >= data.totalPages">Next</button>
+          </div>
+        </footer>
+      }
+    </section>
+  } @else if (mode() === 'detail') {
+    <button class="text-link back" type="button" (click)="back()" [disabled]="saving()">← Back to quotations</button>
+    @if (detailLoading()) { <section class="panel"><ng-container *ngTemplateOutlet="skeleton"></ng-container></section> }
+    @else if (detailFailed()) { <section class="panel empty"><h3>Quotation unavailable</h3><button class="btn" type="button" (click)="reloadDetail()">Retry</button></section> }
+    @else if (detail(); as quote) {
+      <section class="panel detail-summary">
+        <div class="panel-heading detail-heading">
+          <div>
+            <div class="document-title"><h2>{{ quote.document.quotationNumber }}</h2><span class="status" [attr.data-status]="quote.document.status">{{ statusLabel(quote.document.status) }}</span><span class="muted">Version {{ quote.document.versionNumber }}</span></div>
+            <p>{{ quote.document.supplierName }} · {{ quote.document.supplierCode }} · {{ quote.document.rfqNumber }} · {{ quote.document.branchName }}</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn" type="button" (click)="reloadDetail()" [disabled]="saving()">Refresh</button>
+            @if (mayEdit()) { <button class="btn" type="button" (click)="startEdit(false)" [disabled]="saving()">Edit draft</button> }
+            @if (mayRevise()) { <button class="btn primary" type="button" (click)="startEdit(true)" [disabled]="saving()">Create revision</button> }
+            @if (actionAllowed(Action.Receive)) { <button class="btn primary" type="button" (click)="beginAction(Action.Receive)" [disabled]="saving()">Record received</button> }
+            @if (actionAllowed(Action.Cancel)) { <button class="btn danger" type="button" (click)="beginAction(Action.Cancel)" [disabled]="saving()">Cancel draft</button> }
+            @if (actionAllowed(Action.Withdraw)) { <button class="btn danger" type="button" (click)="beginAction(Action.Withdraw)" [disabled]="saving()">Withdraw</button> }
+          </div>
+        </div>
+        <div class="detail-grid">
+          <div><span>Supplier reference</span><strong>{{ quote.document.externalReference }}</strong></div>
+          <div><span>Quotation date</span><strong>{{ quote.document.quotationDate | date:'dd MMM yyyy' }}</strong></div>
+          <div><span>Valid until</span><strong>{{ quote.document.validUntil | date:'dd MMM yyyy' }}</strong></div>
+          <div><span>Delivery lead time</span><strong>{{ quote.deliveryLeadDays === null ? '—' : quote.deliveryLeadDays + ' days' }}</strong></div>
+          <div><span>Prepared by</span><strong>{{ quote.preparedByName }}</strong><small>{{ quote.preparedAtUtc | date:'dd MMM yyyy, h:mm a' }}</small></div>
+          <div><span>Received on</span><strong>{{ quote.document.receivedOn ? (quote.document.receivedOn | date:'dd MMM yyyy') : '—' }}</strong><small>{{ quote.receivedByName || '' }}</small></div>
+          <div class="wide"><span>Payment terms</span><strong>{{ quote.paymentTerms || '—' }}</strong></div>
+          <div class="wide"><span>Notes</span><strong>{{ quote.notes || '—' }}</strong></div>
+        </div>
+        <div class="amount-strip">
+          <div><span>Gross (BDT)</span><strong>{{ quote.grossAmount | number:'1.2-2' }}</strong></div>
+          <div><span>Discount</span><strong>{{ quote.discountAmount | number:'1.2-2' }}</strong></div>
+          <div><span>Net before VAT</span><strong>{{ quote.netAmount | number:'1.2-2' }}</strong></div>
+          <div><span>VAT</span><strong>{{ quote.vatAmount | number:'1.2-2' }}</strong></div>
+          <div><span>Freight &amp; other</span><strong>{{ quote.freightAmount | number:'1.2-2' }} + {{ quote.otherCharges | number:'1.2-2' }}</strong></div>
+          <div class="grand-total"><span>Quotation total (BDT)</span><strong>{{ quote.document.totalAmount | number:'1.2-2' }}</strong></div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="tabbar" aria-label="Quotation details">
+          <button type="button" [class.active]="detailTab() === 'products'" [attr.aria-pressed]="detailTab() === 'products'" (click)="detailTab.set('products')">Quoted products <span>{{ quote.lines.length }}</span></button>
+          <button type="button" [class.active]="detailTab() === 'history'" [attr.aria-pressed]="detailTab() === 'history'" (click)="detailTab.set('history')">Workflow history</button>
+        </div>
+        @if (detailTab() === 'products') {
+          <div class="table-toolbar"><input type="search" aria-label="Find quoted product" placeholder="Find product by name or SKU" [ngModel]="productSearch()" (ngModelChange)="productSearch.set($event)"><span class="muted">{{ filteredDetails().length }} products</span></div>
+          <div class="table-scroll"><table class="products-table">
+            <thead><tr><th>Product / SKU</th><th>Unit</th><th class="numeric">Requested</th><th class="numeric">Offered</th><th class="numeric">Base qty</th><th class="numeric">Unit price</th><th class="numeric">Discount</th><th>VAT</th><th class="numeric">Total (BDT)</th><th>Notes</th></tr></thead>
+            <tbody>@for (line of filteredDetails(); track line.rfqLineId) {
+              <tr><td><strong>{{ line.productName }}</strong><span class="sub">{{ line.sku }}</span></td><td>{{ line.requestedUnit }}</td><td class="numeric">{{ line.requestedQuantity | number:'1.0-4' }}</td><td class="numeric">{{ line.offeredQuantity | number:'1.0-4' }}</td><td class="numeric">{{ line.baseQuantity | number:'1.0-4' }}<span class="sub">{{ line.baseUnit }}</span></td><td class="numeric">{{ line.unitPrice | number:'1.2-4' }}</td><td class="numeric">{{ line.discountPercent | number:'1.0-4' }}%</td><td>{{ line.vatPercent | number:'1.0-4' }}%<span class="sub">{{ taxLabel(line.taxMode) }}</span></td><td class="numeric amount">{{ line.totalAmount | number:'1.2-2' }}</td><td class="note-cell">{{ line.notes || '—' }}</td></tr>
+            } @empty { <tr><td colspan="10" class="empty-cell">No matching quoted products.</td></tr> }</tbody>
+          </table></div>
+        } @else {
+          <div class="table-scroll"><table><thead><tr><th>Revision</th><th>Previous status</th><th>New status</th><th>Performed by</th><th>Date &amp; time</th><th>Remarks</th></tr></thead><tbody>
+            @for (entry of quote.history; track $index) {
+              <tr><td>{{ entry.editVersion }}</td><td>{{ statusLabel(entry.previousStatus) }}</td><td><span class="status" [attr.data-status]="entry.status">{{ statusLabel(entry.status) }}</span></td><td>{{ entry.performedByName }}</td><td>{{ entry.performedAtUtc | date:'dd MMM yyyy, h:mm a' }}</td><td class="note-cell">{{ entry.remarks || '—' }}</td></tr>
+            } @empty { <tr><td colspan="6" class="empty-cell">No workflow events recorded.</td></tr> }
+          </tbody></table></div>
+        }
+      </section>
+    }
+  } @else if (editor()) {
+    <button type="button" class="text-link back" (click)="back()" [disabled]="saving()">← {{ mode() === 'create' ? 'Back to quotations' : 'Back to quotation' }}</button>
+    <section class="panel editor-panel">
+      <div class="panel-heading">
+        <div><h2>{{ mode() === 'create' ? 'New supplier quotation' : mode() === 'edit' ? 'Edit quotation draft' : 'Create quotation revision' }}</h2><p>Enter the actual offer received from the supplier. All amounts are in BDT.</p></div>
+        <span class="status" [attr.data-status]="Status.Draft">Draft</span>
+      </div>
+      @if (mode() === 'create') {
+        <ol class="steps" aria-label="Quotation progress">
+          <li [class.current]="sourceStep() === 'rfq'"><span>1</span> Select RFQ</li>
+          <li [class.current]="sourceStep() === 'supplier'"><span>2</span> Select supplier</li>
+          <li [class.current]="sourceStep() === 'offer'"><span>3</span> Enter offer</li>
+        </ol>
+      }
+      @if (sourceLoading()) { <ng-container *ngTemplateOutlet="skeleton"></ng-container> }
+      @else if (sourceFailed()) {
+        <div class="empty"><h3>RFQ details unavailable</h3><div class="header-actions"><button type="button" class="btn" (click)="back()">Back</button><button type="button" class="btn primary" (click)="retrySource()">Retry</button></div></div>
+      } @else if (sourceStep() === 'rfq') {
+        <form class="table-toolbar" (ngSubmit)="searchRfqs()">
+          <input name="rfqSearch" type="search" aria-label="Find issued RFQ" placeholder="Search RFQ, requisition, product or purpose" [ngModel]="sourceSearch()" (ngModelChange)="sourceSearch.set($event)" maxlength="150">
+          <button class="btn primary" type="submit" [disabled]="lookupLoading()">Search</button>
+        </form>
+        @if (lookupLoading()) { <ng-container *ngTemplateOutlet="skeleton"></ng-container> }
+        @else if (lookupFailed()) { <div class="empty"><h3>Issued RFQs unavailable</h3><button class="btn" type="button" (click)="searchRfqs()">Retry</button></div> }
+        @else if (lookup(); as result) {
+          <div class="table-scroll"><table>
+            <thead><tr><th>RFQ / requisition</th><th>Purpose</th><th>Branch</th><th>Deadline</th><th class="numeric">Products</th><th class="end">Action</th></tr></thead>
+            <tbody>@for (rfq of result.items; track rfq.id) {
+              <tr><td><strong>{{ rfq.rfqNumber }}</strong><span class="sub">{{ rfq.requisitionNumber }}</span></td><td>{{ rfq.purpose }}</td><td>{{ rfq.branchName }}</td><td>{{ rfq.quotationDeadline | date:'dd MMM yyyy' }}</td><td class="numeric">{{ rfq.lineCount }}</td><td class="end"><button class="btn small" type="button" (click)="chooseRfq(rfq)">Select →</button></td></tr>
+            } @empty { <tr><td class="empty-cell" colspan="6">No eligible RFQs found. Issue an RFQ before recording supplier quotations.</td></tr> }</tbody>
+          </table></div>
+          <footer class="panel-footer"><span class="muted">{{ result.totalCount }} RFQs</span><div class="pagination"><button class="btn small" type="button" (click)="lookupPage(-1)" [disabled]="result.pageNumber <= 1">Previous</button><span>Page {{ result.pageNumber }} of {{ result.totalPages || 1 }}</span><button class="btn small" type="button" (click)="lookupPage(1)" [disabled]="result.pageNumber >= result.totalPages">Next</button></div></footer>
+        }
+      } @else if (sourceStep() === 'supplier') {
+        @if (source(); as rfq) {
+          <div class="source-summary"><div><strong>{{ rfq.rfqNumber }}</strong><span>{{ rfq.branchName }} · {{ rfq.lineCount }} requested products · Deadline {{ rfq.quotationDeadline | date:'dd MMM yyyy' }}</span></div><button type="button" class="btn small" (click)="backToRfq()">Change RFQ</button></div>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Invited supplier</th><th>Availability</th><th class="end">Action</th></tr></thead>
+            <tbody>@for (supplier of supplierOptions(); track supplier.id) {
+              <tr><td><strong>{{ supplier.name }}</strong><span class="sub">{{ supplier.code }}</span></td><td>{{ supplier.draftId ? 'Draft exists' : supplier.receivedId ? 'Received quotation exists' : supplier.eligible ? 'Available' : 'Not eligible' }}</td>
+                <td class="end">@if (supplier.draftId || supplier.receivedId) { <button type="button" class="btn small" (click)="openExistingSupplier(supplier)">Open quotation</button> } @else { <button type="button" class="btn small primary" [disabled]="!supplier.eligible" (click)="chooseSupplier(supplier)">Select supplier</button> }</td></tr>
+            } @empty { <tr><td class="empty-cell" colspan="3">No invited suppliers available.</td></tr> }</tbody>
+          </table></div>
+        }
+      } @else if (source(); as rfq) {
+        <div class="source-summary"><div><strong>{{ selectedSupplier()?.name }} · {{ rfq.rfqNumber }}</strong><span>{{ rfq.branchName }} · Deadline {{ rfq.quotationDeadline | date:'dd MMM yyyy' }}</span></div><span class="muted">BDT</span></div>
+        <div class="editor-fields">
+          <label class="field reference"><span>Supplier reference <span class="required">*</span></span><input [disabled]="saving()" [ngModel]="fields().externalReference" (ngModelChange)="changeField('externalReference', $event)" placeholder="Supplier quotation number" maxlength="100"></label>
+          <label class="field"><span>Quotation date <span class="required">*</span></span><input type="date" [disabled]="saving()" [min]="rfq.businessDate" [max]="quotationDateMax()" [ngModel]="fields().quotationDate" (ngModelChange)="changeField('quotationDate', $event)"></label>
+          <label class="field"><span>Valid until <span class="required">*</span></span><input type="date" [disabled]="saving()" [min]="fields().quotationDate" [ngModel]="fields().validUntil" (ngModelChange)="changeField('validUntil', $event)"></label>
+          <label class="field">Lead time (days)<input type="text" inputmode="numeric" maxlength="4" [disabled]="saving()" [ngModel]="fields().deliveryLeadDays" (ngModelChange)="changeField('deliveryLeadDays', $event)" placeholder="e.g. 3"></label>
+          <label class="field terms">Payment terms<input [disabled]="saving()" [ngModel]="fields().paymentTerms" (ngModelChange)="changeField('paymentTerms', $event)" maxlength="500" placeholder="e.g. 30 days credit"></label>
+          <label class="field notes">Notes (optional)<input [disabled]="saving()" [ngModel]="fields().notes" (ngModelChange)="changeField('notes', $event)" maxlength="1000" placeholder="Additional terms or conditions"></label>
+        </div>
+        <div class="table-toolbar line-toolbar"><div><h3>Product offers</h3><span class="muted">Uncheck products not offered. Enter unit price and offered quantity.</span></div><input type="search" aria-label="Find RFQ product" placeholder="Search product or SKU" [ngModel]="productSearch()" (ngModelChange)="productSearch.set($event)"><span class="muted count">{{ totals().count }} / {{ rows().length }} quoted</span></div>
+        <div class="table-scroll editor-table-wrap" tabindex="0" aria-label="Editable quotation product lines">
+          <table class="offer-table">
+            <thead><tr><th>Quote</th><th>Product / SKU</th><th class="numeric">Requested</th><th>Offered qty</th><th>Unit price</th><th>Disc. %</th><th>VAT mode</th><th>VAT %</th><th class="numeric">Total (BDT)</th><th>Notes</th></tr></thead>
+            <tbody>
+              @for (row of filteredRows(); track row.id) {
+                <tr [class.unquoted]="!row.quoted">
+                  <td><input type="checkbox" class="quote-check" [attr.aria-label]="'Quote ' + row.productName" [checked]="row.quoted" #toggle (change)="changeRow(row.id,'quoted',toggle.checked)" [disabled]="saving()"></td>
+                  <td><strong>{{ row.productName }}</strong><span class="sub">{{ row.sku }}</span></td>
+                  <td class="numeric">{{ row.requestedQuantity | number:'1.0-4' }}<span class="sub">{{ row.requestedUnit }}</span></td>
+                  <td><input type="text" inputmode="decimal" [attr.aria-label]="'Offered quantity for ' + row.productName" [disabled]="saving() || !row.quoted" [ngModel]="row.quantity" (ngModelChange)="changeRow(row.id,'quantity',$event)" maxlength="19"></td>
+                  <td><input type="text" inputmode="decimal" [attr.aria-label]="'Unit price for ' + row.productName" [disabled]="saving() || !row.quoted" [ngModel]="row.unitPrice" (ngModelChange)="changeRow(row.id,'unitPrice',$event)" maxlength="19" placeholder="0.00"></td>
+                  <td><input type="text" inputmode="decimal" [attr.aria-label]="'Discount percent for ' + row.productName" [disabled]="saving() || !row.quoted" [ngModel]="row.discount" (ngModelChange)="changeRow(row.id,'discount',$event)" maxlength="8"></td>
+                  <td><select [attr.aria-label]="'VAT mode for ' + row.productName" [disabled]="saving() || !row.quoted" [ngModel]="row.taxMode" (ngModelChange)="changeRow(row.id,'taxMode',$event)"><option [ngValue]="Tax.Exclusive">Exclusive</option><option [ngValue]="Tax.Inclusive">Inclusive</option></select></td>
+                  <td><input type="text" inputmode="decimal" [attr.aria-label]="'VAT percent for ' + row.productName" [disabled]="saving() || !row.quoted" [ngModel]="row.vat" (ngModelChange)="changeRow(row.id,'vat',$event)" maxlength="8"></td>
+                  <td class="numeric amount">@let lineTotal = lineEstimate(row); {{ lineTotal === null ? '—' : (lineTotal | number:'1.2-2') }}</td>
+                  <td><input [attr.aria-label]="'Notes for ' + row.productName" [disabled]="saving() || !row.quoted" [ngModel]="row.notes" (ngModelChange)="changeRow(row.id,'notes',$event)" maxlength="500" placeholder="Optional"></td>
+                </tr>
+              } @empty { <tr><td colspan="10" class="empty-cell">No matching products.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+        <div class="editor-totals">
+          <div class="charges">
+            <label class="field">Freight<input inputmode="decimal" [disabled]="saving()" [ngModel]="fields().freightAmount" (ngModelChange)="changeField('freightAmount',$event)" maxlength="17"></label>
+            <label class="field">Other charges<input inputmode="decimal" [disabled]="saving()" [ngModel]="fields().otherCharges" (ngModelChange)="changeField('otherCharges',$event)" maxlength="17"></label>
+          </div>
+          <div class="estimate">
+            <div><span>Gross</span><strong>{{ totals().valid ? (totals().gross | number:'1.2-2') : '—' }}</strong></div>
+            <div><span>Discount</span><strong>{{ totals().valid ? (totals().discount | number:'1.2-2') : '—' }}</strong></div>
+            <div><span>Net</span><strong>{{ totals().valid ? (totals().net | number:'1.2-2') : '—' }}</strong></div>
+            <div><span>VAT</span><strong>{{ totals().valid ? (totals().vat | number:'1.2-2') : '—' }}</strong></div>
+            <div class="grand-total"><span>Estimated total (BDT)</span><strong>{{ totals().valid ? (totals().total | number:'1.2-2') : '—' }}</strong></div>
+          </div>
+        </div>
+        <footer class="panel-footer editor-footer"><span class="muted">{{ dirty() ? 'Unsaved changes' : 'No unsaved changes' }}</span><div class="header-actions"><button class="btn" type="button" (click)="back()" [disabled]="saving()">Cancel</button><button class="btn primary" type="button" [disabled]="saving()" (click)="saveDraft()">{{ saving() ? 'Saving…' : 'Save draft' }}</button></div></footer>
+      }
+    </section>
+  }
+  @if (action(); as act) {
+    @if (detail(); as quote) {
+      <div class="modal-overlay">
+        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="action-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="closeAction()">
+          <header><h2 id="action-title">{{ actionLabel(act) }}</h2><button type="button" class="icon-button" aria-label="Close" (click)="closeAction()" [disabled]="saving()">×</button></header>
+          <div class="modal-content">
+            <strong>{{ quote.document.quotationNumber }} · {{ quote.document.supplierName }}</strong>
+            @if (act === Action.Receive) {
+              <p>Confirm the date the offer was received. This records the offer; it does not award a purchase or create a purchase order.</p>
+              <label class="field"><span>Received date <span class="required">*</span></span><input cdkFocusInitial type="date" [min]="quote.document.quotationDate" [max]="quote.document.validUntil" [ngModel]="receivedOn()" (ngModelChange)="receivedOn.set($event)" [disabled]="saving()"></label>
+            } @else {
+              <p>{{ act === Action.Cancel ? 'Cancel this draft. Its history will remain available.' : 'Withdraw this received quotation from further procurement use. Its history will remain available.' }}</p>
+              <label class="field"><span>Reason <span class="required">*</span></span><textarea cdkFocusInitial rows="3" maxlength="1000" [ngModel]="remarks()" (ngModelChange)="remarks.set($event)" [disabled]="saving()" placeholder="Enter the reason"></textarea></label>
+            }
+          </div>
+          <footer><button type="button" class="btn" (click)="closeAction()" [disabled]="saving()">Back</button><button type="button" class="btn" [class.primary]="act === Action.Receive" [class.danger-solid]="act !== Action.Receive" (click)="confirmAction()" [disabled]="saving()">{{ saving() ? 'Saving…' : actionLabel(act) }}</button></footer>
+        </section>
+      </div>
+    }
+  }
+  @if (discardRequested()) {
+    <div class="modal-overlay"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="discard-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="discardRequested.set(false)">
+      <header><h2 id="discard-title">Discard unsaved changes?</h2><button type="button" class="icon-button" aria-label="Close" (click)="discardRequested.set(false)">×</button></header>
+      <div class="modal-content"><p>Changes to this quotation have not been saved. You can continue editing or discard them.</p></div>
+      <footer><button cdkFocusInitial class="btn" type="button" (click)="discardRequested.set(false)">Continue editing</button><button class="btn danger-solid" type="button" (click)="confirmDiscard()">Discard changes</button></footer>
+    </section></div>
+  }
+</div>

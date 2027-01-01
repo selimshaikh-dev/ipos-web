@@ -254,6 +254,40 @@ export const PermissionCodes = {
     cancel: 'purchase.requisition.cancel'
   },
 
+  // Requests for Quotation - Branch Scope
+  requestsForQuotation: {
+    view: 'purchase.rfq.view',
+    create: 'purchase.rfq.create',
+    update: 'purchase.rfq.update',
+    issue: 'purchase.rfq.issue',
+    extendDeadline: 'purchase.rfq.extend_deadline',
+    close: 'purchase.rfq.close',
+    cancel: 'purchase.rfq.cancel'
+  },
+
+  // Supplier Quotations - Company / Branch Scope
+  supplierQuotations: {
+    view: 'purchase.quotation.view',
+    create: 'purchase.quotation.create',
+    update: 'purchase.quotation.update',
+    receive: 'purchase.quotation.receive',
+    revise: 'purchase.quotation.revise',
+    cancel: 'purchase.quotation.cancel',
+    withdraw: 'purchase.quotation.withdraw'
+  },
+
+  // Quotation comparison and award - Company / Branch Scope
+  quotationComparisons: {
+    view: 'purchase.quotation_comparison.view'
+  },
+  quotationAwards: {
+    view: 'purchase.quotation_award.view',
+    submit: 'purchase.quotation_award.submit',
+    approve: 'purchase.quotation_award.approve',
+    reject: 'purchase.quotation_award.reject',
+    cancel: 'purchase.quotation_award.cancel'
+  },
+
   // User Management
   users: {
     view: 'user.view',
@@ -355,8 +389,47 @@ export const RoutePermissionRegistry: Readonly<
 > = {
 
   // Purchases / Purchase Requisitions - Branch Scope
+  '/purchases/purchase-requisitions': {
+    code: PermissionCodes.purchaseRequisitions.view,
+    scope: 'company'
+  },
   '/branch/purchases/purchase-requisitions': {
     code: PermissionCodes.purchaseRequisitions.view,
+    scope: 'branch'
+  },
+
+  '/purchases/requests-for-quotation': {
+    code: PermissionCodes.requestsForQuotation.view,
+    scope: 'company'
+  },
+  '/branch/purchases/requests-for-quotation': {
+    code: PermissionCodes.requestsForQuotation.view,
+    scope: 'branch'
+  },
+
+  '/purchases/supplier-quotations': {
+    code: PermissionCodes.supplierQuotations.view,
+    scope: 'company'
+  },
+  '/branch/purchases/supplier-quotations': {
+    code: PermissionCodes.supplierQuotations.view,
+    scope: 'branch'
+  },
+
+  '/purchases/quotation-comparisons': {
+    code: PermissionCodes.quotationComparisons.view,
+    scope: 'company'
+  },
+  '/branch/purchases/quotation-comparisons': {
+    code: PermissionCodes.quotationComparisons.view,
+    scope: 'branch'
+  },
+  '/purchases/quotation-awards': {
+    code: PermissionCodes.quotationAwards.view,
+    scope: 'company'
+  },
+  '/branch/purchases/quotation-awards': {
+    code: PermissionCodes.quotationAwards.view,
     scope: 'branch'
   },
 

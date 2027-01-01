@@ -1,0 +1,397 @@
+<section class="rfq-page">
+  <header class="page-header">
+    <div class="page-heading">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Purchases</span><span aria-hidden="true">/</span><span aria-current="page">Request for Quotations</span>
+      </nav>
+      <h1>Request for Quotations (RFQ)</h1>
+      <p>Invite suppliers to quote against approved purchase requisitions.</p>
+    </div>
+    @if ((companyScope || branchId()) && permissionStatus() === 'ready' && canView()) {
+      <div class="page-actions">
+        <span class="workspace-label"><span class="material-symbols-rounded" aria-hidden="true">{{companyScope && mode() === 'list' ? 'business' : 'storefront'}}</span>{{companyScope && mode() === 'list' ? companyName() : (branchName() || 'Selected branch')}}</span>
+        @if (mode() === 'list') {
+          <button class="button button-secondary" type="button" (click)="loadList()" [disabled]="listLoading()">
+            <span class="material-symbols-rounded" aria-hidden="true">refresh</span>Refresh
+          </button>
+          @if (canCreate()) {
+            <button class="button button-primary" type="button" (click)="startCreate()">
+              <span class="material-symbols-rounded" aria-hidden="true">add</span>New RFQ
+            </button>
+          }
+        }
+      </div>
+    }
+  </header>
+
+  @if (!companyId() || (!companyScope && !branchId())) {
+    <div class="card state" role="status"><span class="material-symbols-rounded" aria-hidden="true">storefront</span>
+      <h2>Select a branch</h2><p>Choose an authorized branch to manage its RFQs.</p></div>
+  } @else if (permissionStatus() === 'error') {
+    <div class="card state" role="status"><span class="material-symbols-rounded" aria-hidden="true">lock_reset</span>
+      <h2>Workspace access unavailable</h2><p>Refresh the application to check your access.</p></div>
+  } @else if (permissionStatus() !== 'ready') {
+    <div class="card"><ng-container [ngTemplateOutlet]="skeleton"></ng-container></div>
+  } @else if (!canView()) {
+    <div class="card state" role="status"><span class="material-symbols-rounded" aria-hidden="true">lock</span>
+      <h2>Access restricted</h2><p>You do not have permission to view RFQs in this workspace.</p></div>
+  } @else {
+    @if (mode() === 'list') {
+      <article class="card directory-card">
+        <header class="card-heading">
+          <h2>RFQ directory</h2>
+          @if (list(); as data) { <span class="muted">{{data.totalCount | number}} {{data.totalCount === 1 ? 'RFQ' : 'RFQs'}}</span> }
+        </header>
+      @if (companyScope && choosingBranch()) {
+        <div class="procurement-branch-picker" role="group" aria-label="Select branch for new document">
+          <div class="field">
+            <label for="rfq-create-branch">Create for branch *</label>
+            <select id="rfq-create-branch" #createBranch [disabled]="branchesLoading() || branchesFailed()">
+              <option value="">Select branch</option>
+              @for (branch of branches(); track branch.id) { <option [value]="branch.id">{{branch.name}} · {{branch.code}}</option> }
+            </select>
+          </div>
+          @if (branchesFailed()) {
+            <button type="button" class="button button-secondary" (click)="loadBranches()">Retry branches</button>
+          }
+          <button type="button" class="button button-primary" (click)="startCreate(createBranch.value)" [disabled]="branchesLoading() || branchesFailed() || !branches().length">Continue</button>
+          <button type="button" class="button button-secondary" (click)="choosingBranch.set(false)">Cancel</button>
+          @if (branchesLoading()) { <span role="status">Loading branches…</span> }
+          @else if (!branchesFailed() && !branches().length) { <span role="status">No active branches available.</span> }
+        </div>
+      }
+
+        <form [formGroup]="filters" (ngSubmit)="applyFilters()" class="filters" [class.company-scope]="companyScope" novalidate>
+          @if (companyScope) {
+          <div class="field">
+            <label for="rfq-branch-filter">Branch</label>
+            <select id="rfq-branch-filter" [value]="directoryBranchId()" #directoryBranch
+              (change)="changeDirectoryBranch(directoryBranch.value)" [disabled]="branchesLoading() || branchesFailed()">
+              <option value="0">All branches</option>
+              @for (branch of branches(); track branch.id) { <option [value]="branch.id">{{branch.name}}</option> }
+            </select>
+            @if (branchesFailed()) { <button type="button" class="button button-secondary" (click)="loadBranches()">Retry branches</button> }
+          </div>
+        }
+        <div class="field field-search">
+            <label for="rfq-search">Search RFQs</label>
+            <div class="search-input"><span class="material-symbols-rounded" aria-hidden="true">search</span>
+              <input id="rfq-search" formControlName="search" maxlength="100" placeholder="RFQ, requisition, product or supplier">
+            </div>
+          </div>
+          <div class="field">
+            <label for="rfq-status">Status</label>
+            <select id="rfq-status" formControlName="status">
+              <option value="">All statuses</option>
+              @for (status of statuses; track status.value) { <option [value]="status.value">{{status.label}}</option> }
+            </select>
+          </div>
+          <div class="field"><label for="rfq-from">Date from</label><input id="rfq-from" type="date" formControlName="dateFrom"></div>
+          <div class="field"><label for="rfq-to">Date to</label><input id="rfq-to" type="date" formControlName="dateTo"></div>
+          <div class="filter-actions">
+            <button type="submit" class="button button-primary" [disabled]="listLoading()"><span class="material-symbols-rounded" aria-hidden="true">filter_alt</span>Apply</button>
+            <button type="button" class="button button-secondary" (click)="clearFilters()" [disabled]="listLoading()">Clear</button>
+          </div>
+        </form>
+        @if (listLoading()) {
+          <ng-container [ngTemplateOutlet]="skeleton"></ng-container>
+        } @else if (listFailed()) {
+          <div class="state" role="status"><h3>RFQ directory unavailable</h3><button class="button button-secondary" (click)="loadList()" type="button">Retry</button></div>
+        } @else {
+          @if (list(); as data) {
+            @if (data.items.length) {
+              <div class="table-scroll directory-scroll" tabindex="0" aria-label="RFQ directory table">
+                <table class="data-table directory-table">
+                  <thead><tr><th>RFQ / Requisition</th><th>{{companyScope ? 'Warehouse / Branch' : 'Warehouse'}}</th><th>RFQ date</th><th>Quotation deadline</th><th>Status</th><th class="numeric">Products</th><th class="numeric">Suppliers</th><th class="align-right">Action</th></tr></thead>
+                  <tbody>
+                    @for (item of data.items; track item.id) {
+                      <tr>
+                        <td class="reference-cell"><button type="button" class="text-link" (click)="openDetail(item.id, item.branchId)">{{item.rfqNumber}}</button>
+                          <span class="secondary">{{item.requisitionNumber}} · {{item.purpose}}</span></td>
+                        <td>{{item.warehouseName}} @if (companyScope) { <span class="secondary">{{item.branchName || 'Branch ' + item.branchId}}</span> }</td>
+                        <td class="nowrap">{{item.businessDate | date:'dd MMM yyyy'}}</td>
+                        <td class="nowrap"><strong>{{item.quotationDeadline | date:'dd MMM yyyy'}}</strong></td>
+                        <td><span class="status" [attr.data-status]="item.status">{{statusLabel(item.status)}}</span></td>
+                        <td class="numeric">{{item.lineCount | number}}</td><td class="numeric">{{item.supplierCount | number}}</td>
+                        <td class="align-right"><button class="button button-secondary button-small" type="button" (click)="openDetail(item.id, item.branchId)" [attr.aria-label]="'View ' + item.rfqNumber">View<span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></button></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <div class="state" role="status"><span class="material-symbols-rounded" aria-hidden="true">request_quote</span>
+                <h3>No RFQs found</h3><p>Change your filters or create an RFQ from an approved requisition.</p>
+                @if (canCreate()) { <button class="button button-primary" type="button" (click)="startCreate()">New RFQ</button> }
+              </div>
+            }
+            <footer class="pagination">
+              <span>{{data.totalCount | number}} {{data.totalCount === 1 ? 'result' : 'results'}}</span>
+              <div class="pagination-actions">
+                <label for="rfq-page-size">Rows per page</label>
+                <select id="rfq-page-size" [value]="data.pageSize" #pageSize (change)="changePageSize(pageSize.value)">
+                  @for (size of [10, 20, 50, 100]; track size) { <option [value]="size">{{size}}</option> }
+                </select>
+                <span>Page {{data.pageNumber}} of {{data.totalPages}}</span>
+                <button class="button button-secondary button-small" type="button" (click)="changePage(data.pageNumber - 1)" [disabled]="data.pageNumber <= 1">Previous</button>
+                <button class="button button-secondary button-small" type="button" (click)="changePage(data.pageNumber + 1)" [disabled]="data.pageNumber >= data.totalPages">Next</button>
+              </div>
+            </footer>
+          }
+        }
+      </article>
+    } @else if (mode() === 'detail') {
+      <button class="back-link" type="button" (click)="back()" [disabled]="saving()"><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>Back to RFQs</button>
+      @if (detailLoading()) {
+        <div class="card"><ng-container [ngTemplateOutlet]="skeleton"></ng-container></div>
+      } @else if (detailFailed()) {
+        <div class="card state" role="status"><h3>RFQ details unavailable</h3><button class="button button-secondary" (click)="reloadDetail()" type="button">Retry</button></div>
+      } @else {
+        @if (detail(); as data) {
+          <article class="card document-card">
+            <header class="document-heading">
+              <div class="document-title">
+                <div class="document-icon"><span class="material-symbols-rounded" aria-hidden="true">request_quote</span></div>
+                <div><div class="title-row"><h2>{{data.document.rfqNumber}}</h2><span class="status" [attr.data-status]="data.document.status">{{statusLabel(data.document.status)}}</span></div>
+                  <span class="muted">{{data.document.requisitionNumber}} · {{data.document.warehouseName}}</span></div>
+              </div>
+              <div class="document-actions">
+                <button class="button button-secondary" type="button" (click)="reloadDetail()" [disabled]="saving()"><span class="material-symbols-rounded" aria-hidden="true">refresh</span>Refresh</button>
+                @if (mayEdit()) { <button class="button button-secondary" type="button" (click)="startEdit()" [disabled]="saving()"><span class="material-symbols-rounded" aria-hidden="true">edit</span>Edit draft</button> }
+                @for (item of availableActions(); track item) {
+                  <button type="button" class="button" [class.button-primary]="item === Action.Issue || item === Action.Close"
+                    [class.button-secondary]="item === Action.ExtendDeadline" [class.button-danger]="item === Action.Cancel"
+                    (click)="beginAction(item)" [disabled]="saving()">{{actionLabel(item)}}</button>
+                }
+              </div>
+            </header>
+            <dl class="summary-grid">
+              <div><dt>RFQ date</dt><dd>{{data.document.businessDate | date:'dd MMM yyyy'}}</dd></div>
+              <div><dt>Quotation deadline</dt><dd>{{data.document.quotationDeadline | date:'dd MMM yyyy'}}</dd></div>
+              <div><dt>Required by</dt><dd>{{data.document.requiredDate | date:'dd MMM yyyy'}}</dd></div>
+              <div><dt>Prepared by</dt><dd>{{data.document.preparedByName || '—'}}</dd></div>
+              <div><dt>Issued by</dt><dd>{{data.issuedByName || '—'}}</dd></div>
+              <div><dt>Issued at</dt><dd>{{(data.issuedAtUtc | date:'dd MMM yyyy, h:mm a') || '—'}}</dd></div>
+            </dl>
+            <div class="document-notes">
+              <div><span class="muted">Purpose</span><p>{{data.document.purpose}}</p></div>
+              <div><span class="muted">Notes</span><p>{{data.notes || '—'}}</p></div>
+            </div>
+          </article>
+          <article class="card detail-card">
+            <nav class="section-tabs" aria-label="RFQ details">
+              <button type="button" [class.is-active]="detailTab() === 'products'" [attr.aria-pressed]="detailTab() === 'products'" (click)="detailTab.set('products')">Requested products <span>{{data.lines.length}}</span></button>
+              <button type="button" [class.is-active]="detailTab() === 'suppliers'" [attr.aria-pressed]="detailTab() === 'suppliers'" (click)="detailTab.set('suppliers')">Invited suppliers <span>{{data.suppliers.length}}</span></button>
+              <button type="button" [class.is-active]="detailTab() === 'history'" [attr.aria-pressed]="detailTab() === 'history'" (click)="detailTab.set('history')">Workflow history</button>
+            </nav>
+            @switch (detailTab()) {
+              @case ('products') { <ng-container [ngTemplateOutlet]="productTable"></ng-container> }
+              @case ('suppliers') {
+                @if (data.suppliers.length) {
+                  <div class="table-scroll detail-scroll" tabindex="0" aria-label="Invited suppliers">
+                    <table class="data-table"><thead><tr><th>Supplier</th><th>Supplier code</th><th>Current eligibility</th></tr></thead>
+                      <tbody>@for (supplier of data.suppliers; track supplier.supplierId) {
+                        <tr><td><strong>{{supplier.name}}</strong></td><td>{{supplier.code}}</td><td><span class="status" [class.status-eligible]="supplier.isEligible" [class.status-ineligible]="!supplier.isEligible">{{supplier.isEligible ? 'Active · Approved' : 'Not eligible'}}</span></td></tr>
+                      }</tbody>
+                    </table>
+                  </div>
+                } @else {
+                  <div class="state" role="status"><h3>No suppliers selected</h3><p>Add approved suppliers before issuing this RFQ.</p>
+                    @if (mayEdit()) {<button type="button" class="button button-secondary" (click)="startEdit()">Edit draft</button>}
+                  </div>
+                }
+              }
+              @case ('history') {
+                <div class="table-scroll detail-scroll" tabindex="0" aria-label="RFQ workflow history">
+                  <table class="data-table history-table"><thead><tr><th>Revision</th><th>Previous status</th><th>Action / Status</th><th>Performed by</th><th>Date &amp; time</th><th>Remarks</th></tr></thead>
+                    <tbody>@for (entry of data.history; track entry.revision) {
+                      <tr><td>{{entry.revision}}</td><td>{{statusLabel(entry.previousStatus)}}</td>
+                        <td>@if (entry.newQuotationDeadline) { <strong>Deadline extended</strong><span class="secondary">{{entry.previousQuotationDeadline | date:'dd MMM yyyy'}} → {{entry.newQuotationDeadline | date:'dd MMM yyyy'}}</span> } @else { <span class="status" [attr.data-status]="entry.status">{{statusLabel(entry.status)}}</span> }</td>
+                        <td>{{entry.performedByName || '—'}}</td><td class="nowrap">{{entry.performedAtUtc | date:'dd MMM yyyy, h:mm a'}}</td><td class="remarks-cell">{{entry.remarks || '—'}}</td>
+                      </tr>
+                    } @empty { <tr><td colspan="6" class="empty-row">No recorded workflow actions.</td></tr> }</tbody>
+                  </table>
+                </div>
+              }
+            }
+          </article>
+        }
+      }
+    } @else {
+      <button type="button" class="back-link" (click)="back()" [disabled]="saving()"><span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>{{mode() === 'edit' ? 'Back to RFQ' : 'Back to RFQs'}}</button>
+      <article class="card editor-card">
+        <header class="card-heading">
+          <div><h2>{{mode() === 'edit' ? 'Edit ' + (detail()?.document?.rfqNumber || 'RFQ') : 'Create RFQ'}}</h2><span class="muted">Products and quantities are taken from the approved requisition.</span></div>
+          <span class="status" [attr.data-status]="Status.Draft">Draft</span>
+        </header>
+        <form class="editor-fields" [formGroup]="draft" novalidate (ngSubmit)="saveDraft()">
+          <div class="field">
+            <label for="rfq-deadline">Quotation deadline <span class="required">*</span></label>
+            <input id="rfq-deadline" formControlName="quotationDeadline" type="date" [attr.min]="businessDate() || null" [readonly]="saving()">
+          </div>
+          <div class="field notes-field">
+            <label for="rfq-notes">Notes <span class="muted">(optional)</span></label>
+            <textarea id="rfq-notes" formControlName="notes" maxlength="1000" rows="1" placeholder="Terms or instructions for this request" [readonly]="saving()"></textarea>
+          </div>
+          <div class="editor-source-summary">
+            <span class="muted">Approved requisition</span>
+            @if (source(); as selected) { <strong>{{selected.requisition.requisitionNumber}}</strong><span>{{selected.requisition.lineCount}} products · {{selected.requisition.warehouseName}}</span> }
+            @else { <span>Not selected</span> }
+          </div>
+        </form>
+        <nav class="section-tabs" aria-label="Draft sections">
+          <button type="button" [class.is-active]="editorTab() === 'requisition'" [attr.aria-pressed]="editorTab() === 'requisition'" (click)="selectEditorTab('requisition')" [disabled]="saving()">Approved requisition @if (source()) { <span class="material-symbols-rounded complete-icon" aria-hidden="true">check_circle</span> }</button>
+          <button type="button" [class.is-active]="editorTab() === 'suppliers'" [attr.aria-pressed]="editorTab() === 'suppliers'" (click)="selectEditorTab('suppliers')" [disabled]="saving()">Select suppliers <span>{{selectedSuppliers().length}}</span></button>
+        </nav>
+        @if (editorTab() === 'requisition') {
+          <div class="editor-content">
+            @if (mode() === 'create' && !source()) {
+              <form class="lookup-search" (submit)="$event.preventDefault(); searchRequisitions()">
+                <div class="field field-search"><label for="rfq-pr-search">Find approved requisitions</label>
+                  <div class="search-input"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="rfq-pr-search" [formControl]="requisitionSearch" maxlength="100" [readonly]="saving()" placeholder="Requisition number, purpose, product or SKU"></div></div>
+                <button type="submit" class="button button-secondary" [disabled]="requisitionLoading() || previewLoading() || saving()">Search</button>
+              </form>
+              @if (requisitionLoading() || previewLoading()) { <ng-container [ngTemplateOutlet]="skeleton"></ng-container> }
+              @else if (requisitionFailed()) {
+                <div class="state compact-state" role="status"><h3>Approved requisitions unavailable</h3><button class="button button-secondary" type="button" (click)="loadRequisitions()">Retry</button></div>
+              } @else {
+                @if (requisitionLookups(); as lookup) {
+                  <div class="table-scroll picker-scroll" tabindex="0" aria-label="Approved requisitions">
+                    <table class="data-table"><thead><tr><th>Requisition / Purpose</th><th>Warehouse</th><th>Required by</th><th class="numeric">Products</th><th class="align-right">Action</th></tr></thead>
+                      <tbody>@for (pr of lookup.requisitions; track pr.id) {
+                        <tr><td class="reference-cell"><strong>{{pr.requisitionNumber}}</strong><span class="secondary">{{pr.purpose}}</span></td><td>{{pr.warehouseName}}</td>
+                          <td class="nowrap">{{pr.requiredDate | date:'dd MMM yyyy'}}</td><td class="numeric">{{pr.lineCount}}</td>
+                          <td class="align-right"><button type="button" class="button button-secondary button-small" [disabled]="previewLoading() || saving()" (click)="selectRequisition(pr.id)" [attr.aria-label]="'Select ' + pr.requisitionNumber">Select</button></td></tr>
+                      } @empty { <tr><td colspan="5" class="empty-row">No unsourced approved requisitions found.</td></tr> }</tbody>
+                    </table>
+                  </div>
+                  <footer class="pagination lookup-pagination"><span>{{lookup.totalCount}} results</span><div class="pagination-actions"><button type="button" class="button button-secondary button-small" [disabled]="lookup.pageNumber <= 1 || saving()" (click)="loadRequisitions(lookup.pageNumber - 1)">Previous</button><span>Page {{lookup.pageNumber}} of {{lookup.totalPages}}</span><button type="button" class="button button-secondary button-small" [disabled]="lookup.pageNumber >= lookup.totalPages || saving()" (click)="loadRequisitions(lookup.pageNumber + 1)">Next</button></div></footer>
+                }
+              }
+            } @else {
+              @if (source(); as selected) {
+                <div class="selected-source">
+                  <div><div class="title-row"><strong>{{selected.requisition.requisitionNumber}}</strong><span class="status status-eligible">Approved</span></div>
+                    <span class="secondary">{{selected.requisition.purpose}}</span></div>
+                  <div><span class="muted">Warehouse</span><strong>{{selected.requisition.warehouseName}}</strong></div>
+                  <div><span class="muted">Required by</span><strong>{{selected.requisition.requiredDate | date:'dd MMM yyyy'}}</strong></div>
+                  @if (mode() === 'create') { <button type="button" class="button button-secondary button-small" (click)="clearRequisition()" [disabled]="saving()">Change requisition</button> }
+                </div>
+                <ng-container [ngTemplateOutlet]="productTable"></ng-container>
+                <div class="editor-next"><button class="button button-primary" type="button" (click)="selectEditorTab('suppliers')" [disabled]="saving()">Select suppliers <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></button></div>
+              }
+            }
+          </div>
+        } @else {
+          <div class="supplier-layout">
+            <section class="supplier-panel" aria-label="Available suppliers">
+              <form class="lookup-search supplier-search" (submit)="$event.preventDefault(); searchSuppliers()">
+                <div class="field field-search"><label for="rfq-supplier-search">Find approved suppliers</label><div class="search-input"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="rfq-supplier-search" [formControl]="supplierSearch" maxlength="100" [readonly]="saving()" placeholder="Supplier name or code"></div></div>
+                <button class="button button-secondary" type="submit" [disabled]="supplierLoading() || saving()">Search</button>
+              </form>
+              @if (supplierLoading()) { <ng-container [ngTemplateOutlet]="skeleton"></ng-container> }
+              @else if (supplierFailed()) {
+                <div class="state compact-state" role="status"><h3>Supplier search unavailable</h3><button class="button button-secondary" type="button" (click)="loadSuppliers()">Retry</button></div>
+              } @else {
+                @if (supplierLookups(); as lookup) {
+                  <div class="table-scroll supplier-scroll" tabindex="0" aria-label="Approved suppliers">
+                    <table class="data-table supplier-table"><thead><tr><th>Supplier</th><th class="align-right">Select</th></tr></thead>
+                      <tbody>@for (supplier of lookup.suppliers; track supplier.supplierId) {
+                        <tr><td><strong>{{supplier.name}}</strong><span class="secondary">{{supplier.code}}</span></td>
+                          <td class="align-right"><button type="button" class="button button-small" [class.button-secondary]="!selectedSupplierIds().has(supplier.supplierId)" [class.button-selected]="selectedSupplierIds().has(supplier.supplierId)" [attr.aria-pressed]="selectedSupplierIds().has(supplier.supplierId)" [attr.aria-label]="(selectedSupplierIds().has(supplier.supplierId) ? 'Remove ' : 'Add ') + supplier.name" (click)="toggleSupplier(supplier)" [disabled]="saving()"><span class="material-symbols-rounded" aria-hidden="true">{{selectedSupplierIds().has(supplier.supplierId) ? 'check' : 'add'}}</span>{{selectedSupplierIds().has(supplier.supplierId) ? 'Selected' : 'Add'}}</button></td>
+                        </tr>
+                      } @empty { <tr><td colspan="2" class="empty-row">No active approved suppliers found.</td></tr> }</tbody>
+                    </table>
+                  </div>
+                  <footer class="pagination lookup-pagination"><span>{{lookup.totalCount}} results</span><div class="pagination-actions"><button class="button button-secondary button-small" type="button" [disabled]="lookup.pageNumber <= 1 || saving()" (click)="loadSuppliers(lookup.pageNumber - 1)">Previous</button><span>{{lookup.pageNumber}} / {{lookup.totalPages}}</span><button class="button button-secondary button-small" type="button" [disabled]="lookup.pageNumber >= lookup.totalPages || saving()" (click)="loadSuppliers(lookup.pageNumber + 1)">Next</button></div></footer>
+                }
+              }
+            </section>
+            <section class="supplier-panel selected-panel" aria-label="Selected suppliers">
+              <div class="selected-heading"><h3>Selected suppliers</h3><span class="muted">{{selectedSuppliers().length}} / 50</span></div>
+              @if (selectedSuppliers().length) {
+                <div class="table-scroll supplier-scroll" tabindex="0" aria-label="Selected supplier list">
+                  <table class="data-table supplier-table"><thead><tr><th>Supplier</th><th class="align-right">Remove</th></tr></thead>
+                    <tbody>@for (supplier of selectedSuppliers(); track supplier.supplierId) {
+                      <tr><td><strong>{{supplier.name}}</strong><span class="secondary">{{supplier.code}}</span>@if (!supplier.isEligible) { <span class="status status-ineligible">Not eligible</span> }</td>
+                        <td class="align-right"><button type="button" class="icon-button danger-icon" [disabled]="saving()" (click)="removeSupplier(supplier.supplierId)" [attr.aria-label]="'Remove ' + supplier.name"><span class="material-symbols-rounded" aria-hidden="true">close</span></button></td></tr>
+                    }</tbody>
+                  </table>
+                </div>
+              } @else {
+                <div class="state compact-state"><span class="material-symbols-rounded" aria-hidden="true">group_add</span><h3>No suppliers selected</h3><p>Use Add to select suppliers from the directory.</p></div>
+              }
+              @if (selectedSuppliers().length === 1) {
+                <p class="selection-note">A reason is required when issuing an RFQ to only one supplier.</p>
+              }
+            </section>
+          </div>
+        }
+        <footer class="editor-footer">
+          <span class="muted save-state">{{dirty() ? 'Unsaved changes' : 'No unsaved changes'}}</span>
+          <div class="document-actions">
+            <button class="button button-secondary" type="button" (click)="back()" [disabled]="saving()">Cancel</button>
+            <button class="button button-primary" type="button" (click)="saveDraft()" [disabled]="saving() || previewLoading() || !source() || !draft.controls.quotationDeadline.value" >
+              <span class="material-symbols-rounded" aria-hidden="true">save</span>{{saving() ? 'Saving…' : 'Save draft'}}
+            </button>
+          </div>
+        </footer>
+      </article>
+    }
+  }
+
+</section>
+
+@if (action(); as currentAction) {
+    <div class="modal-backdrop" (keydown.escape)="closeAction()">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="rfq-action-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+        <header class="modal-heading"><h2 id="rfq-action-title">{{actionLabel(currentAction)}}</h2><button class="icon-button" type="button" aria-label="Close dialog" (click)="closeAction()" [disabled]="saving()"><span class="material-symbols-rounded" aria-hidden="true">close</span></button></header>
+        <form (submit)="$event.preventDefault(); confirmAction()">
+          <div class="modal-body">
+            <p><strong>{{detail()?.document?.rfqNumber}}</strong> · {{detail()?.document?.requisitionNumber}}</p>
+            <p>{{actionDescription(currentAction)}}</p>
+            @if (currentAction === Action.ExtendDeadline) {
+              <div class="field"><label for="rfq-new-deadline">New quotation deadline <span class="required">*</span></label><input type="date" id="rfq-new-deadline" [formControl]="extensionDeadline" [attr.min]="detail()?.document?.quotationDeadline || null" [readonly]="saving()"></div>
+            }
+            <div class="field"><label for="rfq-remarks">{{currentAction === Action.Issue && detail()?.suppliers?.length === 1 ? 'Single supplier reason' : 'Remarks'}} @if (actionRequiresRemarks()) {<span class="required">*</span>} @else {<span class="muted">(optional)</span>}</label>
+              <textarea id="rfq-remarks" [formControl]="actionRemarks" rows="3" maxlength="1000" [readonly]="saving()" placeholder="Enter remarks" cdkFocusInitial></textarea></div>
+          </div>
+          <footer class="modal-footer"><button type="button" class="button button-secondary" (click)="closeAction()" [disabled]="saving()">Cancel</button><button type="submit" class="button" [class.button-danger-solid]="currentAction === Action.Cancel" [class.button-primary]="currentAction !== Action.Cancel" [disabled]="saving()">{{saving() ? 'Processing…' : actionLabel(currentAction)}}</button></footer>
+        </form>
+      </section>
+    </div>
+  }
+  @if (discardRequested()) {
+    <div class="modal-backdrop" (keydown.escape)="keepEditing()">
+      <section class="modal modal-narrow" role="dialog" aria-modal="true" aria-labelledby="rfq-discard-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+        <header class="modal-heading"><h2 id="rfq-discard-title">Discard unsaved changes?</h2></header>
+        <div class="modal-body"><p>Your changes to this draft have not been saved.</p></div>
+        <footer class="modal-footer"><button class="button button-secondary" type="button" (click)="keepEditing()" cdkFocusInitial>Keep editing</button><button class="button button-danger-solid" type="button" (click)="discard()">Discard changes</button></footer>
+      </section>
+    </div>
+  }
+
+<ng-template #productTable>
+  <div class="product-toolbar">
+    <div class="search-input compact-search"><span class="material-symbols-rounded" aria-hidden="true">search</span><input type="search" aria-label="Filter requested products" placeholder="Filter by name or SKU" [value]="productSearch()" (input)="productSearch.set($any($event.target).value)" maxlength="100"></div>
+    <span class="muted">{{filteredLines().length}} products shown</span>
+  </div>
+  <div class="table-scroll detail-scroll" tabindex="0" aria-label="Requested products and quantities">
+    <table class="data-table products-table">
+      <thead><tr><th>Product / SKU</th><th>Requested unit</th><th class="numeric">Quantity</th><th class="numeric">Conversion</th><th class="numeric">Base quantity</th><th>Notes</th></tr></thead>
+      <tbody>@for (line of filteredLines(); track line.purchaseRequisitionLineId) {
+        <tr><td class="reference-cell"><strong>{{line.productName}}</strong><span class="secondary">{{line.sku}}</span></td>
+          <td>{{line.requestedUnitName}}</td><td class="numeric">{{line.requestedQuantity | number:'1.0-4'}}</td><td class="numeric">{{line.conversionFactor | number:'1.0-4'}}</td>
+          <td class="numeric"><strong>{{line.baseQuantity | number:'1.0-4'}}</strong><span class="secondary">{{line.baseUnitName}}</span></td><td class="remarks-cell">{{line.notes || '—'}}</td></tr>
+      } @empty { <tr><td colspan="6" class="empty-row">No matching products.</td></tr> }</tbody>
+    </table>
+  </div>
+</ng-template>
+
+<ng-template #skeleton>
+  <div class="skeleton-state" role="status" aria-label="Loading RFQ information">
+    @for (row of [1, 2, 3, 4]; track row) {
+      <div class="skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    }
+  </div>
+</ng-template>

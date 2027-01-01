@@ -1,209 +1,256 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
-import { catchError, forkJoin, map, Observable, of } from 'rxjs';
-import { RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked
+} from '@angular/core';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { EffectivePermissionService } from '../../../../core/authorization/effective-permission.service';
 import { PermissionCodes } from '../../../../core/authorization/permission-registry';
 import { WorkspaceContextService } from '../../../../core/workspace/services/workspace-context.service';
-
 import { NotificationService } from '../../../../core/notifications/notification.service';
-import { ProductService } from '../../../settings/catalog/products/service/product.service';
-import { SupplierService } from '../../../settings/suppliers/supplier-directory/service/supplier.service';
-import { SupplierApprovalService } from '../../../settings/suppliers/supplier-approvals/service/supplier-approval.service';
-import { SupplierApprovalStatus } from '../../../settings/suppliers/supplier-directory/models/supplier.model';
-import { BranchService } from '../../../settings/organization/branch-management/services/branch.service';
+import { BranchDashboardOperations } from '../../../branch/pages/branch-dashboard/components/branch-dashboard-operations/branch-dashboard-operations';
+import { DashboardOverview, DashboardScope } from '../../models/dashboard.model';
+import { DashboardService } from '../../service/dashboard.service';
 
-interface DashboardMetric<T> {
-  readonly value: T | null;
-  readonly failed: boolean;
+interface DashboardRequest {
+  readonly key: string;
+  readonly companyId: number;
+  readonly branchId: number | null;
+  readonly scope: DashboardScope;
 }
 
-interface PendingSupplier {
-  readonly id: number;
-  readonly name: string;
-  readonly code: string;
+interface DashboardState {
+  readonly key: string;
+  readonly status: 'loading' | 'ready' | 'error';
+  readonly data: DashboardOverview | null;
 }
 
-interface DashboardOverview {
-  readonly products: DashboardMetric<number>;
-  readonly suppliers: DashboardMetric<number>;
-  readonly approvals: DashboardMetric<{ total: number; items: readonly PendingSupplier[] }>;
-  readonly approved: DashboardMetric<number>;
-  readonly rejected: DashboardMetric<number>;
-  readonly notSubmitted: DashboardMetric<number>;
-  readonly branches: DashboardMetric<{ active: number; inactive: number }>;
+interface StatusItem {
+  readonly label: string;
+  readonly count: number;
+  readonly tone: 'neutral' | 'warning' | 'success' | 'danger' | 'primary';
+}
+
+interface SummarySection {
+  readonly key: string;
+  readonly title: string;
+  readonly total: number;
+  readonly route: string;
+  readonly icon: string;
+  readonly items: readonly StatusItem[];
 }
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, DecimalPipe],
+  imports: [RouterLink, DatePipe, DecimalPipe, BranchDashboardOperations],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class Dashboard {
+  private readonly auth = inject(AuthService);
+  private readonly workspace = inject(WorkspaceContextService);
+  private readonly permissions = inject(EffectivePermissionService);
+  private readonly notifications = inject(NotificationService);
+  private readonly dashboardService = inject(DashboardService);
+  private readonly router = inject(Router);
 
-  private readonly authService = inject(AuthService);
-  private readonly workspaceContext = inject(WorkspaceContextService);
-  private readonly permissionService = inject(EffectivePermissionService);
+  // The company route uses the default. The branch route explicitly selects branch.
+  readonly scope = input<DashboardScope>('company');
+  readonly companyName = this.workspace.companyDisplayName;
+  readonly branchName = this.workspace.branchDisplayName;
+  readonly companyId = this.workspace.companyId;
+  readonly isBranch = computed(() => this.scope() === 'branch');
+  readonly permissionStatus = computed(() =>
+    this.isBranch() ? this.permissions.branchStatus() : this.permissions.companyStatus());
+  readonly currentDate = new Date();
+  readonly userName = computed(() => {
+    this.auth.sessionGenerationSignal();
+    return this.auth.getCurrentUser()?.fullName?.trim() || 'there';
+  });
+  readonly greeting = computed(() => {
+    const hour = this.currentDate.getHours();
+    return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  });
 
-  private readonly productService = inject(ProductService);
-  private readonly supplierService = inject(SupplierService);
-  private readonly supplierApprovalService = inject(SupplierApprovalService);
-  private readonly branchService = inject(BranchService);
-  private readonly notificationService = inject(NotificationService);
+  readonly can = computed(() => {
+    const scope = this.scope();
+    const has = (code: Parameters<EffectivePermissionService['hasPermission']>[0]) =>
+      this.permissions.hasPermission(code, scope);
+    return {
+      products: scope === 'company' && has(PermissionCodes.products.view),
+      suppliers: scope === 'company' && has(PermissionCodes.supplierDirectory.view),
+      branches: scope === 'company' && has(PermissionCodes.branches.view),
+      supplierApprovals: scope === 'company' && has(PermissionCodes.supplierApprovals.view),
+      supplierReview: scope === 'company' && (has(PermissionCodes.supplierApprovals.approve) ||
+        has(PermissionCodes.supplierApprovals.reject)),
+      warehouses: scope === 'branch' && has(PermissionCodes.warehouses.view),
+      counters: scope === 'branch' && has(PermissionCodes.posCounters.view),
+      requisitions: has(PermissionCodes.purchaseRequisitions.view),
+      requisitionReview: has(PermissionCodes.purchaseRequisitions.approve) ||
+        has(PermissionCodes.purchaseRequisitions.reject),
+      rfqs: has(PermissionCodes.requestsForQuotation.view)
+    };
+  });
 
-  readonly companyName = this.workspaceContext.companyDisplayName;
-  readonly companyId = this.workspaceContext.companyId;
-  readonly permissionStatus = this.permissionService.companyStatus;
+  readonly requisitionRoute = computed(() => this.isBranch()
+    ? '/branch/purchases/purchase-requisitions' : '/purchases/purchase-requisitions');
+  readonly rfqRoute = computed(() => this.isBranch()
+    ? '/branch/purchases/requests-for-quotation' : '/purchases/requests-for-quotation');
 
-  get userName(): string {
-    return this.authService.getCurrentUser()?.fullName?.trim() || 'there';
-  }
-
-  get greeting(): string {
-    const hour = new Date().getHours();
-
-    if (hour >= 5 && hour < 12) return 'Good morning';
-    if (hour >= 12 && hour < 17) return 'Good afternoon';
-    return 'Good evening';
-  }
-
-  readonly currentDate = new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  }).format(new Date());
-
-  private readonly overviewState = signal<{
-    companyId: number;
-    sessionGeneration: number;
-    data: DashboardOverview;
-  } | null>(null);
   private readonly refreshVersion = signal(0);
-  readonly isLoadingOverview = signal(false);
-  readonly overview = computed(() => {
-    const state = this.overviewState();
-    return this.authService.isAuthenticated() && this.permissionStatus() === 'ready' &&
-      state !== null && state.companyId === this.companyId() &&
-      state.sessionGeneration === this.authService.sessionGenerationSignal()
-      ? state.data : null;
+  private readonly state = signal<DashboardState | null>(null);
+  private readonly request = computed<DashboardRequest | null>(() => {
+    const companyId = this.workspace.companyId();
+    const scope = this.scope();
+    const branchId = scope === 'branch' ? this.workspace.branchId() : null;
+    const generation = this.auth.sessionGenerationSignal();
+    const version = this.refreshVersion();
+    const access = this.can();
+    const branchContext = this.workspace.branchId();
+    const roles = scope === 'branch' ? this.permissions.branchRoleNames() : this.permissions.companyRoleNames();
+    if (!this.auth.isAuthenticated() || !this.workspace.isInitialized() ||
+        this.permissionStatus() !== 'ready' || companyId === null || companyId <= 0 ||
+        (scope === 'branch' && (branchId === null || branchId <= 0))) return null;
+    return {
+      companyId, branchId, scope,
+      key: JSON.stringify([companyId, branchId, branchContext, generation, version, scope, access, roles])
+    };
   });
 
-  readonly canViewProducts = computed(() =>
-    this.permissionService.hasCompanyPermission(PermissionCodes.products.view));
-  readonly canViewSuppliers = computed(() =>
-    this.permissionService.hasCompanyPermission(PermissionCodes.supplierDirectory.view));
-  readonly canViewApprovals = computed(() =>
-    this.permissionService.hasCompanyPermission(PermissionCodes.supplierApprovals.view));
-  readonly canViewBranches = computed(() =>
-    this.permissionService.hasCompanyPermission(PermissionCodes.branches.view));
-
-  readonly hasOverviewMetrics = computed(() =>
-    this.canViewProducts() || this.canViewSuppliers() || this.canViewBranches());
-
-  readonly overviewTitle = computed(() =>
-    this.canViewApprovals() && !this.hasOverviewMetrics() ? 'Supplier Approvals' : 'Business Overview');
-
-  readonly activeBranchRatio = computed(() => {
-    const branches = this.overview()?.branches.value;
-    if (!branches || branches.active + branches.inactive === 0) return 0;
-    return branches.active / (branches.active + branches.inactive) * 100;
+  readonly visibleState = computed(() => {
+    const request = this.request();
+    const state = this.state();
+    return request && state?.key === request.key ? state : null;
   });
+  readonly overview = computed(() => this.visibleState()?.data ?? null);
+  readonly loading = computed(() =>
+    this.permissionStatus() === 'loading' || this.permissionStatus() === 'idle' ||
+    (!!this.request() && (!this.visibleState() || this.visibleState()?.status === 'loading')));
+  readonly failed = computed(() => this.permissionStatus() === 'error' ||
+    this.visibleState()?.status === 'error');
+
+  readonly companyMetrics = computed(() => {
+    const data = this.overview()?.companyMetrics;
+    const can = this.can();
+    return {
+      products: can.products ? data?.activeProducts ?? null : null,
+      suppliers: can.suppliers ? data?.activeSuppliers ?? null : null,
+      branches: can.branches ? data?.branches ?? null : null
+    };
+  });
+  readonly branchMetrics = computed(() => {
+    const data = this.overview()?.branchMetrics;
+    const can = this.can();
+    return {
+      warehouses: can.warehouses ? data?.warehouses ?? null : null,
+      posCounters: can.counters ? data?.posCounters ?? null : null
+    };
+  });
+
+  readonly supplierQueue = computed(() => this.can().supplierApprovals && this.can().supplierReview
+    ? this.overview()?.supplierApprovals?.reviewQueue ?? null : null);
+  readonly requisitionQueue = computed(() => this.can().requisitions && this.can().requisitionReview
+    ? this.overview()?.purchaseRequisitions?.reviewQueue ?? null : null);
+  readonly hasReviewQueues = computed(() => this.supplierQueue() !== null || this.requisitionQueue() !== null);
+
+  readonly summaries = computed<readonly SummarySection[]>(() => {
+    const data = this.overview();
+    const can = this.can();
+    const result: SummarySection[] = [];
+    const r = can.requisitions ? data?.purchaseRequisitions : null;
+    if (r) result.push(this.summary('requisitions', 'Purchase requisitions', 'assignment', this.requisitionRoute(), [
+      { label: 'Draft', count: r.draft, tone: 'neutral' },
+      { label: 'Pending approval', count: r.pendingApproval, tone: 'warning' },
+      { label: 'Approved', count: r.approved, tone: 'success' },
+      { label: 'Rejected', count: r.rejected, tone: 'danger' },
+      { label: 'Cancelled', count: r.cancelled, tone: 'neutral' }
+    ]));
+    const f = can.rfqs ? data?.requestsForQuotation : null;
+    if (f) result.push(this.summary('rfqs', 'Requests for quotation', 'request_quote', this.rfqRoute(), [
+      { label: 'Draft', count: f.draft, tone: 'neutral' },
+      { label: 'Issued', count: f.issued, tone: 'primary' },
+      { label: 'Closed', count: f.closed, tone: 'success' },
+      { label: 'Cancelled', count: f.cancelled, tone: 'neutral' }
+    ]));
+    const s = can.supplierApprovals ? data?.supplierApprovals : null;
+    if (s) result.push(this.summary('suppliers', 'Supplier approvals', 'verified_user',
+      '/settings/suppliers/supplier-approvals', [
+        { label: 'Not submitted', count: s.notSubmitted, tone: 'neutral' },
+        { label: 'Pending approval', count: s.pending, tone: 'warning' },
+        { label: 'Approved', count: s.approved, tone: 'success' },
+        { label: 'Rejected', count: s.rejected, tone: 'danger' }
+      ]));
+    return result;
+  });
+
+  readonly hasCompanyMetrics = computed(() => {
+    const m = this.companyMetrics();
+    return m.products !== null || m.suppliers !== null || m.branches !== null;
+  });
+  readonly hasBranchMetrics = computed(() => {
+    const m = this.branchMetrics();
+    return m.warehouses !== null || m.posCounters !== null;
+  });
+  readonly hasContent = computed(() =>
+    this.hasCompanyMetrics() || this.hasBranchMetrics() || this.summaries().length > 0);
+  readonly accessible = computed(() => !this.isBranch() ? this.overview()?.accessibleBranches ?? null : null);
+  readonly availableBranches = computed(() => {
+    const approved = this.workspace.branchOptions();
+    return (this.accessible()?.items ?? []).filter(x => approved.some(branch => branch.id === x.id));
+  });
+  readonly canEnterBranch = computed(() => this.workspace.branchOptions().length > 0);
 
   constructor() {
     effect(onCleanup => {
-      const companyId = this.companyId();
-      const sessionGeneration = this.authService.sessionGenerationSignal();
-      const ready = this.permissionStatus() === 'ready';
-      const authenticated = this.authService.isAuthenticated();
-      const products = this.canViewProducts();
-      const suppliers = this.canViewSuppliers();
-      const approvals = this.canViewApprovals();
-      const branches = this.canViewBranches();
-      this.refreshVersion();
-
+      const request = this.request();
       untracked(() => {
-        this.overviewState.set(null);
-        this.isLoadingOverview.set(false);
-        if (!authenticated || !ready || companyId === null || companyId <= 0) return;
-
-        this.isLoadingOverview.set(true);
-
-        const subscription = forkJoin({
-          products: this.readMetric(products ? this.productService.getProducts(companyId, {
-            isActive: true, pageNumber: 1, pageSize: 1
-          }).pipe(map(result => result.totalCount)) : null),
-          suppliers: this.readMetric(suppliers ? this.supplierService.getSuppliers(companyId, {
-            isActive: true, pageNumber: 1, pageSize: 1
-          }).pipe(map(result => result.totalCount)) : null),
-          approvals: this.readMetric(approvals ? this.supplierApprovalService.getSupplierApprovals(companyId, {
-            approvalStatus: SupplierApprovalStatus.Pending, isActive: true,
-            includeInactive: false, pageNumber: 1, pageSize: 5
-          }).pipe(map(result => ({
-            total: result.totalCount,
-            items: result.items.map(item => ({
-              id: item.supplier.id,
-              name: item.supplier.name,
-              code: item.supplier.code
-            }))
-          }))) : null),
-          approved: this.readMetric(approvals ? this.getApprovalCount(companyId, SupplierApprovalStatus.Approved) : null),
-          rejected: this.readMetric(approvals ? this.getApprovalCount(companyId, SupplierApprovalStatus.Rejected) : null),
-          notSubmitted: this.readMetric(approvals ? this.getApprovalCount(companyId, SupplierApprovalStatus.NotSubmitted) : null),
-          branches: this.readMetric(branches ? this.branchService.getBranches(companyId).pipe(
-            map(result => ({
-              active: result.filter(branch => branch.isActive).length,
-              inactive: result.filter(branch => !branch.isActive).length
-            }))
-          ) : null)
-        }).subscribe(data => {
-          if (this.companyId() !== companyId ||
-              this.authService.sessionGenerationSignal() !== sessionGeneration ||
-              !this.authService.isAuthenticated() ||
-              this.permissionStatus() !== 'ready' ||
-              products !== this.canViewProducts() ||
-              suppliers !== this.canViewSuppliers() ||
-              approvals !== this.canViewApprovals() ||
-              branches !== this.canViewBranches()) return;
-          this.overviewState.set({ companyId, sessionGeneration, data });
-          this.isLoadingOverview.set(false);
-          if (Object.values(data).some(metric => metric.failed)) {
-            this.notificationService.warning('Some dashboard information could not be loaded. Refresh to try again.');
-          }
-        });
-
+        this.state.set(null);
+        if (!request) return;
+        this.state.set({ key: request.key, status: 'loading', data: null });
+        const subscription = this.dashboardService.getOverview(request.companyId, request.branchId)
+          .subscribe({
+            next: data => {
+              if (this.request()?.key !== request.key) return;
+              if (!data || data.companyId !== request.companyId || data.branchId !== request.branchId ||
+                  data.scope !== request.scope || !Array.isArray(data.roleNames) ||
+                  !Number.isFinite(Date.parse(data.generatedAtUtc))) {
+                this.fail(request, 'The dashboard response could not be verified.');
+                return;
+              }
+              this.state.set({ key: request.key, status: 'ready', data });
+            },
+            error: () => this.fail(request, 'Dashboard information could not be loaded. Please try again.')
+          });
         onCleanup(() => subscription.unsubscribe());
       });
     });
   }
 
   refreshOverview(): void {
-    this.refreshVersion.update(version => version + 1);
+    this.permissions.refresh();
+    this.refreshVersion.update(x => x + 1);
   }
 
-  private getApprovalCount(
-    companyId: number,
-    status: SupplierApprovalStatus
-  ): Observable<number> {
-    return this.supplierApprovalService.getSupplierApprovals(companyId, {
-      approvalStatus: status,
-      isActive: true,
-      includeInactive: false,
-      pageNumber: 1,
-      pageSize: 1
-    }).pipe(map(result => result.totalCount));
+  openBranch(branchId: number): void {
+    if (!this.availableBranches().some(branch => branch.id === branchId) ||
+        !this.workspace.selectBranch(branchId)) {
+      this.notifications.warning('This branch is no longer available.');
+      return;
+    }
+    void this.router.navigateByUrl('/branch/dashboard');
   }
 
-  private readMetric<T>(request: Observable<T> | null): Observable<DashboardMetric<T>> {
-    if (!request) return of({ value: null, failed: false });
-    return request.pipe(
-      map(value => ({ value, failed: false })),
-      catchError(() => of({ value: null, failed: true }))
-    );
+  private fail(request: DashboardRequest, message: string): void {
+    if (this.request()?.key !== request.key) return;
+    this.state.set({ key: request.key, status: 'error', data: null });
+    this.notifications.error(message);
+  }
+
+  private summary(key: string, title: string, icon: string, route: string,
+                  items: readonly StatusItem[]): SummarySection {
+    return { key, title, icon, route, items, total: items.reduce((total, item) => total + item.count, 0) };
   }
 }

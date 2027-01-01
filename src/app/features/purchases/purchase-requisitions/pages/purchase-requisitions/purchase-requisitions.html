@@ -8,9 +8,9 @@
       <h1>Purchase Requisitions</h1>
       <p>Manage internal purchase requests, approval decisions and requisition history.</p>
     </div>
-    @if (branchId() && permissionStatus() === 'ready' && canView()) {
+    @if ((companyScope || branchId()) && permissionStatus() === 'ready' && canView()) {
       <div class="page-actions page-header-actions">
-        <span class="workspace-label"><span class="material-symbols-rounded" aria-hidden="true">storefront</span>{{branchName() || 'Selected branch'}}</span>
+        <span class="workspace-label"><span class="material-symbols-rounded" aria-hidden="true">{{companyScope && mode() === 'list' ? 'business' : 'storefront'}}</span>{{companyScope && mode() === 'list' ? companyName() : (branchName() || 'Selected branch')}}</span>
         @if (mode() === 'list') {
           <button class="button button-secondary" type="button" [disabled]="listLoading()" (click)="loadList()">
             <span class="material-symbols-rounded" aria-hidden="true">refresh</span>Refresh
@@ -25,7 +25,7 @@
     }
   </header>
 
-  @if (!companyId() || !branchId()) {
+  @if (!companyId() || (!companyScope && !branchId())) {
     <div class="state-card" role="status">
       <span class="material-symbols-rounded state-icon" aria-hidden="true">storefront</span>
       <div><h2>Branch selection required</h2><p>Select an authorized branch to manage purchase requisitions.</p></div>
@@ -33,10 +33,10 @@
   } @else if (permissionStatus() === 'error') {
     <div class="state-card" role="status">
       <span class="material-symbols-rounded state-icon" aria-hidden="true">lock_reset</span>
-      <div><h2>Branch access unavailable</h2><p>Refresh the application to check your access.</p></div>
+      <div><h2>Workspace access unavailable</h2><p>Refresh the application to check your access.</p></div>
     </div>
   } @else if (permissionStatus() !== 'ready') {
-    <div class="form-card requisition-skeleton-card" role="status" aria-label="Checking branch permissions">
+    <div class="form-card requisition-skeleton-card" role="status" aria-label="Checking workspace permissions">
       <div class="skeleton skeleton-heading"></div><div class="skeleton skeleton-line"></div><div class="requisition-skeleton-row"><span></span><span></span><span></span><span></span><span></span></div>
     </div>
   } @else if (!canView()) {
@@ -78,7 +78,37 @@
           <span class="count-label">{{data.totalCount | number}} matching {{data.totalCount === 1 ? 'request' : 'requests'}}</span>
         }
       </header>
-      <form class="filters" [formGroup]="filters" (ngSubmit)="applyFilters()" novalidate>
+      @if (companyScope && choosingBranch()) {
+        <div class="procurement-branch-picker" role="group" aria-label="Select branch for new document">
+          <div class="form-field">
+            <label for="pr-create-branch">Create for branch *</label>
+            <select id="pr-create-branch" #createBranch [disabled]="branchesLoading() || branchesFailed()">
+              <option value="">Select branch</option>
+              @for (branch of branches(); track branch.id) { <option [value]="branch.id">{{branch.name}} · {{branch.code}}</option> }
+            </select>
+          </div>
+          @if (branchesFailed()) {
+            <button type="button" class="button button-secondary" (click)="loadBranches()">Retry branches</button>
+          }
+          <button type="button" class="button button-primary" (click)="startCreate(createBranch.value)" [disabled]="branchesLoading() || branchesFailed() || !branches().length">Continue</button>
+          <button type="button" class="button button-secondary" (click)="choosingBranch.set(false)">Cancel</button>
+          @if (branchesLoading()) { <span role="status">Loading branches…</span> }
+          @else if (!branchesFailed() && !branches().length) { <span role="status">No active branches available.</span> }
+        </div>
+      }
+
+      <form class="filters" [class.company-scope]="companyScope" [formGroup]="filters" (ngSubmit)="applyFilters()" novalidate>
+        @if (companyScope) {
+          <div class="form-field">
+            <label for="pr-branch-filter">Branch</label>
+            <select id="pr-branch-filter" [value]="directoryBranchId()" #directoryBranch
+              (change)="changeDirectoryBranch(directoryBranch.value)" [disabled]="branchesLoading() || branchesFailed()">
+              <option value="0">All branches</option>
+              @for (branch of branches(); track branch.id) { <option [value]="branch.id">{{branch.name}}</option> }
+            </select>
+            @if (branchesFailed()) { <button type="button" class="button button-secondary" (click)="loadBranches()">Retry branches</button> }
+          </div>
+        }
         <div class="form-field field-search">
           <label for="pr-search">Search requisitions</label>
           <div class="input-icon"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="pr-search" formControlName="search" placeholder="Reference, purpose, product or SKU" maxlength="100"></div>
@@ -113,18 +143,18 @@
         @if (data.items.length) {
           <div class="warehouse-table-scroll" tabindex="0" aria-label="Purchase requisitions table">
             <table class="warehouse-directory-table">
-              <thead><tr><th scope="col">Requisition / Purpose</th><th scope="col">Warehouse</th><th scope="col">Requested / Required</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Requested by</th><th scope="col" class="amount-cell">Lines</th><th scope="col" class="amount-cell">Action</th></tr></thead>
+              <thead><tr><th scope="col">Requisition / Purpose</th><th scope="col">{{companyScope ? 'Warehouse / Branch' : 'Warehouse'}}</th><th scope="col">Requested / Required</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Requested by</th><th scope="col" class="amount-cell">Lines</th><th scope="col" class="amount-cell">Action</th></tr></thead>
               <tbody>
                 @for (item of data.items; track item.id) {
                   <tr>
-                    <td class="reference-cell"><button class="requisition-link" type="button" (click)="openDetail(item.id)">{{item.requisitionNumber}}</button><span class="cell-secondary purpose-text" [attr.title]="item.purpose">{{item.purpose}}</span></td>
-                    <td>{{item.warehouseName}}</td>
+                    <td class="reference-cell"><button class="requisition-link" type="button" (click)="openDetail(item.id, item.branchId)">{{item.requisitionNumber}}</button><span class="cell-secondary purpose-text" [attr.title]="item.purpose">{{item.purpose}}</span></td>
+                    <td>{{item.warehouseName}} @if (companyScope) { <span class="cell-secondary">{{item.branchName || 'Branch ' + item.branchId}}</span> }</td>
                     <td><span class="cell-primary">{{item.businessDate | date:'dd MMM yyyy'}}</span><span class="cell-secondary">By {{item.requiredDate | date:'dd MMM yyyy'}}</span></td>
                     <td><span class="priority" [attr.data-priority]="item.priority">{{priorityLabel(item.priority)}}</span></td>
                     <td><span class="status-badge" [attr.data-status]="item.status">{{statusLabel(item.status)}}</span></td>
                     <td>{{item.requestedByName || 'User unavailable'}}<span class="cell-secondary">{{item.requestedAtUtc | date:'dd MMM, h:mm a'}}</span></td>
                     <td class="amount-cell numeric">{{item.lineCount}}</td>
-                    <td class="amount-cell"><button class="button button-secondary category-row-action" type="button" (click)="openDetail(item.id)" [attr.aria-label]="'View ' + item.requisitionNumber">View <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></button></td>
+                    <td class="amount-cell"><button class="button button-secondary category-row-action" type="button" (click)="openDetail(item.id, item.branchId)" [attr.aria-label]="'View ' + item.requisitionNumber">View <span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span></button></td>
                   </tr>
                 }
               </tbody>
@@ -133,7 +163,7 @@
         } @else {
           <div class="company-empty-state" role="status">
             <span class="material-symbols-rounded state-icon" aria-hidden="true">assignment</span>
-            <strong>No requisitions found</strong><p>Change your filters or create a requisition for this branch.</p>
+            <strong>No requisitions found</strong><p>Change your filters or create a requisition for an authorized branch.</p>
             @if (canCreate()) { <button class="button button-primary" type="button" (click)="startCreate()"><span class="material-symbols-rounded" aria-hidden="true">add</span>New requisition</button> }
           </div>
         }

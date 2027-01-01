@@ -1,375 +1,178 @@
-
-<div
-  class="company-profile-page user-management-page role-management-page"
+<div class="company-profile-page user-management-page role-management-page"
   [attr.inert]="formMode() !== null || pendingConfirmation() !== null || permissionRole() !== null ? '' : null">
-
-  <!-- PAGE HEADER -->
   <header class="page-header">
     <div class="page-heading">
-      <div class="breadcrumb">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
         <span>Settings</span>
-        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-separator" aria-hidden="true">/</span>
         <span>Users &amp; Access Control</span>
-        <span class="breadcrumb-separator">/</span>
-        <span class="breadcrumb-current">Roles</span>
-      </div>
-      <h1>Role Management</h1>
-      <p>Manage company roles, access definitions and role availability.</p>
+        <span class="breadcrumb-separator" aria-hidden="true">/</span>
+        <span class="breadcrumb-current" aria-current="page">Roles &amp; Permissions</span>
+      </nav>
+      <h1>Roles &amp; Permissions</h1>
+      <p>{{ companyName() }}</p>
     </div>
+    @if (companyId() !== null) {
+      <button type="button" class="button button-primary"
+        [disabled]="isLoadingRoles() || isSavingRole() || changingStatusRoleId() !== null"
+        (click)="openCreateRole()">
+        <span class="material-symbols-rounded" aria-hidden="true">add</span>
+        Create role
+      </button>
+    }
   </header>
 
-  <!-- INTRODUCTION -->
-  <div class="directory-intro">
-    <div>
-      <span class="eyebrow">ACCESS CONTROL DIRECTORY</span>
-      <h2>Company roles</h2>
-      <p>
-        Review system roles and manage custom roles
-        within your selected company workspace.
-      </p>
-    </div>
-  </div>
-
-  <!-- ROLE DIRECTORY -->
-  <section class="form-card company-directory" aria-label="Role directory">
-    <div class="form-card-header">
-      <div>
-        <h2>Roles</h2>
-        <p>
-          System roles are read-only. Custom roles can
-          be managed according to your permissions.
-        </p>
+  <section class="form-card company-directory" aria-label="Role directory" [attr.aria-busy]="isLoadingRoles()">
+    @if (companyId() === null) {
+      <div class="state-card" role="status">
+        <h2>Select a company</h2>
+        <p>Select a company workspace to manage its roles.</p>
       </div>
+    } @else {
+      <form class="user-directory-toolbar role-toolbar" (submit)="$event.preventDefault(); searchRoles(roleSearch.value)">
+        <div class="form-field role-search-field">
+          <label for="roleSearch">Search roles</label>
+          <input #roleSearch id="roleSearch" type="search" maxlength="200"
+            [value]="searchText()" placeholder="Role name, code or description">
+        </div>
+        <div class="form-field role-status-field">
+          <label for="roleFilterStatus">Status</label>
+          <select #roleStatus id="roleFilterStatus"
+            [value]="selectedIsActive() === null ? '' : (selectedIsActive() ? 'true' : 'false')"
+            [disabled]="isLoadingRoles()"
+            (change)="filterByStatus(roleStatus.value === '' ? null : roleStatus.value === 'true')">
+            <option value="">All statuses</option>
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+          </select>
+        </div>
+        <div class="user-directory-actions">
+          <button type="submit" class="button button-secondary" [disabled]="isLoadingRoles()">
+            <span class="material-symbols-rounded" aria-hidden="true">search</span> Search
+          </button>
+          <button type="button" class="button button-secondary" [disabled]="isLoadingRoles()"
+            (click)="roleSearch.value = ''; clearFilters()">Clear</button>
+          <button type="button" class="button button-secondary" [disabled]="isLoadingRoles()"
+            (click)="refreshDirectory()">
+            <span class="material-symbols-rounded" aria-hidden="true">refresh</span> Refresh
+          </button>
+        </div>
+      </form>
 
-      @if (companyId() !== null) {
-        <button
-          type="button"
-          class="button button-primary"
-          [disabled]="isLoadingRoles() || isSavingRole() || changingStatusRoleId() !== null"
-          (click)="openCreateRole()">
-          <span class="material-symbols-rounded" aria-hidden="true">add</span>
-          Create Role
-        </button>
-      }
-    </div>
-
-    <div class="form-card-body user-directory-body">
-      @if (companyId() === null) {
-        <div class="state-card" role="status">
-          <div>
-            <h2>Select a company</h2>
-            <p>
-              Select an authorized company workspace
-              to view and manage its roles.
-            </p>
-          </div>
+      @if (isLoadingRoles()) {
+        <div class="role-loading" role="status">
+          <span class="loading-caption">Loading roles...</span>
+          @for (row of [1, 2, 3]; track row) {
+            <div class="role-skeleton-row" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
+          }
+        </div>
+      } @else if (directoryError()) {
+        <div class="company-empty-state">
+          <strong>Role directory unavailable</strong>
+          <button type="button" class="button button-secondary" (click)="refreshDirectory()">Try again</button>
+        </div>
+      } @else if (roles().length === 0) {
+        <div class="company-empty-state" role="status">
+          @if (searchText() || selectedIsActive() !== null) {
+            <strong>No matching roles</strong>
+            <button type="button" class="button button-secondary"
+              (click)="roleSearch.value = ''; clearFilters()">Clear filters</button>
+          } @else {
+            <strong>No company roles created</strong>
+            <p>Create a role before assigning permissions to users.</p>
+            <button type="button" class="button button-primary" (click)="openCreateRole()">Create role</button>
+          }
         </div>
       } @else {
+        <div class="user-table-scroll" tabindex="0" role="region" aria-label="Company roles">
+          <table class="user-directory-table">
+            <thead>
+              <tr>
+                <th scope="col">Role</th>
+                <th scope="col">Description</th>
+                <th scope="col" class="numeric-column">Permissions</th>
+                <th scope="col" class="numeric-column">Assigned users</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (role of roles(); track role.id) {
+                <tr>
+                  <td>
+                    <div class="role-identity__details">
+                      <strong>{{ role.name }}</strong>
+                      <span class="role-code">{{ role.code }}</span>
+                    </div>
+                  </td>
+                  <td class="role-description">{{ role.description || '—' }}</td>
+                  <td class="numeric-column"><span class="role-count">{{ role.permissionCount }}</span></td>
+                  <td class="numeric-column"><span class="role-count">{{ role.assignedUserCount }}</span></td>
+                  <td>
+                    <span class="status-badge" [class.status-active]="role.isActive" [class.status-inactive]="!role.isActive">
+                      <span class="status-dot" aria-hidden="true"></span>{{ role.isActive ? 'Active' : 'Inactive' }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="user-directory-actions role-row-actions">
+                      <button type="button" class="button button-secondary"
+                        [disabled]="isLoadingRoles() || isSavingRole() || changingStatusRoleId() !== null"
+                        [attr.aria-label]="'Manage permissions for ' + role.name"
+                        (click)="openPermissions(role)">Permissions</button>
+                      <button type="button" class="button button-secondary"
+                        [disabled]="isSavingRole() || changingStatusRoleId() !== null || isLoadingRoles() || !role.rowVersion"
+                        [attr.aria-label]="'Edit ' + role.name" (click)="openEditRole(role)">Edit</button>
+                      @if (role.isActive) {
+                        <button type="button" class="button button-secondary"
+                          [disabled]="isSavingRole() || changingStatusRoleId() !== null || isLoadingRoles() || !role.rowVersion || role.assignedUserCount > 0"
+                          [title]="role.assignedUserCount > 0 ? 'Remove active user assignments first' : 'Deactivate role'"
+                          [attr.aria-label]="'Deactivate ' + role.name" (click)="deactivateRole(role)">
+                          @if (changingStatusRoleId() === role.id) {
+                            <span class="button-spinner" aria-hidden="true"></span>
+                          }
+                          Deactivate
+                        </button>
+                      } @else {
+                        <button type="button" class="button button-secondary"
+                          [disabled]="isSavingRole() || changingStatusRoleId() !== null || isLoadingRoles() || !role.rowVersion"
+                          [attr.aria-label]="'Activate ' + role.name" (click)="activateRole(role)">
+                          @if (changingStatusRoleId() === role.id) {
+                            <span class="button-spinner" aria-hidden="true"></span>
+                          }
+                          Activate
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
 
-        <!-- SEARCH AND FILTERS -->
-        <div class="user-directory-toolbar">
-          <div class="user-search-fields">
-            <div class="form-field">
-              <label for="roleSearch">Search roles</label>
-              <input
-                #roleSearch
-                id="roleSearch"
-                type="search"
-                maxlength="200"
-                [value]="searchText()"
-                placeholder="Search by code, name or description"
-                (keyup.enter)="searchRoles(roleSearch.value)">
-            </div>
-            <button
-              type="button"
-              class="button button-primary"
-              [disabled]="isLoadingRoles()"
-              (click)="searchRoles(roleSearch.value)">
-              <span class="material-symbols-rounded" aria-hidden="true">search</span>
-              Search
-            </button>
-          </div>
-
-          <div class="user-filter-fields">
-            <div class="form-field">
-              <label for="roleFilterStatus">Status</label>
-              <select
-                #roleStatus
-                id="roleFilterStatus"
-                [value]="selectedIsActive() === null ? '' : (selectedIsActive() ? 'true' : 'false')"
-                [disabled]="isLoadingRoles()"
-                (change)="filterByStatus(roleStatus.value === '' ? null : roleStatus.value === 'true')">
-                <option value="">All statuses</option>
-                <option value="true">Active</option>
-                <option value="false">Inactive</option>
-              </select>
-            </div>
-
-            <div class="form-field">
-              <label for="roleFilterType">Role type</label>
-              <select
-                #roleType
-                id="roleFilterType"
-                [value]="selectedRoleType() ?? ''"
-                [disabled]="isLoadingRoles()"
-                (change)="filterByRoleType(roleType.value === 'system' ? 'system' : roleType.value === 'custom' ? 'custom' : null)">
-                <option value="">All types</option>
-                <option value="system">System roles</option>
-                <option value="custom">Custom roles</option>
-              </select>
-            </div>
-
-            <div class="user-directory-actions">
-              <button
-                type="button"
-                class="button button-secondary"
-                [disabled]="isLoadingRoles()"
-                (click)="clearFilters()">
-                Reset filters
-              </button>
-              <button
-                type="button"
-                class="button button-secondary"
-                [disabled]="isLoadingRoles()"
-                (click)="refreshDirectory()">
-                <span class="material-symbols-rounded" aria-hidden="true">refresh</span>
-                Refresh
-              </button>
-            </div>
+      @if (!directoryError() && !isLoadingRoles()) {
+        <div class="user-directory-pagination">
+          <span class="user-directory-count">{{ totalCount() }} {{ totalCount() === 1 ? 'role' : 'roles' }}</span>
+          <div class="user-directory-page-controls">
+            <label for="rolePageSize">Rows per page</label>
+            <select #rolePageSize id="rolePageSize" [value]="pageSize()" (change)="changePageSize(+rolePageSize.value)">
+              <option value="10">10</option>
+              <option value="20">20</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+            <span>Page {{ pageNumber() }} of {{ totalPages() || 1 }}</span>
+            <button type="button" class="button button-secondary" [disabled]="!hasPreviousPage()" (click)="previousPage()">Previous</button>
+            <button type="button" class="button button-secondary" [disabled]="!hasNextPage()" (click)="nextPage()">Next</button>
           </div>
         </div>
-
-        <!-- ERRORS -->
-        @if (roleStatusError(); as message) {
-          <div class="alert alert-error" role="alert">
-            <div class="alert-icon">!</div>
-            <div class="alert-content">
-              <strong>Unable to change role status</strong>
-              <span>{{ message }}</span>
-            </div>
-          </div>
-        }
-
-        @if (directoryError(); as message) {
-          <div class="alert alert-error" role="alert">
-            <div class="alert-icon">!</div>
-            <div class="alert-content">
-              <strong>Unable to load roles</strong>
-              <span>{{ message }}</span>
-            </div>
-            <button
-              type="button"
-              class="button button-secondary"
-              (click)="refreshDirectory()">
-              Try again
-            </button>
-          </div>
-        }
-
-        <!-- DIRECTORY STATES -->
-        @if (isLoadingRoles()) {
-          <div class="user-directory-state" role="status" aria-live="polite">
-            <span class="button-spinner" aria-hidden="true"></span>
-            <span>Loading roles...</span>
-          </div>
-        } @else if (!directoryError() && roles().length === 0) {
-          <div class="company-empty-state" role="status">
-            <span class="material-symbols-rounded" aria-hidden="true">
-              admin_panel_settings
-            </span>
-            <strong>No roles found</strong>
-            <p>No roles match the selected company and filters.</p>
-            <button
-              type="button"
-              class="button button-secondary"
-              (click)="clearFilters()">
-              Clear filters
-            </button>
-          </div>
-        } @else if (!directoryError()) {
-
-          <!-- ROLES TABLE -->
-          <div class="user-table-scroll">
-            <table class="user-directory-table">
-              <thead>
-                <tr>
-                  <th scope="col">Role</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Permissions</th>
-                  <th scope="col">Assigned users</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                @for (role of roles(); track role.id) {
-                  <tr>
-                    <td>
-                      <div class="role-identity">
-                        <div class="role-identity__icon" aria-hidden="true">
-                          <span class="material-symbols-rounded">
-                            {{ role.isSystemRole ? 'verified_user' : 'shield_person' }}
-                          </span>
-                        </div>
-                        <div class="role-identity__details">
-                          <strong>{{ role.name }}</strong>
-                          <span class="role-code">{{ role.code }}</span>
-                          @if (role.description) {
-                            <span class="role-description">
-                              {{ role.description }}
-                            </span>
-                          }
-                        </div>
-                      </div>
-                    </td>
-
-                    <td>
-                      <span
-                        class="role-type-badge"
-                        [class.role-type-badge--system]="role.isSystemRole">
-                        {{ role.isSystemRole ? 'System' : 'Custom' }}
-                      </span>
-                    </td>
-
-                    <td>
-                      <span class="role-count">{{ role.permissionCount }}</span>
-                    </td>
-
-                    <td>
-                      <span class="role-count">{{ role.assignedUserCount }}</span>
-                    </td>
-
-                    <td>
-                      <span
-                        class="status-badge"
-                        [class.status-active]="role.isActive"
-                        [class.status-inactive]="!role.isActive">
-                        <span class="status-dot"></span>
-                        {{ role.isActive ? 'Active' : 'Inactive' }}
-                      </span>
-                    </td>
-
-                    <td>
-                      <div class="user-directory-actions">
-                        <button
-                          type="button"
-                          class="button button-secondary"
-                          [disabled]="isLoadingRoles() || isSavingRole() || changingStatusRoleId() !== null"
-                          (click)="openPermissions(role)">
-                          <span class="material-symbols-rounded" aria-hidden="true">
-                            admin_panel_settings
-                          </span>
-                          Permissions
-                        </button>
-
-                        @if (role.isSystemRole) {
-                          <span class="role-readonly">
-                            <span class="material-symbols-rounded" aria-hidden="true">
-                              lock
-                            </span>
-                            Read-only
-                          </span>
-                        } @else {
-                          <button
-                            type="button"
-                            class="button button-secondary"
-                            [disabled]="isSavingRole() || changingStatusRoleId() !== null || isLoadingRoles() || !role.rowVersion"
-                            (click)="openEditRole(role)">
-                            <span class="material-symbols-rounded" aria-hidden="true">edit</span>
-                            Edit
-                          </button>
-
-                          @if (role.isActive) {
-                            <button
-                              type="button"
-                              class="button button-secondary"
-                              [disabled]="isSavingRole() || changingStatusRoleId() !== null || isLoadingRoles() || !role.rowVersion || role.assignedUserCount > 0"
-                              [title]="role.assignedUserCount > 0 ? 'Remove active user assignments first' : 'Deactivate role'"
-                              (click)="deactivateRole(role)">
-                              @if (changingStatusRoleId() === role.id) {
-                                <span class="button-spinner" aria-hidden="true"></span>
-                              } @else {
-                                <span class="material-symbols-rounded" aria-hidden="true">block</span>
-                              }
-                              Deactivate
-                            </button>
-                          } @else {
-                            <button
-                              type="button"
-                              class="button button-primary"
-                              [disabled]="isSavingRole() || changingStatusRoleId() !== null || isLoadingRoles() || !role.rowVersion"
-                              (click)="activateRole(role)">
-                              @if (changingStatusRoleId() === role.id) {
-                                <span class="button-spinner" aria-hidden="true"></span>
-                              } @else {
-                                <span class="material-symbols-rounded" aria-hidden="true">
-                                  check_circle
-                                </span>
-                              }
-                              Activate
-                            </button>
-                          }
-                        }
-                      </div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-
-        <!-- PAGINATION -->
-        @if (!directoryError() && !isLoadingRoles()) {
-          <div class="user-directory-pagination">
-            <span class="user-directory-count">
-              {{ totalCount() }} role(s) found
-            </span>
-
-            <div class="user-directory-page-controls">
-              <label for="rolePageSize">Rows per page</label>
-              <select
-                #rolePageSize
-                id="rolePageSize"
-                [value]="pageSize()"
-                (change)="changePageSize(+rolePageSize.value)">
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-              </select>
-
-              <span>
-                Page {{ pageNumber() }} of {{ totalPages() || 1 }}
-              </span>
-
-              <button
-                type="button"
-                class="button button-secondary"
-                [disabled]="!hasPreviousPage() || isLoadingRoles()"
-                (click)="previousPage()">
-                Previous
-              </button>
-
-              <button
-                type="button"
-                class="button button-secondary"
-                [disabled]="!hasNextPage() || isLoadingRoles()"
-                (click)="nextPage()">
-                Next
-              </button>
-            </div>
-          </div>
-        }
       }
-    </div>
+    }
   </section>
 </div>
-
-<!-- ========================================================= -->
-<!-- CREATE / EDIT ROLE DIALOG -->
-<!-- ========================================================= -->
 
 @if (formMode(); as mode) {
   <div class="role-dialog-overlay" role="presentation">
@@ -383,14 +186,11 @@
 
       <div class="role-dialog-header">
         <div>
-          <span class="eyebrow">ACCESS CONTROL</span>
           <h2 id="role-dialog-title">
             {{ mode === 'create' ? 'Create Role' : 'Edit Role' }}
           </h2>
           <p id="role-dialog-description">
-            {{ mode === 'create'
-              ? 'Define a new custom role for this company. The role code will be generated automatically.'
-              : 'Update the name and description of this custom role.' }}
+            {{ companyName() }}
           </p>
         </div>
 
@@ -405,17 +205,7 @@
       </div>
 
       <div class="role-dialog-body">
-        @if (roleFormError(); as message) {
-          <div class="alert alert-error" role="alert">
-            <div class="alert-icon">!</div>
-            <div class="alert-content">
-              <strong>Unable to save role</strong>
-              <span>{{ message }}</span>
-            </div>
-          </div>
-        }
-
-        <form [formGroup]="roleForm" (ngSubmit)="saveRole()">
+        <form [formGroup]="roleForm" (ngSubmit)="saveRole()" [attr.aria-busy]="isSavingRole()" novalidate>
           @if (mode === 'edit') {
             @if (selectedRole(); as role) {
               <div class="form-field">
@@ -435,7 +225,7 @@
           }
 
           <div class="form-field">
-            <label for="roleName">Role name</label>
+            <label for="roleName">Role name <span class="required-mark" aria-hidden="true">*</span></label>
             <input
               id="roleName"
               type="text"
@@ -443,26 +233,28 @@
               autocomplete="off"
               formControlName="name"
               required
+              [readonly]="isSavingRole()"
+              [attr.aria-describedby]="roleForm.controls.name.touched && roleForm.controls.name.invalid ? 'roleNameError' : null"
               [attr.aria-invalid]="roleForm.controls.name.touched && roleForm.controls.name.invalid">
 
             @if (roleForm.controls.name.touched && roleForm.controls.name.invalid) {
-              <small class="field-error">
+              <small id="roleNameError" class="field-error">
                 Role name is required (maximum 200 characters).
               </small>
             }
           </div>
 
           <div class="form-field role-description-field">
-            <label for="roleDescription">Description</label>
+            <label for="roleDescription">Description <span class="optional-mark">(optional)</span></label>
             <textarea
               id="roleDescription"
               rows="4"
               maxlength="500"
               formControlName="description"
+              [readonly]="isSavingRole()"
+              aria-describedby="roleDescriptionHint"
               placeholder="Describe the purpose of this role"></textarea>
-            <small class="role-field-hint">
-              Optional ┬╖ Maximum 500 characters
-            </small>
+            <small id="roleDescriptionHint" class="role-field-hint">Maximum 500 characters</small>
 
             @if (roleForm.controls.description.touched && roleForm.controls.description.invalid) {
               <small class="field-error">
@@ -471,21 +263,9 @@
             }
           </div>
 
-          <div class="role-editor-note" role="note">
-            <span class="material-symbols-rounded" aria-hidden="true">info</span>
-            <div class="role-editor-note__content">
-              <strong>Role permissions</strong>
-              <p>
-                @if (mode === 'create') {
-                  The role code is generated automatically.
-                  Permissions can be assigned after creating the role.
-                } @else {
-                  Role code cannot be changed.
-                  Permissions are managed separately.
-                }
-              </p>
-            </div>
-          </div>
+          @if (mode === 'create') {
+            <p class="role-form-help">Assign permissions after creating the role.</p>
+          }
 
           <div class="role-dialog-actions">
             <button
@@ -529,17 +309,7 @@
       tabindex="-1">
 
       <div class="role-confirmation-header">
-        <div
-          class="role-confirmation-icon"
-          [class.role-confirmation-icon--activate]="pending.action === 'activate'"
-          aria-hidden="true">
-          <span class="material-symbols-rounded">
-            {{ pending.action === 'activate' ? 'check_circle' : 'block' }}
-          </span>
-        </div>
-
         <div class="role-confirmation-heading">
-          <span class="eyebrow">ACCESS CONTROL</span>
           <h2 id="role-confirmation-title">
             {{ pending.action === 'activate' ? 'Activate Role?' : 'Deactivate Role?' }}
           </h2>
@@ -567,12 +337,6 @@
             for new active assignments.
           }
         </p>
-
-        <div class="role-confirmation-role">
-          <span>Role</span>
-          <strong>{{ pending.role.name }}</strong>
-          <span class="role-code">{{ pending.role.code }}</span>
-        </div>
       </div>
 
       <div class="role-confirmation-actions">

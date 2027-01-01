@@ -106,14 +106,14 @@
                 <button type="button" class="lookup-option"
                   [class.selected]="selectedRole()?.id === role.id"
                   [attr.aria-pressed]="selectedRole()?.id === role.id"
-                  [disabled]="!role.isActive || isSaving()" (click)="selectRole(role)">
+                  [disabled]="!role.isActive || role.isSystemRole || isSaving()" (click)="selectRole(role)">
                   <span><strong>{{ role.name }}</strong><small>{{ role.code }} · {{ role.permissionCount }} permissions</small></span>
                   @if (selectedRole()?.id === role.id) {
                     <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
-                  } @else { <small>{{ role.isSystemRole ? 'System' : 'Custom' }}</small> }
+                  }
                 </button>
               } @empty {
-                <div class="lookup-state">No matching active roles.</div>
+                <div class="lookup-state">No matching active company roles.</div>
               }
             } @else {
               <div class="lookup-state">Search for a role.</div>

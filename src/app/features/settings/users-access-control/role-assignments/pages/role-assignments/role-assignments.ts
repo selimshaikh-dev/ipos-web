@@ -141,7 +141,7 @@ export class RoleAssignments {
     const role = this.selectedRole();
 
     if (!this.isAssigning() || !this.canAssign() || this.isSaving() ||
-        !user?.isActive || !role?.isActive || this.isOwnUser(user.id)) return false;
+        !user?.isActive || !role?.isActive || role.isSystemRole || this.isOwnUser(user.id)) return false;
 
     return this.assignmentScope() === 'company' ||
       (this.canViewBranches() && !this.isLoadingBranches() &&
@@ -348,10 +348,19 @@ export class RoleAssignments {
     this.roles.set(null);
 
     this.runRequest('roles', scope, this.roleService.getRoles(scope.companyId, {
-      search: this.roleSearch(), isActive: true, pageNumber: page, pageSize: 10
+      search: this.roleSearch(), isActive: true, roleType: 'custom', pageNumber: page, pageSize: 10
     }), result => {
-      this.roles.set(result);
       this.isLoadingRoles.set(false);
+
+      // Keep server-side pagination consistent with the custom-role filter.
+      if (result.items.some(role => role.isSystemRole)) {
+        this.roles.set(null);
+        this.selectedRole.set(null);
+        this.notificationService.error('The server returned an unexpected role type. Please search again.');
+        return;
+      }
+
+      this.roles.set(result);
     }, error => {
       this.isLoadingRoles.set(false);
       this.notifyError(error, 'Unable to load roles.');
@@ -374,7 +383,7 @@ export class RoleAssignments {
 
   selectRole(role: RoleDirectoryItem): void {
     if (!this.getScope() || !this.canAssign() || this.isSaving() ||
-        !role.isActive || !this.roles()?.items.some(item => item.id === role.id)) return;
+        !role.isActive || role.isSystemRole || !this.roles()?.items.some(item => item.id === role.id && item.isActive && !item.isSystemRole)) return;
     this.selectedRole.set(role);
   }
 
